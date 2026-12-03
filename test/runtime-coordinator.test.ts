@@ -32,3 +32,23 @@ test("starting a registered game session reports it as running on its host", asy
     ],
   });
 });
+
+test("stopping a game session reports it stopped and allows removing it", async () => {
+  const stoppedSessionIds: string[] = [];
+  const coordinator = new RuntimeCoordinator("ubuntu", {
+    start: async () => {},
+    stop: async (session) => { stoppedSessionIds.push(session.id); },
+  });
+  coordinator.registerSession({ id: "idleverse-alt", kind: "game", label: "Idleverse · Alt" });
+
+  await coordinator.startSession("idleverse-alt");
+  await coordinator.stopSession("idleverse-alt");
+
+  assert.deepEqual(stoppedSessionIds, ["idleverse-alt"]);
+  assert.deepEqual(coordinator.snapshot(), {
+    host: "ubuntu",
+    sessions: [{ id: "idleverse-alt", kind: "game", label: "Idleverse · Alt", status: "stopped" }],
+  });
+  coordinator.unregisterSession("idleverse-alt");
+  assert.deepEqual(coordinator.snapshot().sessions, []);
+});

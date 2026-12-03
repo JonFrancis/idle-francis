@@ -3,6 +3,8 @@ import { contextBridge, ipcRenderer } from "electron";
 contextBridge.exposeInMainWorld("idleFrancis", {
   getRuntimeSnapshot: () => ipcRenderer.invoke("runtime:snapshot"),
   getLibrarySnapshot: () => ipcRenderer.invoke("library:snapshot"),
+  selectGroup: (id: string) => ipcRenderer.invoke("group:select", id),
+  setGlobalEconomy: (enabled: boolean) => ipcRenderer.invoke("economy:set", enabled),
   createGroup: (name: string, url: string) => ipcRenderer.invoke("group:create", name, url),
   updateGroup: (id: string, name: string, url: string) => ipcRenderer.invoke("group:update", id, name, url),
   deleteGroup: (id: string) => ipcRenderer.invoke("group:delete", id),

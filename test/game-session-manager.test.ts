@@ -2,34 +2,47 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GameSessionManager, type GameWindowFactory, type GameWindowHandle } from "../src/main/games/game-session-manager.js";
 
-test("each game account gets its own persistent browser session and stays open independently", () => {
-  const created: Array<{ accountId: string; partition: string; url: string }> = [];
-  const handles: GameWindowHandle[] = [];
+test("account sessions stay running while group focus hides them and global economy throttles inactive views", () => {
+  const created: Array<{ accountId: string; groupId: string; partition: string; url: string }> = [];
+  const handles = new Map<string, { visible: boolean; throttled: boolean; handle: GameWindowHandle }>();
   const factory: GameWindowFactory = {
     create(input) {
-      created.push({ accountId: input.accountId, partition: input.partition, url: input.url });
-      const handle = { show() {}, focus() {}, close: input.onClosed };
-      handles.push(handle);
-      return handle;
+      created.push({ accountId: input.accountId, groupId: input.groupId, partition: input.partition, url: input.url });
+      const state = { visible: false, throttled: true, handle: undefined as unknown as GameWindowHandle };
+      state.handle = {
+        show() { state.visible = true; },
+        hide() { state.visible = false; },
+        focus() {},
+        close: input.onClosed,
+        setBackgroundThrottling(enabled) { state.throttled = enabled; },
+      };
+      handles.set(input.accountId, state);
+      return state.handle;
     },
   };
   const sessions = new GameSessionManager(factory);
 
-  sessions.start({ id: "account-1", name: "Main" }, "https://example.com");
-  sessions.start({ id: "account-2", name: "Alt" }, "https://example.com");
-  sessions.start({ id: "account-1", name: "Main" }, "https://example.com");
+  sessions.start("group-1", { id: "account-1", name: "Main" }, "https://example.com");
+  sessions.start("group-2", { id: "account-2", name: "Alt" }, "https://example.com");
+  sessions.selectGroup("group-1");
 
   assert.equal(created.length, 2);
   const [first, second] = created;
   assert.ok(first && second);
   assert.notEqual(first.partition, second.partition);
   assert.deepEqual(sessions.snapshot(), [
-    { accountId: "account-1", status: "running" },
-    { accountId: "account-2", status: "running" },
+    { accountId: "account-1", groupId: "group-1", status: "running" },
+    { accountId: "account-2", groupId: "group-2", status: "running" },
   ]);
+  assert.equal(handles.get("account-1")?.visible, true);
+  assert.equal(handles.get("account-2")?.visible, false);
+  assert.equal(handles.get("account-2")?.throttled, true);
+
+  sessions.setGlobalEconomy(false);
+  assert.equal(handles.get("account-2")?.throttled, false);
 
   sessions.stop("account-1");
   assert.equal(sessions.status("account-1"), "stopped");
   assert.equal(sessions.status("account-2"), "running");
-  assert.equal(handles.length, 2);
+  assert.equal(handles.size, 2);
 });

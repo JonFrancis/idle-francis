@@ -43,6 +43,30 @@ export class RuntimeCoordinator {
     return { ...session };
   }
 
+  updateSession(definition: SessionDefinition): ManagedSession {
+    const current = this.#requireSession(definition.id);
+    const updated: ManagedSession = { ...definition, status: current.status };
+    if (current.error) updated.error = current.error;
+    this.#sessions.set(updated.id, updated);
+    return { ...updated };
+  }
+
+  unregisterSession(id: string): void {
+    const current = this.#requireSession(id);
+    if (current.status !== "stopped") {
+      throw new Error(`Session ${id} must be stopped before it can be removed`);
+    }
+    this.#sessions.delete(id);
+  }
+
+  markStoppedExternally(id: string): void {
+    const current = this.#sessions.get(id);
+    if (!current || current.status === "stopping" || current.status === "stopped") return;
+    const stopped: ManagedSession = { ...current, status: "stopped" };
+    delete stopped.error;
+    this.#sessions.set(id, stopped);
+  }
+
   async startSession(id: string): Promise<ManagedSession> {
     const current = this.#requireSession(id);
     if (current.status === "running") {

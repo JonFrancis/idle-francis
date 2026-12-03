@@ -11,6 +11,7 @@ let groups = [];
 let sessions = [];
 let selectedGroupId = null;
 let editingGroupId = null;
+let globalEconomy = true;
 
 function showError(message) {
   byId("message-text").textContent = message instanceof Error ? message.message : String(message);
@@ -23,10 +24,11 @@ function renderGroups() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = `group-item${group.id === selectedGroupId ? " selected" : ""}`;
-    button.addEventListener("click", () => {
+    button.addEventListener("click", () => runAction(async () => {
       selectedGroupId = group.id;
+      await window.idleFrancis.selectGroup(group.id);
       render();
-    });
+    }));
     const icon = document.createElement("span");
     icon.className = "group-icon";
     icon.textContent = group.name.slice(0, 1).toUpperCase();
@@ -121,6 +123,10 @@ function renderAccounts(group) {
 }
 
 function render() {
+  const economyButton = byId("economy-toggle");
+  economyButton.textContent = `Modo econômico global: ${globalEconomy ? "ligado" : "desligado"}`;
+  economyButton.classList.toggle("enabled", globalEconomy);
+  economyButton.setAttribute("aria-pressed", String(globalEconomy));
   renderGroups();
   const group = groups.find((item) => item.id === selectedGroupId);
   welcome.hidden = groups.length > 0;
@@ -134,7 +140,9 @@ function render() {
   byId("page-title").textContent = group.name;
   byId("group-title").textContent = group.name;
   byId("game-url").textContent = group.url;
-  byId("game-url").textContent = group.url;
+  byId("runtime-detail").textContent = globalEconomy
+    ? "Sessões não selecionadas usam apenas a economia genérica do Chromium; nenhum ajuste específico deste jogo foi aplicado."
+    : "A economia genérica está desligada; sessões não selecionadas continuam abertas com o comportamento padrão do navegador.";
   renderAccounts(group);
 }
 
@@ -146,7 +154,11 @@ async function refresh() {
   byId("host-name").textContent = runtime.hostLabel;
   groups = library.groups;
   sessions = library.sessions;
-  if (!groups.some((group) => group.id === selectedGroupId)) selectedGroupId = groups[0]?.id ?? null;
+  globalEconomy = library.globalEconomy;
+  if (!groups.some((group) => group.id === selectedGroupId)) {
+    selectedGroupId = groups[0]?.id ?? null;
+    if (selectedGroupId) await window.idleFrancis.selectGroup(selectedGroupId);
+  }
   render();
 }
 
@@ -171,6 +183,11 @@ function openGroupDialog(group = null) {
 
 byId("new-group").addEventListener("click", () => openGroupDialog());
 byId("welcome-new-group").addEventListener("click", () => openGroupDialog());
+byId("economy-toggle").addEventListener("click", () => runAction(async () => {
+  await window.idleFrancis.setGlobalEconomy(!globalEconomy);
+  globalEconomy = !globalEconomy;
+  render();
+}));
 byId("edit-group").addEventListener("click", () => openGroupDialog(groups.find((group) => group.id === selectedGroupId)));
 byId("new-account").addEventListener("click", () => {
   byId("account-form").reset();

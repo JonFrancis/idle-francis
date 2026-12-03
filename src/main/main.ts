@@ -4,23 +4,25 @@ import { join } from "node:path";
 import { hostLabel, identifyHost } from "./host-kind.js";
 import { GameLibrary } from "./games/game-library.js";
 import { GameSessionManager, type GameWindowFactory } from "./games/game-session-manager.js";
-import { RuntimeCoordinator, type SessionDriver } from "./runtime/runtime-coordinator.js";
-
-class UnavailableSessionDriver implements SessionDriver {
-  async start(): Promise<void> {
-    throw new Error("No game or channel integration is installed yet");
-  }
-
-  async stop(): Promise<void> {
-    throw new Error("No game or channel integration is installed yet");
-  }
-}
+import { RuntimeCoordinator, type SessionDefinition } from "./runtime/runtime-coordinator.js";
 
 const host = identifyHost();
-const runtime = new RuntimeCoordinator(host, new UnavailableSessionDriver());
+let runtime: RuntimeCoordinator;
 let library: GameLibrary;
 let gameSessions: GameSessionManager;
 app.setName("Idle Francis");
+
+function definitionFor(groupName: string, accountName: string, accountId: string): SessionDefinition {
+  return { id: accountId, kind: "game", label: `${groupName} · ${accountName}` };
+}
+
+function findGameAccount(accountId: string) {
+  for (const group of library.snapshot()) {
+    const account = group.accounts.find((candidate) => candidate.id === accountId);
+    if (account) return { group, account };
+  }
+  throw new Error(`Game account ${accountId} not found`);
+}
 
 const gameWindowFactory: GameWindowFactory = {
   create({ partition, url, onClosed }) {
@@ -33,6 +35,7 @@ const gameWindowFactory: GameWindowFactory = {
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
+      backgroundThrottling: true,
       },
     });
     window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -43,8 +46,10 @@ const gameWindowFactory: GameWindowFactory = {
     void window.loadURL(url);
     return {
       show: () => window.show(),
+      hide: () => window.hide(),
       focus: () => window.focus(),
       close: () => window.close(),
+      setBackgroundThrottling: (enabled) => window.webContents.setBackgroundThrottling(enabled),
     };
   },
 };
@@ -82,38 +87,70 @@ ipcMain.handle("runtime:snapshot", () => ({
 
 ipcMain.handle("library:snapshot", () => ({
   groups: library.snapshot(),
-  sessions: gameSessions.snapshot(),
+  sessions: runtime.snapshot().sessions.filter((session) => session.status === "running"),
+  globalEconomy: gameSessions.globalEconomyEnabled(),
 }));
-ipcMain.handle("group:create", (_event, name: string, url: string) => library.createGroup(name, url));
-ipcMain.handle("group:update", (_event, id: string, name: string, url: string) => library.updateGroup(id, name, url));
+ipcMain.handle("group:select", (_event, id: string) => gameSessions.selectGroup(id));
+ipcMain.handle("economy:set", (_event, enabled: boolean) => gameSessions.setGlobalEconomy(enabled));
+ipcMain.handle("group:create", async (_event, name: string, url: string) => library.createGroup(name, url));
+ipcMain.handle("group:update", async (_event, id: string, name: string, url: string) => {
+  const group = await library.updateGroup(id, name, url);
+  for (const account of group.accounts) {
+    runtime.updateSession(definitionFor(group.name, account.name, account.id));
+  }
+  return group;
+});
 ipcMain.handle("group:delete", async (_event, id: string) => {
   const group = library.snapshot().find((item) => item.id === id);
   if (!group) throw new Error(`Game group ${id} not found`);
-  for (const account of group.accounts) gameSessions.stop(account.id);
+  for (const account of group.accounts) {
+    await runtime.stopSession(account.id);
+    runtime.unregisterSession(account.id);
+  }
   await library.deleteGroup(id);
 });
-ipcMain.handle("account:create", (_event, groupId: string, name: string) => library.createAccount(groupId, name));
-ipcMain.handle("account:rename", (_event, groupId: string, accountId: string, name: string) =>
-  library.renameAccount(groupId, accountId, name));
-ipcMain.handle("account:delete", async (_event, groupId: string, accountId: string) => {
-  gameSessions.stop(accountId);
-  await library.deleteAccount(groupId, accountId);
-});
-ipcMain.handle("account:start", (_event, groupId: string, accountId: string) => {
+ipcMain.handle("account:create", async (_event, groupId: string, name: string) => {
+  const account = await library.createAccount(groupId, name);
   const group = library.snapshot().find((item) => item.id === groupId);
   if (!group) throw new Error(`Game group ${groupId} not found`);
-  const account = group.accounts.find((item) => item.id === accountId);
-  if (!account) throw new Error(`Account ${accountId} not found in game group ${groupId}`);
-  return gameSessions.start(account, group.url);
+  runtime.registerSession(definitionFor(group.name, account.name, account.id));
+  return account;
 });
-ipcMain.handle("account:stop", (_event, accountId: string) => gameSessions.stop(accountId));
+ipcMain.handle("account:rename", async (_event, groupId: string, accountId: string, name: string) => {
+  const account = await library.renameAccount(groupId, accountId, name);
+  const group = library.snapshot().find((item) => item.id === groupId);
+  if (!group) throw new Error(`Game group ${groupId} not found`);
+  runtime.updateSession(definitionFor(group.name, account.name, account.id));
+  return account;
+});
+ipcMain.handle("account:delete", async (_event, groupId: string, accountId: string) => {
+  await runtime.stopSession(accountId);
+  runtime.unregisterSession(accountId);
+  await library.deleteAccount(groupId, accountId);
+});
+ipcMain.handle("account:start", (_event, _groupId: string, accountId: string) => runtime.startSession(accountId));
+ipcMain.handle("account:stop", (_event, accountId: string) => runtime.stopSession(accountId));
 
 app.whenReady().then(async () => {
   const userData = app.getPath("userData");
   await mkdir(userData, { recursive: true });
   library = new GameLibrary(join(userData, "games.json"));
-  gameSessions = new GameSessionManager(gameWindowFactory);
   await library.load();
+  gameSessions = new GameSessionManager(gameWindowFactory, (accountId) => runtime?.markStoppedExternally(accountId));
+  runtime = new RuntimeCoordinator(host, {
+    async start(session) {
+      const { group, account } = findGameAccount(session.id);
+      gameSessions.start(group.id, account, group.url);
+    },
+    async stop(session) {
+      gameSessions.stop(session.id);
+    },
+  });
+  for (const group of library.snapshot()) {
+    for (const account of group.accounts) {
+      runtime.registerSession(definitionFor(group.name, account.name, account.id));
+    }
+  }
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {
