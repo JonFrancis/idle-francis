@@ -62,6 +62,7 @@ npm run typecheck        # Verificação de tipos
 npm run build            # Compilação TypeScript
 npm run test:game-load   # Carregamento no Electron real
 npm run test:game-shutdown # Encerramento no Electron real
+npm run test:account-storage # Isolamento e persistência após reiniciar
 ```
 
 No Ubuntu com Xvfb, `npm run test:ubuntu-startup` verifica a restauração com perfil temporário e páginas de teste locais. O [guia do Ubuntu](docs/UBUNTU.md) também descreve os testes de conexão remota e teclado.

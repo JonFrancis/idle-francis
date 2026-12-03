@@ -20,7 +20,13 @@ O resultado mostra redução de CPU durante a amostra em segundo plano. Não dem
 ### Próximas verificações
 
 - Observar conexão e progresso por um período prolongado; a primeira conferência manual de progresso foi aprovada.
-- Testar PokéIdle e isolamento com contas reais, respeitando os limites entre todos os dispositivos.
+- O usuário confirmou que já testou o PokéIdle com sucesso; ainda falta verificar seus modos econômicos e o isolamento com várias contas reais, respeitando os limites entre todos os dispositivos.
 - Medir com a quantidade de contas realmente usada e comparar com o Windows.
 - Habilitar restauração global se desejada e verificar os logins após reiniciar o aplicativo em um momento combinado. A preferência estava desligada nesta amostra e foi preservada.
 - Testar o reboot completo do servidor em momento combinado; isso ainda não foi feito.
+
+### Isolamento e persistência em Windows e Ubuntu
+
+`npm run test:account-storage` passou nos dois sistemas usando o gerenciador e a fábrica de views reais. O teste usa três contas fictícias do mesmo site local, distribuídas entre dois grupos, e um perfil temporário. Confere que cookies persistentes, localStorage e IndexedDB não são compartilhados entre contas. Depois encerra normalmente o Electron e abre um processo novo, em ordem inversa, verificando que cada conta recupera seus próprios dados. Também alterna grupos e remove as views da tela sem encerrar as sessões.
+
+Não são feitas gravações forçadas de cookies ou armazenamento exclusivas do teste: a persistência usa o encerramento normal do Electron. O teste não acessa credenciais reais e não reinicia a instalação em uso. Ele confirma a persistência dos mecanismos de armazenamento, sem garantir que um jogo/provedor nunca expire ou revogue o login.
