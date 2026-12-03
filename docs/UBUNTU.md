@@ -57,3 +57,9 @@ Ainda pendentes: inspeção visual no navegador do usuário, autenticação/prog
 O primeiro teste de protocolo usava o endpoint correto diretamente e não detectava um erro na URL produzida pelo botão. A opção relativa `path=desktop/websockify` era resolvida pelo noVNC como `/desktop/desktop/websockify`. O painel agora fornece o caminho absoluto `/desktop/websockify`.
 
 O teste de regressão executa o handler real do botão e verifica a resolução da URL. O teste HTTPS do servidor também deriva o endpoint da URL do painel. Os 24 testes e a conexão privada passaram após a correção. A inspeção visual pelo usuário continua necessária.
+
+### Validação da inicialização completa
+
+O usuário confirmou que a janela do aplicativo apareceu no painel após a correção. `npm run test:ubuntu-startup` verifica o bootstrap real do Electron no Ubuntu com perfil temporário, três grupos e quatro contas fictícias em páginas locais. Ele abre três contas e reporta a quarta como falha, continuando a restauração; com a opção desligada não solicita nenhuma página; ao iniciar de novo com a opção ligada, restaura novamente. O teste não modifica a instalação em uso, não visita jogos públicos e não envia teclado/mouse.
+
+Esse fluxo passou no servidor real. Ele verifica reinício do aplicativo, não reboot do sistema operacional. Continuam pendentes login/progresso, consumo com contas reais e persistência após reboot completo.

@@ -20,3 +20,7 @@ O trabalho futuro pode começar pelas capacidades oficiais autorizadas, como log
 ## Depois do MVP: extensões
 
 Instalação e gerenciamento de extensões continuam no roadmap, após o fluxo principal de jogos e controle do Ubuntu.
+
+## Depois do MVP: copiar a estrutura dos jogos
+
+Exportar/importar grupos, URLs e nomes das contas para evitar recadastro. Cada instalação mantém suas preferências e seus logins independentes; a transferência não inclui cookies, tokens, senhas ou sessões autenticadas. Por enquanto, o login é feito separadamente em Windows e Ubuntu.

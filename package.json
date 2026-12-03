@@ -12,6 +12,7 @@
     "test": "tsx --test",
     "test:game-load": "npm run build && electron scripts/check-game-load.cjs && electron scripts/check-game-load.cjs --cancel && electron scripts/check-game-load.cjs --network",
     "test:game-shutdown": "npm run build && electron scripts/check-game-shutdown.cjs && electron scripts/check-game-shutdown.cjs --during-load && electron scripts/check-game-shutdown.cjs --force-destroy",
+    "test:ubuntu-startup": "npm run build && xvfb-run -a node scripts/check-startup.cjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
