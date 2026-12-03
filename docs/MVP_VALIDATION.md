@@ -22,7 +22,7 @@ O resultado mostra redução de CPU durante a amostra em segundo plano. Não dem
 - Observar conexão e progresso por um período prolongado; a primeira conferência manual de progresso foi aprovada.
 - O usuário confirmou que já testou o PokéIdle com sucesso; ainda falta verificar seus modos econômicos e o isolamento com várias contas reais, respeitando os limites entre todos os dispositivos.
 - Medir com a quantidade de contas realmente usada e comparar com o Windows.
-- Habilitar restauração global se desejada e verificar os logins após reiniciar o aplicativo em um momento combinado. A preferência estava desligada nesta amostra e foi preservada.
+- Confirmar o login da conta real após o teste de restauração descrito abaixo. A preferência estava desligada durante a medição de consumo; depois o usuário a habilitou.
 - Testar o reboot completo do servidor em momento combinado; isso ainda não foi feito.
 
 ### Isolamento e persistência em Windows e Ubuntu
@@ -30,3 +30,9 @@ O resultado mostra redução de CPU durante a amostra em segundo plano. Não dem
 `npm run test:account-storage` passou nos dois sistemas usando o gerenciador e a fábrica de views reais. O teste usa três contas fictícias do mesmo site local, distribuídas entre dois grupos, e um perfil temporário. Confere que cookies persistentes, localStorage e IndexedDB não são compartilhados entre contas. Depois encerra normalmente o Electron e abre um processo novo, em ordem inversa, verificando que cada conta recupera seus próprios dados. Também alterna grupos e remove as views da tela sem encerrar as sessões.
 
 Não são feitas gravações forçadas de cookies ou armazenamento exclusivas do teste: a persistência usa o encerramento normal do Electron. O teste não acessa credenciais reais e não reinicia a instalação em uso. Ele confirma a persistência dos mecanismos de armazenamento, sem garantir que um jogo/provedor nunca expire ou revogue o login.
+
+### Restauração com a conta real no Ubuntu
+
+Após o usuário habilitar a restauração global, foi confirmado pelo painel que a opção estava ligada e havia uma conta em execução. Reiniciado somente `idle-francis.service`, a nova execução do serviço reabriu a mesma conta cadastrada: uma conta em `running`, nenhuma em `failed`, com a preferência preservada. Nenhum dado de autenticação foi lido e nenhuma preferência foi alterada por esse teste.
+
+O teste verifica o reinício do aplicativo, sem reiniciar o Ubuntu nem os outros serviços. A confirmação visual de que o Grand Line voltou autenticado e com progresso foi solicitada ao usuário; o estado `running` não comprova isso sozinho.
