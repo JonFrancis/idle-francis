@@ -63,3 +63,9 @@ O teste de regressão executa o handler real do botão e verifica a resolução 
 O usuário confirmou que a janela do aplicativo apareceu no painel após a correção. `npm run test:ubuntu-startup` verifica o bootstrap real do Electron no Ubuntu com perfil temporário, três grupos e quatro contas fictícias em páginas locais. Ele abre três contas e reporta a quarta como falha, continuando a restauração; com a opção desligada não solicita nenhuma página; ao iniciar de novo com a opção ligada, restaura novamente. O teste não modifica a instalação em uso, não visita jogos públicos e não envia teclado/mouse.
 
 Esse fluxo passou no servidor real. Ele verifica reinício do aplicativo, não reboot do sistema operacional. Continuam pendentes login/progresso, consumo com contas reais e persistência após reboot completo.
+
+### Caps Lock no controle remoto
+
+O visualizador envia o caractere com a caixa escolhida pelo navegador. O x11vnc usa `-skip_lockkeys` junto com `-xkb` para evitar aplicar o Caps Lock uma segunda vez no X11. Antes desse ajuste, `aAAaa!@` chegava como `aaaAa!@`.
+
+Teste: `IDLE_FRANCIS_KEYBOARD_TEST=1 xvfb-run -a python3 scripts/ubuntu/check-keyboard.py`. Ele cria um display isolado e usa as opções do launcher real para enviar letras com Caps Lock ligado/desligado, Shift com Caps Lock e símbolos. Confere os caracteres recebidos por uma janela de teste X11. Não acessa a tela, os campos nem as credenciais do usuário.

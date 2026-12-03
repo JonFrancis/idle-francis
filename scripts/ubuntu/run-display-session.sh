@@ -2,7 +2,8 @@
 set -euo pipefail
 project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
 cd "$project_dir"
-x11vnc -display "$DISPLAY" -auth "$XAUTHORITY" -localhost -rfbport 5909 -nopw -forever -shared -xkb -noxdamage -quiet &
+# The browser already sends the letter case. Do not toggle Caps Lock again on X11.
+x11vnc -display "$DISPLAY" -auth "$XAUTHORITY" -localhost -rfbport 5909 -nopw -forever -shared -xkb -skip_lockkeys -noxdamage -quiet &
 vnc_pid=$!
 websockify --web /usr/share/novnc 127.0.0.1:6089 127.0.0.1:5909 &
 web_pid=$!
