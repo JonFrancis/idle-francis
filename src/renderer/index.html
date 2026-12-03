@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:"
+    />
+    <title>Idle Francis</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./renderer.js" defer></script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar">
+        <div class="brand-mark" aria-hidden="true">IF</div>
+        <div class="brand-name">Idle Francis</div>
+        <div class="side-label">ESPAÇO PESSOAL</div>
+        <button class="nav-item selected" type="button">
+          <span class="nav-icon">◫</span>
+          Visão geral
+        </button>
+        <div class="side-foot">
+          <span class="online-dot"></span>
+          Runtime local
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">CENTRAL DE JOGOS</p>
+            <h1>Visão geral</h1>
+          </div>
+          <div class="host-pill"><span class="online-dot"></span><span id="host-name">Detectando computador…</span></div>
+        </header>
+
+        <section class="welcome-card">
+          <div class="welcome-copy">
+            <p class="eyebrow">SEU TEMPO, SEUS JOGOS</p>
+            <h2>Seu próximo idle começa aqui.</h2>
+            <p>O ambiente está pronto. Seus grupos e contas vão aparecer nesta tela conforme forem adicionados.</p>
+          </div>
+          <div class="orbit orbit-one" aria-hidden="true"></div>
+          <div class="orbit orbit-two" aria-hidden="true"></div>
+          <div class="orbit-core" aria-hidden="true">✦</div>
+        </section>
+
+        <section class="section-heading">
+          <div>
+            <p class="eyebrow">ESTE COMPUTADOR</p>
+            <h2>Sessões em execução</h2>
+          </div>
+          <span class="status-pill" id="runtime-status">Conectando</span>
+        </section>
+
+        <section class="empty-state" id="empty-state">
+          <div class="empty-icon" aria-hidden="true">⌘</div>
+          <h3>Nenhuma sessão cadastrada</h3>
+          <p>O coordenador local está ativo. Os grupos de jogo e as contas serão adicionados na próxima etapa do MVP.</p>
+        </section>
+
+        <section class="session-list" id="session-list" aria-live="polite" hidden></section>
+
+        <footer class="footer">
+          <span>Idle Francis <span class="version">0.1.0 · MVP em construção</span></span>
+          <span id="runtime-detail">Inicializando runtime…</span>
+        </footer>
+      </main>
+    </div>
+  </body>
+</html>

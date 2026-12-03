@@ -1,0 +1,111 @@
+export type HostKind = "windows" | "ubuntu";
+
+export type SessionKind = "game" | "channel";
+
+export type SessionStatus = "stopped" | "starting" | "running" | "stopping" | "failed";
+
+export interface SessionDefinition {
+  id: string;
+  kind: SessionKind;
+  label: string;
+}
+
+export interface ManagedSession extends SessionDefinition {
+  status: SessionStatus;
+  error?: string;
+}
+
+export interface SessionDriver {
+  start(session: Readonly<ManagedSession>): Promise<void>;
+  stop(session: Readonly<ManagedSession>): Promise<void>;
+}
+
+export interface RuntimeSnapshot {
+  host: HostKind;
+  sessions: ManagedSession[];
+}
+
+export class RuntimeCoordinator {
+  readonly #sessions = new Map<string, ManagedSession>();
+
+  constructor(
+    private readonly host: HostKind,
+    private readonly driver: SessionDriver,
+  ) {}
+
+  registerSession(definition: SessionDefinition): ManagedSession {
+    if (this.#sessions.has(definition.id)) {
+      throw new Error(`Session ${definition.id} is already registered`);
+    }
+
+    const session: ManagedSession = { ...definition, status: "stopped" };
+    this.#sessions.set(session.id, session);
+    return { ...session };
+  }
+
+  async startSession(id: string): Promise<ManagedSession> {
+    const current = this.#requireSession(id);
+    if (current.status === "running") {
+      return { ...current };
+    }
+
+    const starting: ManagedSession = { ...current, status: "starting" };
+    this.#sessions.set(id, starting);
+
+    try {
+      await this.driver.start({ ...starting });
+      const running: ManagedSession = { ...starting, status: "running" };
+      this.#sessions.set(id, running);
+      return { ...running };
+    } catch (error) {
+      const failed: ManagedSession = {
+        ...starting,
+        status: "failed",
+        error: error instanceof Error ? error.message : "Session failed to start",
+      };
+      this.#sessions.set(id, failed);
+      throw error;
+    }
+  }
+
+  async stopSession(id: string): Promise<ManagedSession> {
+    const current = this.#requireSession(id);
+    if (current.status === "stopped") {
+      return { ...current };
+    }
+
+    const stopping: ManagedSession = { ...current, status: "stopping" };
+    this.#sessions.set(id, stopping);
+
+    try {
+      await this.driver.stop({ ...stopping });
+      const stopped: ManagedSession = { ...stopping, status: "stopped" };
+      delete stopped.error;
+      this.#sessions.set(id, stopped);
+      return { ...stopped };
+    } catch (error) {
+      const failed: ManagedSession = {
+        ...stopping,
+        status: "failed",
+        error: error instanceof Error ? error.message : "Session failed to stop",
+      };
+      this.#sessions.set(id, failed);
+      throw error;
+    }
+  }
+
+  snapshot(): RuntimeSnapshot {
+    return {
+      host: this.host,
+      sessions: [...this.#sessions.values()].map((session) => ({ ...session })),
+    };
+  }
+
+  #requireSession(id: string): ManagedSession {
+    const session = this.#sessions.get(id);
+    if (!session) {
+      throw new Error(`Session ${id} is not registered`);
+    }
+    return session;
+  }
+}
