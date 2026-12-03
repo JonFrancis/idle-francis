@@ -10,6 +10,7 @@
     "start": "npm run build && electron .",
     "package:windows": "npm run build && node scripts/package-windows.mjs",
     "test": "tsx --test",
+    "test:game-load": "npm run build && electron scripts/check-game-load.cjs && electron scripts/check-game-load.cjs --cancel && electron scripts/check-game-load.cjs --network",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {

@@ -7,9 +7,10 @@ import { fileURLToPath } from "node:url";
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = JSON.parse(await readFile(join(projectRoot, "package.json"), "utf8"));
 const stagingPath = await mkdtemp(join(tmpdir(), "idle-francis-package-"));
-const outputPath = process.argv.includes("--preview")
-  ? join(projectRoot, "release", "compact-preview")
-  : join(projectRoot, "release");
+const previewName = process.argv.find((argument) => argument.startsWith("--preview="))?.slice("--preview=".length)
+  ?? (process.argv.includes("--preview") ? "compact-preview" : "");
+if (previewName && !/^[a-z0-9-]+$/.test(previewName)) throw new Error("Invalid preview folder name");
+const outputPath = join(projectRoot, "release", previewName);
 
 try {
   await cp(join(projectRoot, "dist"), join(stagingPath, "dist"), { recursive: true });
