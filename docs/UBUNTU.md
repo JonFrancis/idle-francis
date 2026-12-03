@@ -1,31 +1,53 @@
 # Execução no Ubuntu Server
 
-O computador de destino é o servidor doméstico identificado por SSH como `jonfrancisserver`, usuário `jonfrancis`, Ubuntu 26.04.1. O alias SSH local é `eduterino-server`; confira a identificação e o endereço atual antes de publicar. A cópia Windows deve ser preservada durante a implantação.
+Destino: `jonfrancisserver`, usuário `jonfrancis`, Ubuntu 26.04.1, alias SSH `eduterino-server`. Confirme `hostname` e `hostname -I` ao conectar, sem assumir um IP fixo. Preserve a cópia Windows e os dados existentes do Idleterino.
 
-## Dados e pré-requisitos
+## Organização
 
-- Código, Node, dependências e os dados ativos do Electron ficam no SSD. O app usa o diretório `userData` do Electron, independente da instalação Windows.
-- Backups de dados podem ser colocados em `/srv/storage/idle-francis/` somente após confirmar a montagem e o espaço do HDD; não redirecionar os dados ativos do app para esse disco.
-- Requer Node.js 24 ou superior, as bibliotecas de execução do Electron e os pacotes Ubuntu `xvfb` e `xauth`. Não executar Electron como root nem desabilitar seu sandbox.
-- O modo de servidor usa um display virtual Xvfb. Ele permite executar o navegador sem monitor; não garante, por si só, menor consumo nem corrige o driver de vídeo. Meça o consumo com as contas reais.
-- O usuário do serviço precisa ter `Linger=yes` para que o serviço de usuário inicie com o sistema sem login interativo. A preparação requer autenticação administrativa local para instalar pacotes e habilitar linger.
+- SSD: `~/idle-francis/releases/<versao>` para código e dependências; `current` aponta para a release ativa.
+- SSD: `~/idle-francis/data` para configurações, contas, cookies e armazenamento ativo. Não copiar cookies do Windows.
+- SSD: `~/idle-francis/runtime/node-v24.19.0-linux-x64` para Node local.
+- Configuração restrita: `~/idle-francis/config/panel.env` (600). Contém origem HTTPS, proprietário Tailscale, portas e `IDLE_FRANCIS_DATA_DIR`.
+- Backups podem ir para `/srv/storage/idle-francis/` após confirmar montagem/espaço; nenhum arquivo foi colocado no HDD nesta implantação. Dados importantes também precisam de uma cópia fora do servidor.
 
-## Preparação e implantação
+## Serviço e acesso privado
 
-1. Conectar por SSH e confirmar `hostname`, versão do Ubuntu, espaço no SSD, diretório de destino e ausência de uma instalação existente que precise ser preservada.
-2. Instalar Node 24+, `xvfb`, `xauth` e as bibliotecas exigidas pela versão do Electron. Habilitar linger para o usuário de execução. Fornecer a senha somente no prompt administrativo seguro; nunca no chat ou em arquivo versionado.
-3. Copiar o checkout aprovado para um diretório de releases no SSD, preservando `userData`, cookies, configurações, segredos e backups existentes. Executar `npm ci` e `npm run build` no servidor.
-4. Iniciar manualmente com `xvfb-run -a node_modules/.bin/electron .` para verificar dependências e logs. O painel remoto do Ubuntu pertence ao ticket T9 e ainda não está disponível neste corte.
-5. Após configurar jogos e contas no Ubuntu, habilitar **Restaurar todas as contas** para reabrir todas ao iniciar o app. Se estiver desligada, nenhuma conta abre automaticamente. Esta opção é independente de **Iniciar com o sistema** e da configuração do Windows.
-6. Ativar **Iniciar com o sistema** apenas depois da preparação. O app gera `~/.config/systemd/user/idle-francis.service`, recarrega o systemd de usuário e habilita o serviço. O serviço usa Xvfb e `IDLE_FRANCIS_BACKGROUND=1` para manter todas as sessões restauradas escondidas em economia.
-7. Validar o serviço, logs e restauração com uma URL de teste antes das contas reais. Confirmar persistência após reinicialização antes de encerrar qualquer cópia usada no Windows.
+O Electron roda como usuário normal em um display dedicado Xvfb. x11vnc usa apenas loopback na porta 5909; websockify/noVNC usa `127.0.0.1:6089`. O backend do painel usa `127.0.0.1:43178`. Nenhuma dessas portas deve escutar na LAN.
 
-## Operação
+Tailscale Serve publica o painel somente na rede privada por HTTPS na porta 8443, sem Funnel. O backend aceita apenas a identidade exata do proprietário no cabeçalho inserido pelo Serve e verifica Host/Origin. Processos locais do usuário são parte da fronteira de confiança. O acesso exige Tailscale conectado no dispositivo cliente com a conta autorizada.
 
-O serviço pode ser inspecionado com `systemctl --user status idle-francis.service` e `journalctl --user -u idle-francis.service`. Desligar a inicialização automática impede o próximo boot automático; não fecha a instância atual. Parar o serviço fecha as sessões dessa instância.
+O painel mostra grupos, contas e estados. **Abrir aplicativo** conecta à visualização remota da instalação Ubuntu, permitindo cadastrar jogos, entrar nas contas e alternar grupos/contas. **Fechar visualização** mantém as sessões em execução e devolve o aplicativo ao segundo plano. Não existe botão para fechar uma sessão individual; essa função foi retirada por decisão do usuário. O protocolo remoto não sincroniza configurações nem logins com o Windows.
 
-O estado **Página aberta** informa que o carregamento da página terminou; não comprova login, conexão contínua nem progresso do jogo. Uma falha de carregamento fica no status local e não impede a restauração das demais contas marcadas. Este corte não implementa tentativas periódicas de reconexão de páginas que falharam.
+O modo de servidor não garante menor consumo por si só. Meça com os jogos reais; Xvfb não corrige o driver da GPU. Sem uma visualização conectada, as views ficam escondidas e recebem a economia de segundo plano. Os modos próprios do PokéIdle continuam configuráveis por conta.
 
-## Situação verificada em 3 de dezembro de 2026
+## Preparação administrativa
 
-SSH está acessível e há espaço no SSD. Node, Xvfb e a configuração de linger ainda precisam ser preparados. Docker está instalado, mas este usuário não tem acesso ao socket; `sudo` exige autenticação interativa. Nenhum serviço Idle Francis foi instalado ou habilitado no servidor. Testes e builds em WSL não substituem essa validação real.
+Os assistentes `scripts/ubuntu/prepare-host.sh` e `connect-tailscale.sh` são executados pelo usuário, inclusive sudo e login. Instalados: Xvfb, xauth, x11vnc, noVNC, websockify e Tailscale. Linger habilitado para o serviço iniciar sem login interativo. Não fornecer senhas no chat.
+
+`install-node.sh` instala Node com checksum oficial. Para esta CPU, o extrator nativo do instalador do Electron abortou com `Illegal instruction`. Use `install-electron.cjs`, que baixa o mesmo arquivo fixado, verifica os checksums do pacote Electron e extrai com `/usr/bin/unzip`.
+
+O sandbox do Electron é obrigatório. O auxiliar oficial 45.6.0 foi verificado e instalado pelo usuário em `/usr/local/lib/idle-francis/chrome-sandbox-45.6.0`, proprietário root, modo 4755. Cada release usa um link para esse arquivo. Não executar Electron como root nem usar `--no-sandbox`. Atualizar Electron pode exigir um novo auxiliar e autorização administrativa; não reutilizar silenciosamente outra versão. `prepare-sandbox.sh` é específico para a release/hash preparados nesta implantação.
+
+## Implantação de alterações
+
+1. Criar uma release nova no SSD, sem reutilizar diretório em execução. Copiar somente `package.json`, lockfile, tsconfigs, `src`, `scripts` e `test`; nunca dados, `.env`, `.git`, `node_modules` Windows ou pacotes Windows.
+2. No diretório novo, usar o Node local no PATH, executar `npm ci --ignore-scripts` e `node scripts/ubuntu/install-electron.cjs`. O build e os testes não dependem do postinstall do esbuild.
+3. Executar por SSH `bash <release>/scripts/ubuntu/deploy-release.sh <release>`. Ele valida destino, auxiliar do sandbox, testes, tipos e cenários reais do Electron antes de trocar `current`.
+4. O script preserva configurações existentes, acrescenta o caminho de dados ao ambiente, gera o serviço de usuário e faz a troca por link. Só cria preferências se o arquivo ainda não existir. Habilita o serviço, reinicia e exige health positivo. Em falha, restaura a unidade e a release anteriores quando existirem.
+5. Verificar `systemctl --user is-active idle-francis.service`, `is-enabled`, logs, portas e `python3 ~/idle-francis/current/scripts/ubuntu/check-panel.py`. O último teste exige nenhum visualizador conectado; verifica HTTPS, identidade real pelo Serve, saudação VNC e retorno ao segundo plano sem enviar teclado/mouse.
+
+O serviço usa `Restart=always`, porque deve retornar após uma saída inesperada ou fechamento da janela. Para parar de propósito, use `systemctl --user stop idle-francis.service`. Desligar **Iniciar com o sistema** desabilita o próximo boot, mantendo a instância atual. A opção **Restaurar todas as contas** é independente: ligada abre todas as contas cadastradas; desligada não abre nenhuma. Não há seleção de restauração por conta.
+
+## Operação e validação
+
+Use `journalctl --user -u idle-francis.service` para logs. **Página aberta/Rodando** confirma carregamento, sem comprovar login, conexão contínua ou progresso. Falhas de carregamento ficam no estado local; não há reconexão periódica automática.
+
+Verificado em 3 de dezembro de 2026 no servidor real:
+
+- 23 testes, typecheck e build aprovados; seis cenários do Electron real aprovados (carregamento substituído, cancelamento, rede, fechamento carregado, durante carga e destruição).
+- Serviço habilitado, ativo, `Linger=yes`, health positivo após reinício do serviço.
+- HTTPS privado com a identidade real do Serve; acesso sem identidade retorna 403.
+- WebSocket e saudação VNC, ativação da visualização e retorno ao segundo plano após desconectar.
+- Portas internas restritas ao loopback. Sem jogos/contas cadastrados neste teste, consumo aproximado do serviço: 148 MiB; não é uma medida de consumo com jogos.
+
+Ainda pendentes: inspeção visual no navegador do usuário, autenticação/progresso com contas reais, consumo prolongado e restauração real após reboot completo do Ubuntu. O servidor não foi reiniciado nesta implantação.

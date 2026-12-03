@@ -6,7 +6,7 @@
 - Manter sessões de jogos ativos ao alternar grupos e oferecer economia genérica, além dos modos específicos confirmados.
 - Incluir PokéIdle e Grand Line IdleVerse respeitando os limites publicados.
 - Rodar no Windows e Ubuntu, com configurações locais independentes.
-- Restaurar no Ubuntu apenas sessões de jogo habilitadas pelo usuário e controlá-las por um painel privado no Tailscale.
+- Restaurar todas as contas no Ubuntu quando a restauração global estiver ligada, nenhuma quando desligada, e controlá-las por um painel privado no Tailscale.
 
 ## Depois do MVP: Twitch e Kick
 

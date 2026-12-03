@@ -27,4 +27,4 @@ O comando `npm run test:game-shutdown` cobre o fechamento com várias contas car
 - Em um diretório de dados separado, o executável foi aberto e testado visualmente: cancelar formulário, criar grupo/conta, renomear conta, carregar uma página pública dentro do app, exibir diálogos com a página aberta, restaurar duas sessões marcadas e alternar seus grupos.
 - O teste detectou e corrigiu a exibição da página do grupo anterior após criar um grupo vazio. A correção foi conferida criando outro grupo com duas sessões abertas.
 - Nenhuma conta real foi autenticada nessa checagem. Progresso de jogos, autenticação real, uso de recursos e funcionamento prolongado continuam pendentes de validação.
-- O Ubuntu real ainda precisa de preparação administrativa e implantação. O painel remoto é trabalho pendente.
+- O serviço e o painel privado do Ubuntu foram implantados e verificados tecnicamente; consulte [UBUNTU.md](UBUNTU.md). A validação visual pelo Windows e com contas reais ainda está pendente.

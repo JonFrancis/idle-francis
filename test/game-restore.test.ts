@@ -66,6 +66,11 @@ test("Ubuntu startup quotes paths and escapes systemd specifiers", () => {
   const unit = buildUbuntuUserService("/home/player/Idle Francis/electron", "/home/player/100% games", false);
   assert.ok(unit.includes('ExecStart=/usr/bin/xvfb-run -a "/home/player/Idle Francis/electron" "/home/player/100%% games"'));
   assert.ok(unit.includes("Environment=IDLE_FRANCIS_BACKGROUND=1"));
+  const managed = buildUbuntuUserService("", "/home/player/app", false,
+    "/home/player/current/scripts/ubuntu/run-service.sh", "/home/player/config/panel.env");
+  assert.ok(managed.includes("EnvironmentFile=/home/player/config/panel.env\n"));
+  assert.ok(managed.includes('ExecStart="/home/player/current/scripts/ubuntu/run-service.sh"'));
+  assert.throws(() => buildUbuntuUserService("", "", false, "/launcher", "/config\nOther=value"));
 });
 
 test("concurrent local preferences keep both changes after restarting the store", async () => {

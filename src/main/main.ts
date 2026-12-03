@@ -1,6 +1,6 @@
 import { app, BrowserWindow, ipcMain } from "electron";
 import { execFile } from "node:child_process";
-import { access, mkdir, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { hostLabel, identifyHost } from "./host-kind.js";
@@ -12,6 +12,7 @@ import { AppPreferencesStore } from "./runtime/app-preferences.js";
 import { RuntimeCoordinator, type SessionDefinition } from "./runtime/runtime-coordinator.js";
 import { buildUbuntuUserService } from "./runtime/startup-manager.js";
 import { restoreGameSessions } from "./runtime/restore-game-sessions.js";
+import { startUbuntuPanel } from "./remote/ubuntu-panel.js";
 
 const host = identifyHost();
 let runtime: RuntimeCoordinator;
@@ -20,6 +21,7 @@ let gameSessions: GameSessionManager;
 let preferences: AppPreferencesStore;
 let mainWindow: BrowserWindow | undefined;
 let reportedGameBounds: GameViewBounds | undefined;
+let ubuntuPanel: Awaited<ReturnType<typeof startUbuntuPanel>> | undefined;
 const backgroundLaunch = process.env.IDLE_FRANCIS_BACKGROUND === "1";
 const execFileAsync = promisify(execFile);
 app.setName("Idle Francis");
@@ -206,7 +208,8 @@ async function setLaunchAtSystemStartup(enabled: boolean): Promise<void> {
   const unitDirectory = join(app.getPath("home"), ".config", "systemd", "user");
   const unitPath = join(unitDirectory, "idle-francis.service");
   await mkdir(unitDirectory, { recursive: true });
-  await writeFile(unitPath, buildUbuntuUserService(process.execPath, app.getAppPath(), app.isPackaged), { mode: 0o600 });
+  await writeFile(unitPath, buildUbuntuUserService(process.execPath, app.getAppPath(), app.isPackaged,
+    process.env.IDLE_FRANCIS_SERVICE_LAUNCHER, process.env.IDLE_FRANCIS_SERVICE_ENV), { mode: 0o600 });
   await execFileAsync("systemctl", ["--user", "daemon-reload"]);
   await execFileAsync("systemctl", ["--user", enabled ? "enable" : "disable", "idle-francis.service"]);
 }
@@ -243,7 +246,29 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
       runtime.registerSession(definitionFor(group.name, account.name, account.id));
     }
   }
-  void mainWindow.loadFile(join(app.getAppPath(), "src", "renderer", "index.html"));
+  await mainWindow.loadFile(join(app.getAppPath(), "src", "renderer", "index.html"));
+  if (host === "ubuntu" && process.env.IDLE_FRANCIS_PANEL_ORIGIN) {
+    const assets = new Map<string, { contentType: string; body: string }>();
+    for (const [path, file, contentType] of [["/", "index.html", "text/html; charset=utf-8"], ["/panel.js", "panel.js", "text/javascript; charset=utf-8"], ["/panel.css", "panel.css", "text/css; charset=utf-8"]]) {
+      assets.set(path!, { contentType: contentType!, body: await readFile(join(app.getAppPath(), "src", "panel", file!), "utf8") });
+    }
+    ubuntuPanel = await startUbuntuPanel({
+      port: Number(process.env.IDLE_FRANCIS_PANEL_PORT ?? "43178"),
+      origin: process.env.IDLE_FRANCIS_PANEL_ORIGIN,
+      ownerLogin: process.env.IDLE_FRANCIS_PANEL_USER ?? "",
+      desktopPort: Number(process.env.IDLE_FRANCIS_DESKTOP_PORT ?? "6089"),
+      assets,
+      snapshot: () => ({ host, groups: library.snapshot(), sessions: runtime.snapshot().sessions, preferences: preferences.snapshot() }),
+      onViewingChanged(viewing) {
+        if (!mainWindow || mainWindow.isDestroyed()) return;
+        gameSessions.setBackgrounded(!viewing);
+        if (viewing) {
+          mainWindow.setBounds({ x: 0, y: 0, width: 1440, height: 900 });
+          mainWindow.show();
+        } else mainWindow.hide();
+      },
+    });
+  }
   await restoreGameSessions(appPreferences.restoreGameSessions, library.snapshot(), (id) => runtime.startSession(id));
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -252,7 +277,10 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
   });
 });
 
-app.on("before-quit", () => gameSessions?.dispose());
+app.on("before-quit", () => {
+  gameSessions?.dispose();
+  void ubuntuPanel?.close().catch(() => {});
+});
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") {

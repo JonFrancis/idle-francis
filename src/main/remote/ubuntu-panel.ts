@@ -1,0 +1,154 @@
+import { createServer, request as proxyRequest, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from "node:http";
+import type { Duplex } from "node:stream";
+
+export interface UbuntuPanelOptions {
+  port: number;
+  origin: string;
+  ownerLogin: string;
+  desktopPort: number;
+  assets: ReadonlyMap<string, { contentType: string; body: string }>;
+  snapshot(): unknown;
+  onViewingChanged(viewing: boolean): void;
+}
+
+export async function startUbuntuPanel(options: UbuntuPanelOptions) {
+  const publicOrigin = new URL(options.origin);
+  if (publicOrigin.protocol !== "https:" || !publicOrigin.hostname.endsWith(".ts.net") || publicOrigin.pathname !== "/"
+    || publicOrigin.username || publicOrigin.password || publicOrigin.search || publicOrigin.hash) {
+    throw new Error("Ubuntu panel requires its private Tailscale HTTPS origin");
+  }
+  if (!options.ownerLogin.trim() || !Number.isInteger(options.port) || options.port < 0 || options.port > 65535
+    || !Number.isInteger(options.desktopPort) || options.desktopPort < 1 || options.desktopPort > 65535) {
+    throw new Error("Invalid Ubuntu panel configuration");
+  }
+  const activeViewers = new Set<Duplex>();
+  const proxySockets = new Set<Duplex>();
+  let stopping = false;
+  const server = createServer((request, response) => {
+    if (request.url === "/health" && isLoopback(request.socket.remoteAddress)) {
+      sendJson(response, 200, { status: "ready" });
+      return;
+    }
+    if (!authorized(request)) { sendJson(response, 403, { error: "Acesso restrito ao proprietário pelo Tailscale." }); return; }
+    if (request.method !== "GET" && request.method !== "HEAD") { sendJson(response, 405, { error: "Método não permitido." }); return; }
+    const path = new URL(request.url ?? "/", publicOrigin).pathname;
+    if (path === "/api/status") {
+      sendJson(response, 200, { runtime: options.snapshot(), viewing: activeViewers.size > 0 });
+      return;
+    }
+    if (path.startsWith("/desktop/")) {
+      const upstream = proxyRequest({ host: "127.0.0.1", port: options.desktopPort, path: desktopPath(request.url ?? "/"),
+        method: request.method, headers: desktopHeaders(request) }, (upstreamResponse) => {
+        response.writeHead(upstreamResponse.statusCode ?? 502, { ...upstreamResponse.headers, "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" });
+        upstreamResponse.pipe(response);
+      });
+      upstream.setTimeout(10_000, () => upstream.destroy(new Error("Desktop gateway timed out")));
+      upstream.on("error", () => { if (!response.headersSent) sendJson(response, 502, { error: "Visualização do Ubuntu indisponível." }); else response.destroy(); });
+      response.on("close", () => upstream.destroy());
+      upstream.end();
+      return;
+    }
+    const asset = options.assets.get(path);
+    if (!asset) { sendJson(response, 404, { error: "Não encontrado." }); return; }
+    response.writeHead(200, { "content-type": asset.contentType, "cache-control": "no-store", "x-content-type-options": "nosniff",
+      "x-frame-options": "SAMEORIGIN", "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self'; frame-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'" });
+    response.end(request.method === "HEAD" ? undefined : asset.body);
+  });
+
+  function authorized(request: IncomingMessage): boolean {
+    if (stopping || !isLoopback(request.socket.remoteAddress)) return false;
+    const host = request.headers.host;
+    const localHost = `127.0.0.1:${request.socket.localPort}`;
+    if (host !== publicOrigin.host && host !== localHost) return false;
+    const login = request.headers["tailscale-user-login"];
+    if (typeof login !== "string" || login.toLowerCase() !== options.ownerLogin.trim().toLowerCase()) return false;
+    if (request.headers.origin && request.headers.origin !== publicOrigin.origin) return false;
+    if (request.headers["sec-fetch-site"] === "cross-site") return false;
+    return Boolean(request.url?.startsWith("/")) && !request.url?.startsWith("//");
+  }
+
+  server.on("upgrade", (request, socket, head) => {
+    if (!authorized(request) || request.headers.origin !== publicOrigin.origin
+      || new URL(request.url ?? "/", publicOrigin).pathname !== "/desktop/websockify") {
+      socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+      return;
+    }
+    const upstream = proxyRequest({ host: "127.0.0.1", port: options.desktopPort, path: "/websockify", method: "GET", headers: desktopHeaders(request) });
+    upstream.on("upgrade", (result, remote, remoteHead) => {
+      upstream.setTimeout(0);
+      if (stopping || socket.destroyed) { remote.destroy(); return; }
+      const headers = result.rawHeaders.reduce<string[]>((lines, value, index, all) => {
+        if (index % 2 === 0) lines.push(`${value}: ${all[index + 1]}`);
+        return lines;
+      }, []);
+      socket.write(`HTTP/1.1 101 Switching Protocols\r\n${headers.join("\r\n")}\r\n\r\n`);
+      if (remoteHead.length) socket.write(remoteHead);
+      if (head.length) remote.write(head);
+      proxySockets.add(remote);
+      activeViewers.add(socket);
+      if (activeViewers.size === 1) options.onViewingChanged(true);
+      let closed = false;
+      const cleanup = () => {
+        if (closed) return;
+        closed = true;
+        activeViewers.delete(socket);
+        proxySockets.delete(remote);
+        socket.destroy();
+        remote.destroy();
+        if (activeViewers.size === 0) options.onViewingChanged(false);
+      };
+      socket.once("close", cleanup);
+      socket.once("end", cleanup);
+      socket.once("error", cleanup);
+      remote.once("close", cleanup);
+      remote.once("end", cleanup);
+      remote.once("error", cleanup);
+      socket.pipe(remote);
+      remote.pipe(socket);
+    });
+    upstream.setTimeout(10_000, () => upstream.destroy());
+    upstream.on("response", () => socket.end("HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n"));
+    upstream.on("error", () => socket.destroy());
+    socket.once("close", () => upstream.destroy());
+    upstream.end();
+  });
+  server.headersTimeout = 10_000;
+  server.requestTimeout = 15_000;
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(options.port, "127.0.0.1", () => { server.removeListener("error", reject); resolve(); });
+  });
+  return {
+    address: server.address(),
+    async close() {
+      stopping = true;
+      for (const socket of activeViewers) socket.destroy();
+      for (const socket of proxySockets) socket.destroy();
+      server.closeAllConnections();
+      await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    },
+  };
+}
+
+function isLoopback(address: string | undefined): boolean {
+  return address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
+}
+
+function sendJson(response: ServerResponse, status: number, value: unknown) {
+  response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+  response.end(JSON.stringify(value));
+}
+
+function desktopPath(url: string): string {
+  return url.slice("/desktop".length);
+}
+
+function desktopHeaders(request: IncomingMessage) {
+  const headers: IncomingHttpHeaders = { ...request.headers, host: "127.0.0.1" };
+  delete headers["tailscale-user-login"];
+  delete headers["tailscale-user-name"];
+  delete headers["tailscale-user-profile-pic"];
+  delete headers.authorization;
+  delete headers.cookie;
+  return headers;
+}

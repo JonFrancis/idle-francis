@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Idle Francis · Ubuntu</title>
+  <link rel="stylesheet" href="/panel.css" />
+  <script src="/panel.js" defer></script>
+</head>
+<body>
+  <header><div><p class="eyebrow">IDLE FRANCIS</p><h1>Seu Ubuntu</h1></div><span id="connection" class="badge">Conectando…</span></header>
+  <main>
+    <section class="summary"><div><h2>Jogos em execução</h2><p id="summary">Buscando suas contas…</p></div><button id="connect" type="button">Abrir aplicativo</button></section>
+    <div id="groups" class="groups" aria-live="polite"></div>
+    <section id="viewer" hidden>
+      <div class="viewer-bar"><span>Idle Francis no Ubuntu</span><button id="disconnect" type="button">Fechar visualização</button></div>
+      <iframe id="desktop" title="Controlar o Idle Francis no Ubuntu" allow="clipboard-read; clipboard-write; fullscreen" allowfullscreen></iframe>
+      <p class="note">Ao fechar a visualização, as contas continuam rodando no modo econômico.</p>
+    </section>
+    <p id="error" role="alert"></p>
+  </main>
+</body>
+</html>

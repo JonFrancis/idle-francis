@@ -16,6 +16,7 @@ try {
   await cp(join(projectRoot, "dist"), join(stagingPath, "dist"), { recursive: true });
   await mkdir(join(stagingPath, "src"), { recursive: true });
   await cp(join(projectRoot, "src", "renderer"), join(stagingPath, "src", "renderer"), { recursive: true });
+  await cp(join(projectRoot, "src", "panel"), join(stagingPath, "src", "panel"), { recursive: true });
   await writeFile(join(stagingPath, "package.json"), JSON.stringify({
     name: manifest.name,
     productName: manifest.productName,
