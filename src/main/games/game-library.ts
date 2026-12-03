@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { isPokeIdleMode, type PokeIdleMode } from "./integrations.js";
+import { assertAccountCapacity, assertGroupAccountCapacity, isPokeIdleMode, type PokeIdleMode } from "./integrations.js";
 
 export interface GameAccount {
   id: string;
@@ -19,6 +19,7 @@ export interface GameGroup {
 
 export class GameLibrary {
   #groups: GameGroup[] = [];
+  #pending: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly filePath: string) {}
 
@@ -50,68 +51,81 @@ export class GameLibrary {
       url: normalizeGameUrl(url),
       accounts: [],
     };
-    this.#groups.push(group);
-    await this.#persist();
-    return this.#copyGroup(group);
+    return this.#change((draft) => {
+      draft.push(group);
+      return this.#copyGroup(group);
+    });
   }
 
   async updateGroup(id: string, name: string, url: string): Promise<GameGroup> {
-    const group = this.#requireGroup(id);
-    group.name = requireName(name, "Game group name");
-    group.url = normalizeGameUrl(url);
-    await this.#persist();
-    return this.#copyGroup(group);
+    const validName = requireName(name, "Game group name");
+    const validUrl = normalizeGameUrl(url);
+    return this.#change((draft) => {
+      assertGroupAccountCapacity(draft, id, validUrl);
+      const group = this.#requireGroup(draft, id);
+      group.name = validName;
+      group.url = validUrl;
+      return this.#copyGroup(group);
+    });
   }
 
   async deleteGroup(id: string): Promise<void> {
-    this.#requireGroup(id);
-    this.#groups = this.#groups.filter((group) => group.id !== id);
-    await this.#persist();
+    return this.#change((draft) => {
+      this.#requireGroup(draft, id);
+      draft.splice(draft.findIndex((group) => group.id === id), 1);
+    });
   }
 
   async createAccount(groupId: string, name: string): Promise<GameAccount> {
     const account: GameAccount = { id: randomUUID(), name: requireName(name, "Account name"), backgroundMode: "ultra" };
-    this.#requireGroup(groupId).accounts.push(account);
-    await this.#persist();
-    return { ...account };
+    return this.#change((draft) => {
+      assertAccountCapacity(draft, groupId);
+      this.#requireGroup(draft, groupId).accounts.push(account);
+      return { ...account };
+    });
   }
 
   async renameAccount(groupId: string, accountId: string, name: string): Promise<GameAccount> {
-    const account = this.#requireAccount(groupId, accountId);
-    account.name = requireName(name, "Account name");
-    await this.#persist();
-    return { ...account };
+    const validName = requireName(name, "Account name");
+    return this.#change((draft) => {
+      const account = this.#requireAccount(draft, groupId, accountId);
+      account.name = validName;
+      return { ...account };
+    });
   }
 
   async setBackgroundMode(groupId: string, accountId: string, backgroundMode: PokeIdleMode): Promise<GameAccount> {
-    const account = this.#requireAccount(groupId, accountId);
-    account.backgroundMode = backgroundMode;
-    await this.#persist();
-    return { ...account };
+    return this.#change((draft) => {
+      const account = this.#requireAccount(draft, groupId, accountId);
+      account.backgroundMode = backgroundMode;
+      return { ...account };
+    });
   }
 
   async setRestoreOnLaunch(groupId: string, accountId: string, restoreOnLaunch: boolean): Promise<GameAccount> {
-    const account = this.#requireAccount(groupId, accountId);
-    account.restoreOnLaunch = restoreOnLaunch;
-    await this.#persist();
-    return { ...account };
+    return this.#change((draft) => {
+      const account = this.#requireAccount(draft, groupId, accountId);
+      account.restoreOnLaunch = restoreOnLaunch;
+      return { ...account };
+    });
   }
 
   async deleteAccount(groupId: string, accountId: string): Promise<void> {
-    const group = this.#requireGroup(groupId);
-    this.#requireAccount(groupId, accountId);
-    group.accounts = group.accounts.filter((account) => account.id !== accountId);
-    await this.#persist();
+    return this.#change((draft) => {
+      const group = this.#requireGroup(draft, groupId);
+      this.#requireAccount(draft, groupId, accountId);
+      group.accounts = group.accounts.filter((account) => account.id !== accountId);
+    });
   }
 
-  #requireGroup(id: string): GameGroup {
-    const group = this.#groups.find((candidate) => candidate.id === id);
+  #requireGroup(groups: GameGroup[], id: string): GameGroup {
+    const group = groups.find((candidate) => candidate.id === id);
     if (!group) throw new Error(`Game group ${id} not found`);
     return group;
   }
 
-  #requireAccount(groupId: string, accountId: string): GameAccount {
-    const account = this.#requireGroup(groupId).accounts.find((candidate) => candidate.id === accountId);
+  #requireAccount(groups: GameGroup[], groupId: string, accountId: string): GameAccount {
+    const account = this.#requireGroup(groups, groupId).accounts.find((candidate) => candidate.id === accountId);
     if (!account) throw new Error(`Account ${accountId} not found in game group ${groupId}`);
     return account;
   }
@@ -120,11 +134,19 @@ export class GameLibrary {
     return { ...group, accounts: group.accounts.map((account) => ({ ...account })) };
   }
 
-  async #persist(): Promise<void> {
-    await mkdir(dirname(this.filePath), { recursive: true });
-    const temporaryPath = `${this.filePath}.${randomUUID()}.tmp`;
-    await writeFile(temporaryPath, `${JSON.stringify(this.#groups, null, 2)}\n`, { mode: 0o600 });
-    await rename(temporaryPath, this.filePath);
+  #change<T>(mutate: (draft: GameGroup[]) => T): Promise<T> {
+    const operation = this.#pending.then(async () => {
+      const draft = this.snapshot();
+      const result = mutate(draft);
+      await mkdir(dirname(this.filePath), { recursive: true });
+      const temporaryPath = `${this.filePath}.${randomUUID()}.tmp`;
+      await writeFile(temporaryPath, `${JSON.stringify(draft, null, 2)}\n`, { mode: 0o600 });
+      await rename(temporaryPath, this.filePath);
+      this.#groups = draft;
+      return result;
+    });
+    this.#pending = operation.catch(() => {});
+    return operation;
   }
 }
 

@@ -64,3 +64,35 @@ test("PokéIdle background mode is stored with its account", async () => {
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("an invalid group update preserves the saved name and address", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "idle-francis-library-"));
+  try {
+    const library = new GameLibrary(join(directory, "games.json"));
+    const group = await library.createGroup("Original", "https://example.com");
+    await assert.rejects(library.updateGroup(group.id, "Alterado", "file:///game"));
+    assert.deepEqual(library.snapshot(), [group]);
+    const reloaded = new GameLibrary(join(directory, "games.json"));
+    await reloaded.load();
+    assert.deepEqual(reloaded.snapshot(), [group]);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("concurrent account creation never bypasses the game limit or loses persisted accounts", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "idle-francis-library-"));
+  try {
+    const library = new GameLibrary(join(directory, "games.json"));
+    const group = await library.createGroup("PokéIdle", "https://pokeidle.io");
+    const attempts = await Promise.allSettled(Array.from({ length: 5 }, (_, index) => library.createAccount(group.id, `Conta ${index}`)));
+    assert.equal(attempts.filter((result) => result.status === "fulfilled").length, 4);
+    assert.equal(attempts.filter((result) => result.status === "rejected").length, 1);
+    const reloaded = new GameLibrary(join(directory, "games.json"));
+    await reloaded.load();
+    assert.equal(reloaded.snapshot()[0]?.accounts.length, 4);
+    assert.deepEqual(reloaded.snapshot(), library.snapshot());
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

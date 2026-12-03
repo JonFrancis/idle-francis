@@ -13,10 +13,10 @@ test("restoration is opt-in locally and independently remembers selected game ac
   const directory = await mkdtemp(join(tmpdir(), "idle-francis-restore-"));
   try {
     const preferences = new AppPreferencesStore(join(directory, "settings.json"));
-    assert.deepEqual(await preferences.load(), { launchAtSystemStartup: false, restoreGameSessions: false });
+    assert.deepEqual(await preferences.load(), { launchAtSystemStartup: false, restoreGameSessions: false, globalEconomy: true });
     await preferences.update({ restoreGameSessions: true });
     const reloaded = new AppPreferencesStore(join(directory, "settings.json"));
-    assert.deepEqual(await reloaded.load(), { launchAtSystemStartup: false, restoreGameSessions: true });
+    assert.deepEqual(await reloaded.load(), { launchAtSystemStartup: false, restoreGameSessions: true, globalEconomy: true });
 
     const library = new GameLibrary(join(directory, "games.json"));
     const group = await library.createGroup("Jogo", "https://example.com");
@@ -61,4 +61,17 @@ test("Ubuntu startup quotes paths and escapes systemd specifiers", () => {
   const unit = buildUbuntuUserService("/home/player/Idle Francis/electron", "/home/player/100% games", false);
   assert.ok(unit.includes('ExecStart=/usr/bin/xvfb-run -a "/home/player/Idle Francis/electron" "/home/player/100%% games"'));
   assert.ok(unit.includes("Environment=IDLE_FRANCIS_BACKGROUND=1"));
+});
+
+test("concurrent local preferences keep both changes after restarting the store", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "idle-francis-preferences-"));
+  try {
+    const store = new AppPreferencesStore(join(directory, "settings.json"));
+    await store.load();
+    await Promise.all([store.update({ restoreGameSessions: true }), store.update({ globalEconomy: false })]);
+    const reloaded = new AppPreferencesStore(join(directory, "settings.json"));
+    assert.deepEqual(await reloaded.load(), { launchAtSystemStartup: false, restoreGameSessions: true, globalEconomy: false });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

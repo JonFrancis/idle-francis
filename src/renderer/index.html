@@ -67,16 +67,16 @@
         <label>Nome do jogo<input name="name" required maxlength="80" placeholder="PokéIdle" /></label>
         <label>Endereço do jogo<input name="url" required type="url" placeholder="https://exemplo.com" /></label>
         <p class="form-error" id="group-error" role="alert"></p>
-        <div class="dialog-actions"><button class="secondary-button" value="cancel">Cancelar</button><button class="primary-button" id="save-group" value="default">Salvar grupo</button></div>
+        <div class="dialog-actions"><button class="secondary-button" type="button" data-close-dialog="group-dialog">Cancelar</button><button class="primary-button" id="save-group" value="default">Salvar grupo</button></div>
       </form>
     </dialog>
 
     <dialog id="account-dialog">
       <form id="account-form" method="dialog">
-        <p class="eyebrow">SESSÃO ISOLADA</p><h2>Adicionar conta</h2>
+        <p class="eyebrow">SESSÃO ISOLADA</p><h2 id="account-dialog-title">Adicionar conta</h2>
         <label>Nome para identificar<input name="name" required maxlength="80" placeholder="Conta principal" /></label>
         <p class="form-error" id="account-error" role="alert"></p>
-        <div class="dialog-actions"><button class="secondary-button" value="cancel">Cancelar</button><button class="primary-button" value="default">Adicionar conta</button></div>
+        <div class="dialog-actions"><button class="secondary-button" type="button" data-close-dialog="account-dialog">Cancelar</button><button class="primary-button" id="save-account" value="default">Adicionar conta</button></div>
       </form>
     </dialog>
     <dialog id="message-dialog"><form method="dialog"><p id="message-text"></p><div class="dialog-actions"><button class="primary-button" value="ok">Entendi</button></div></form></dialog>

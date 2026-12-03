@@ -27,6 +27,7 @@ export interface RuntimeSnapshot {
 
 export class RuntimeCoordinator {
   readonly #sessions = new Map<string, ManagedSession>();
+  readonly #operations = new Map<string, Promise<unknown>>();
 
   constructor(
     private readonly host: HostKind,
@@ -67,18 +68,24 @@ export class RuntimeCoordinator {
     this.#sessions.set(id, stopped);
   }
 
-  async startSession(id: string): Promise<ManagedSession> {
+  startSession(id: string): Promise<ManagedSession> {
+    return this.#enqueue(id, () => this.#startSession(id));
+  }
+
+  async #startSession(id: string): Promise<ManagedSession> {
     const current = this.#requireSession(id);
     if (current.status === "running") {
       return { ...current };
     }
 
     const starting: ManagedSession = { ...current, status: "starting" };
+    delete starting.error;
     this.#sessions.set(id, starting);
 
     try {
       await this.driver.start({ ...starting });
-      const running: ManagedSession = { ...starting, status: "running" };
+      if (this.#requireSession(id).status !== "starting") throw new Error("A sessão foi fechada durante o carregamento.");
+      const running: ManagedSession = { ...this.#requireSession(id), status: "running" };
       this.#sessions.set(id, running);
       return { ...running };
     } catch (error) {
@@ -92,7 +99,11 @@ export class RuntimeCoordinator {
     }
   }
 
-  async stopSession(id: string): Promise<ManagedSession> {
+  stopSession(id: string): Promise<ManagedSession> {
+    return this.#enqueue(id, () => this.#stopSession(id));
+  }
+
+  async #stopSession(id: string): Promise<ManagedSession> {
     const current = this.#requireSession(id);
     if (current.status === "stopped") {
       return { ...current };
@@ -123,6 +134,16 @@ export class RuntimeCoordinator {
       host: this.host,
       sessions: [...this.#sessions.values()].map((session) => ({ ...session })),
     };
+  }
+
+  #enqueue(id: string, operation: () => Promise<ManagedSession>): Promise<ManagedSession> {
+    const pending = (this.#operations.get(id) ?? Promise.resolve()).then(operation);
+    const tail = pending.then(() => {}, () => {});
+    this.#operations.set(id, tail);
+    void tail.then(() => {
+      if (this.#operations.get(id) === tail) this.#operations.delete(id);
+    });
+    return pending;
   }
 
   #requireSession(id: string): ManagedSession {

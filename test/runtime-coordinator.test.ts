@@ -52,3 +52,31 @@ test("stopping a game session reports it stopped and allows removing it", async 
   coordinator.unregisterSession("idleverse-alt");
   assert.deepEqual(coordinator.snapshot().sessions, []);
 });
+
+test("rapid start, start and stop requests create one session and finish stopped", async () => {
+  const events: string[] = [];
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const coordinator = new RuntimeCoordinator("windows", {
+    async start() { events.push("start"); await gate; },
+    async stop() { events.push("stop"); },
+  });
+  coordinator.registerSession({ id: "account", kind: "game", label: "Conta" });
+  const first = coordinator.startSession("account");
+  const second = coordinator.startSession("account");
+  const stop = coordinator.stopSession("account");
+  release();
+  await Promise.all([first, second, stop]);
+  assert.deepEqual(events, ["start", "stop"]);
+  assert.equal(coordinator.snapshot().sessions[0]?.status, "stopped");
+});
+
+test("a session destroyed during startup cannot be reported as running", async () => {
+  const coordinator = new RuntimeCoordinator("windows", {
+    async start(session) { coordinator.markStoppedExternally(session.id); },
+    async stop() {},
+  });
+  coordinator.registerSession({ id: "account", kind: "game", label: "Conta" });
+  await assert.rejects(coordinator.startSession("account"), /fechada durante/);
+  assert.equal(coordinator.snapshot().sessions[0]?.status, "failed");
+});

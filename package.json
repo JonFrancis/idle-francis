@@ -1,5 +1,6 @@
 {
   "name": "idle-francis",
+  "productName": "Idle Francis",
   "version": "0.1.0",
   "private": true,
   "description": "Aplicativo pessoal de jogos idle para Windows e Ubuntu",
@@ -7,10 +8,12 @@
   "scripts": {
     "build": "node scripts/clean.mjs && tsc -p tsconfig.build.json",
     "start": "npm run build && electron .",
+    "package:windows": "npm run build && node scripts/package-windows.mjs",
     "test": "tsx --test",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
+    "@electron/packager": "20.3.1",
     "@types/node": "26.6.11",
     "electron": "45.6.0",
     "tsx": "4.23.15",

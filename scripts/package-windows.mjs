@@ -1,0 +1,55 @@
+import { packager } from "@electron/packager";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const manifest = JSON.parse(await readFile(join(projectRoot, "package.json"), "utf8"));
+const stagingPath = await mkdtemp(join(tmpdir(), "idle-francis-package-"));
+const outputPath = join(projectRoot, "release");
+
+try {
+  await cp(join(projectRoot, "dist"), join(stagingPath, "dist"), { recursive: true });
+  await mkdir(join(stagingPath, "src"), { recursive: true });
+  await cp(join(projectRoot, "src", "renderer"), join(stagingPath, "src", "renderer"), { recursive: true });
+  await writeFile(join(stagingPath, "package.json"), JSON.stringify({
+    name: manifest.name,
+    productName: manifest.productName,
+    version: manifest.version,
+    description: manifest.description,
+    main: manifest.main,
+    private: true,
+  }, null, 2));
+
+  const paths = await packager({
+    dir: stagingPath,
+    out: outputPath,
+    name: "Idle Francis",
+    executableName: "IdleFrancis",
+    platform: "win32",
+    arch: "x64",
+    electronVersion: manifest.devDependencies.electron,
+    asar: true,
+    overwrite: true,
+    prune: false,
+  });
+  for (const path of paths) {
+    await writeFile(join(path, "LEIA-ME.txt"), [
+      "Idle Francis — versão de teste para Windows",
+      "Abra IdleFrancis.exe e mantenha esta pasta completa.",
+      "Seus jogos e logins são salvos no perfil local do Windows, fora desta pasta.",
+      "Fechar a janela encerra as sessões. Alternar entre grupos mantém as contas abertas.",
+      "Antes de entrar, encerre a mesma conta em outros aplicativos e respeite os limites do jogo.",
+      "Esta versão ainda precisa da validação com contas reais. O painel Ubuntu está pendente.",
+      "",
+    ].join("\r\n"));
+    process.stdout.write(`Pacote criado: ${path}\n`);
+  }
+} finally {
+  const stagingRelativePath = relative(tmpdir(), stagingPath);
+  if (isAbsolute(stagingRelativePath) || stagingRelativePath.startsWith("..") || !stagingRelativePath.startsWith("idle-francis-package-")) {
+    throw new Error("Refusing to remove a staging directory outside the temporary package location");
+  }
+  await rm(stagingPath, { recursive: true, force: true });
+}

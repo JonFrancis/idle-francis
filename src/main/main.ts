@@ -1,12 +1,12 @@
 import { app, BrowserWindow, WebContentsView, ipcMain, type WebContents } from "electron";
 import { execFile } from "node:child_process";
 import { access, mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { hostLabel, identifyHost } from "./host-kind.js";
 import { GameLibrary } from "./games/game-library.js";
 import { GameSessionManager, type GameViewBounds, type GameWindowFactory } from "./games/game-session-manager.js";
-import { assertAccountCapacity, assertGroupAccountCapacity, getGameIntegration, isAllowedGameNavigation, isAllowedGamePopup, isPokeIdleMode } from "./games/integrations.js";
+import { getGameIntegration, isAllowedGameNavigation, isAllowedGamePopup, isPokeIdleMode } from "./games/integrations.js";
 import { AppPreferencesStore } from "./runtime/app-preferences.js";
 import { RuntimeCoordinator, type SessionDefinition } from "./runtime/runtime-coordinator.js";
 import { buildUbuntuUserService } from "./runtime/startup-manager.js";
@@ -22,6 +22,7 @@ let reportedGameBounds: GameViewBounds | undefined;
 const backgroundLaunch = process.env.IDLE_FRANCIS_BACKGROUND === "1";
 const execFileAsync = promisify(execFile);
 app.setName("Idle Francis");
+if (process.env.IDLE_FRANCIS_DATA_DIR) app.setPath("userData", resolve(process.env.IDLE_FRANCIS_DATA_DIR));
 const ownsSingleInstance = app.requestSingleInstanceLock();
 if (!ownsSingleInstance) app.quit();
 
@@ -74,6 +75,25 @@ function guardGameNavigation(contents: WebContents, gameUrl: string): void {
   contents.on("will-redirect", guard);
 }
 
+function configureGamePopups(contents: WebContents, owner: BrowserWindow, gameUrl: string, partition: string, popups: Set<BrowserWindow>): void {
+  guardGameNavigation(contents, gameUrl);
+  contents.setWindowOpenHandler(({ url }) => {
+    if (!isAllowedGamePopup(url, gameUrl)) return { action: "deny" };
+    return {
+      action: "allow",
+      overrideBrowserWindowOptions: {
+        parent: owner, width: 520, height: 720, autoHideMenuBar: true,
+        webPreferences: { partition, contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: true },
+      },
+    };
+  });
+  contents.on("did-create-window", (popup) => {
+    popups.add(popup);
+    popup.once("closed", () => popups.delete(popup));
+    configureGamePopups(popup.webContents, owner, gameUrl, partition, popups);
+  });
+}
+
 function createGameViewFactory(owner: BrowserWindow): GameWindowFactory {
   return {
     create({ partition, url, onClosed }) {
@@ -87,6 +107,12 @@ function createGameViewFactory(owner: BrowserWindow): GameWindowFactory {
         },
       });
       let attached = false;
+      const popups = new Set<BrowserWindow>();
+      view.webContents.session.setPermissionRequestHandler((_contents, permission, callback) => {
+        callback(["fullscreen", "clipboard-sanitized-write"].includes(permission));
+      });
+      view.webContents.session.setPermissionCheckHandler((_contents, permission) => ["fullscreen", "clipboard-sanitized-write"].includes(permission));
+      view.webContents.session.setDevicePermissionHandler(() => false);
       let gameMode = "scene";
       const applyPokeIdleMode = () => {
         if (view.webContents.isDestroyed() || !isPokeIdleUrl(view.webContents.getURL()) || !isPokeIdleMode(gameMode)) return;
@@ -101,32 +127,7 @@ function createGameViewFactory(owner: BrowserWindow): GameWindowFactory {
         })()`).catch(() => {});
       };
       view.setBackgroundColor("#101319");
-      guardGameNavigation(view.webContents, url);
-      view.webContents.setWindowOpenHandler(({ url: targetUrl }) => {
-        if (!isAllowedGamePopup(targetUrl, url)) return { action: "deny" };
-        return {
-          action: "allow",
-          overrideBrowserWindowOptions: {
-            parent: owner,
-            width: 520,
-            height: 720,
-            autoHideMenuBar: true,
-            webPreferences: {
-              partition,
-              contextIsolation: true,
-              nodeIntegration: false,
-              sandbox: true,
-              backgroundThrottling: true,
-            },
-          },
-        };
-      });
-      view.webContents.on("did-create-window", (popup) => {
-        guardGameNavigation(popup.webContents, url);
-        popup.webContents.setWindowOpenHandler(({ url: nestedUrl }) =>
-          isAllowedGamePopup(nestedUrl, url) ? { action: "allow" } : { action: "deny" },
-        );
-      });
+      configureGamePopups(view.webContents, owner, url, partition, popups);
       view.webContents.once("destroyed", onClosed);
       view.webContents.on("did-finish-load", applyPokeIdleMode);
       const ready = view.webContents.loadURL(url);
@@ -149,14 +150,15 @@ function createGameViewFactory(owner: BrowserWindow): GameWindowFactory {
         },
         focus: () => view.webContents.focus(),
         close: () => {
+          for (const popup of popups) if (!popup.isDestroyed()) popup.destroy();
           if (attached) owner.contentView.removeChildView(view);
           attached = false;
-          view.webContents.close();
+          if (!view.webContents.isDestroyed()) view.webContents.close({ waitForBeforeUnload: false });
         },
         setBackgroundThrottling: (enabled) => view.webContents.setBackgroundThrottling(enabled),
         setBounds: (bounds) => view.setBounds(bounds),
         setGameMode: (mode) => {
-          if (!isPokeIdleUrl(url) || !isPokeIdleMode(mode)) return;
+          if (!isPokeIdleUrl(url) || !isPokeIdleMode(mode) || mode === gameMode) return;
           gameMode = mode;
           applyPokeIdleMode();
         },
@@ -223,10 +225,18 @@ ipcMain.handle("game-view:layout", (_event, bounds: GameViewBounds, occluded: bo
   gameSessions.updateBounds(gameViewBounds(mainWindow));
   gameSessions.setOccluded(occluded);
 });
-ipcMain.handle("economy:set", (_event, enabled: boolean) => gameSessions.setGlobalEconomy(enabled));
+ipcMain.handle("economy:set", async (_event, enabled: boolean) => {
+  if (typeof enabled !== "boolean") throw new Error("Invalid economy preference.");
+  await preferences.update({ globalEconomy: enabled });
+  gameSessions.setGlobalEconomy(enabled);
+});
 ipcMain.handle("group:create", async (_event, name: string, url: string) => library.createGroup(name, url));
 ipcMain.handle("group:update", async (_event, id: string, name: string, url: string) => {
-  assertGroupAccountCapacity(library.snapshot(), id, url);
+  const current = library.snapshot().find((group) => group.id === id);
+  if (current && current.url !== new URL(url).toString()
+    && current.accounts.some((account) => gameSessions.status(account.id) === "running")) {
+    throw new Error("Feche as sessões deste grupo antes de mudar o endereço do jogo.");
+  }
   const group = await library.updateGroup(id, name, url);
   for (const account of group.accounts) {
     runtime.updateSession(definitionFor(group.name, account.name, account.id));
@@ -243,7 +253,6 @@ ipcMain.handle("group:delete", async (_event, id: string) => {
   await library.deleteGroup(id);
 });
 ipcMain.handle("account:create", async (_event, groupId: string, name: string) => {
-  assertAccountCapacity(library.snapshot(), groupId);
   const account = await library.createAccount(groupId, name);
   const group = library.snapshot().find((item) => item.id === groupId);
   if (!group) throw new Error(`Game group ${groupId} not found`);
@@ -320,6 +329,7 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
   await library.load();
   mainWindow = createWindow();
   gameSessions = new GameSessionManager(createGameViewFactory(mainWindow), (accountId) => runtime?.markStoppedExternally(accountId));
+  gameSessions.setGlobalEconomy(backgroundLaunch || appPreferences.globalEconomy);
   gameSessions.setBackgrounded(backgroundLaunch);
   runtime = new RuntimeCoordinator(host, {
     async start(session) {

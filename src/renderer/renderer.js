@@ -11,8 +11,12 @@ let groups = [];
 let sessions = [];
 let selectedGroupId = null;
 let editingGroupId = null;
+let editingAccountId = null;
+let accountDialogGroupId = null;
 let globalEconomy = true;
 let lastViewLayout = "";
+let lastRenderedState = "";
+let latestRefresh = 0;
 
 function updateGameViewLayout() {
   const viewport = document.querySelector(".game-viewport");
@@ -154,10 +158,7 @@ function renderAccounts(group) {
     renameButton.title = `Renomear ${account.name}`;
     renameButton.textContent = "✎";
     renameButton.addEventListener("click", () => runAction(async () => {
-      const name = window.prompt("Nome desta conta:", account.name);
-      if (name === null) return;
-      await window.idleFrancis.renameAccount(group.id, account.id, name);
-      await refresh();
+      openAccountDialog(group.id, account);
     }));
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
@@ -177,6 +178,9 @@ function renderAccounts(group) {
 
 function render() {
   requestAnimationFrame(updateGameViewLayout);
+  const state = JSON.stringify([groups, sessions, selectedGroupId, globalEconomy]);
+  if (state === lastRenderedState) return;
+  lastRenderedState = state;
   const economyButton = byId("economy-toggle");
   economyButton.textContent = `Modo econômico global: ${globalEconomy ? "ligado" : "desligado"}`;
   economyButton.classList.toggle("enabled", globalEconomy);
@@ -209,11 +213,13 @@ function render() {
 }
 
 async function refresh() {
+  const refreshId = ++latestRefresh;
   const [runtime, library, preferences] = await Promise.all([
     window.idleFrancis.getRuntimeSnapshot(),
     window.idleFrancis.getLibrarySnapshot(),
     window.idleFrancis.getPreferences(),
   ]);
+  if (refreshId !== latestRefresh) return;
   byId("launch-at-startup").checked = preferences.launchAtSystemStartup;
   byId("restore-sessions").checked = preferences.restoreGameSessions;
   byId("startup-note").textContent = runtime.host === "ubuntu"
@@ -225,8 +231,8 @@ async function refresh() {
   globalEconomy = library.globalEconomy;
   if (!groups.some((group) => group.id === selectedGroupId)) {
     selectedGroupId = groups[0]?.id ?? null;
-    if (selectedGroupId) await window.idleFrancis.selectGroup(selectedGroupId);
   }
+  if (selectedGroupId) await window.idleFrancis.selectGroup(selectedGroupId);
   render();
 }
 
@@ -249,6 +255,22 @@ function openGroupDialog(group = null) {
   groupDialog.showModal();
 }
 
+function openAccountDialog(groupId, account = null) {
+  editingAccountId = account?.id ?? null;
+  accountDialogGroupId = groupId;
+  const form = byId("account-form");
+  form.reset();
+  form.elements.name.value = account?.name ?? "";
+  byId("account-error").textContent = "";
+  byId("account-dialog-title").textContent = account ? "Renomear conta" : "Adicionar conta";
+  byId("save-account").textContent = account ? "Salvar nome" : "Adicionar conta";
+  accountDialog.showModal();
+}
+
+for (const button of document.querySelectorAll("[data-close-dialog]")) {
+  button.addEventListener("click", () => byId(button.dataset.closeDialog).close());
+}
+
 byId("new-group").addEventListener("click", () => openGroupDialog());
 for (const [id, key] of [["launch-at-startup", "launchAtSystemStartup"], ["restore-sessions", "restoreGameSessions"]]) {
   byId(id).addEventListener("change", () => runAction(async () => {
@@ -261,15 +283,14 @@ for (const [id, key] of [["launch-at-startup", "launchAtSystemStartup"], ["resto
 }
 byId("welcome-new-group").addEventListener("click", () => openGroupDialog());
 byId("economy-toggle").addEventListener("click", () => runAction(async () => {
-  await window.idleFrancis.setGlobalEconomy(!globalEconomy);
-  globalEconomy = !globalEconomy;
+  const enabled = !globalEconomy;
+  await window.idleFrancis.setGlobalEconomy(enabled);
+  globalEconomy = enabled;
   render();
 }));
 byId("edit-group").addEventListener("click", () => openGroupDialog(groups.find((group) => group.id === selectedGroupId)));
 byId("new-account").addEventListener("click", () => {
-  byId("account-form").reset();
-  byId("account-error").textContent = "";
-  accountDialog.showModal();
+  openAccountDialog(selectedGroupId);
 });
 
 byId("group-form").addEventListener("submit", (event) => {
@@ -296,7 +317,8 @@ byId("account-form").addEventListener("submit", (event) => {
   const name = event.currentTarget.elements.name.value;
   runAction(async () => {
     try {
-      await window.idleFrancis.createAccount(selectedGroupId, name);
+      if (editingAccountId) await window.idleFrancis.renameAccount(accountDialogGroupId, editingAccountId, name);
+      else await window.idleFrancis.createAccount(accountDialogGroupId, name);
       accountDialog.close();
       await refresh();
     } catch (error) {
