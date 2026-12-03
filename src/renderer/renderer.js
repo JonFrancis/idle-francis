@@ -123,18 +123,6 @@ function renderAccounts(group) {
     const actions = document.createElement("div");
     actions.className = "account-actions";
     if (modeLabel) actions.append(modeLabel);
-    const restoreLabel = document.createElement("label");
-    restoreLabel.className = "restore-label";
-    const restoreInput = document.createElement("input");
-    restoreInput.type = "checkbox";
-    restoreInput.checked = Boolean(account.restoreOnLaunch);
-    restoreInput.addEventListener("change", () => runAction(async () => {
-      await window.idleFrancis.setAccountRestore(group.id, account.id, restoreInput.checked);
-      await refresh();
-    }));
-    restoreLabel.append(restoreInput, "Restaurar");
-    restoreLabel.title = "Abrir esta conta ao iniciar, quando a restauração local estiver ligada.";
-    actions.append(restoreLabel);
     const selectAccount = () => runAction(async () => {
       await window.idleFrancis.startAccount(group.id, account.id);
       await refresh();
@@ -144,17 +132,6 @@ function renderAccounts(group) {
       if (event.target instanceof Element && event.target.closest("button, input, select, label")) return;
       selectAccount();
     });
-    if (running) {
-      const stopButton = document.createElement("button");
-      stopButton.type = "button";
-      stopButton.className = "secondary-button";
-      stopButton.textContent = "Fechar sessão";
-      stopButton.addEventListener("click", () => runAction(async () => {
-        await window.idleFrancis.stopAccount(account.id);
-        await refresh();
-      }));
-      actions.append(stopButton);
-    }
     const renameButton = document.createElement("button");
     renameButton.type = "button";
     renameButton.className = "icon-button";

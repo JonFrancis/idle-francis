@@ -16,7 +16,7 @@ O computador de destino é o servidor doméstico identificado por SSH como `jonf
 2. Instalar Node 24+, `xvfb`, `xauth` e as bibliotecas exigidas pela versão do Electron. Habilitar linger para o usuário de execução. Fornecer a senha somente no prompt administrativo seguro; nunca no chat ou em arquivo versionado.
 3. Copiar o checkout aprovado para um diretório de releases no SSD, preservando `userData`, cookies, configurações, segredos e backups existentes. Executar `npm ci` e `npm run build` no servidor.
 4. Iniciar manualmente com `xvfb-run -a node_modules/.bin/electron .` para verificar dependências e logs. O painel remoto do Ubuntu pertence ao ticket T9 e ainda não está disponível neste corte.
-5. Após configurar jogos e contas no Ubuntu, marcar as contas desejadas e habilitar **Restaurar contas marcadas**. Esta opção é independente de **Iniciar com o sistema**.
+5. Após configurar jogos e contas no Ubuntu, habilitar **Restaurar todas as contas** para reabrir todas ao iniciar o app. Se estiver desligada, nenhuma conta abre automaticamente. Esta opção é independente de **Iniciar com o sistema** e da configuração do Windows.
 6. Ativar **Iniciar com o sistema** apenas depois da preparação. O app gera `~/.config/systemd/user/idle-francis.service`, recarrega o systemd de usuário e habilita o serviço. O serviço usa Xvfb e `IDLE_FRANCIS_BACKGROUND=1` para manter todas as sessões restauradas escondidas em economia.
 7. Validar o serviço, logs e restauração com uma URL de teste antes das contas reais. Confirmar persistência após reinicialização antes de encerrar qualquer cópia usada no Windows.
 

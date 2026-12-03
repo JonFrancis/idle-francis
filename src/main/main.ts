@@ -167,10 +167,6 @@ ipcMain.handle("account:set-background-mode", async (_event, groupId: string, ac
   gameSessions.setBackgroundMode(accountId, mode);
   return updated;
 });
-ipcMain.handle("account:set-restore", async (_event, groupId: string, accountId: string, enabled: boolean) => {
-  if (typeof enabled !== "boolean") throw new Error("Restore preference must be a boolean.");
-  return library.setRestoreOnLaunch(groupId, accountId, enabled);
-});
 ipcMain.handle("account:delete", async (_event, groupId: string, accountId: string) => {
   await runtime.stopSession(accountId);
   runtime.unregisterSession(accountId);
@@ -182,7 +178,6 @@ ipcMain.handle("account:start", (_event, groupId: string, accountId: string) => 
   if (gameSessions.status(accountId) === "running") gameSessions.start(group.id, account, group.url);
   return runtime.startSession(accountId);
 });
-ipcMain.handle("account:stop", (_event, accountId: string) => runtime.stopSession(accountId));
 
 async function setLaunchAtSystemStartup(enabled: boolean): Promise<void> {
   if (host === "windows") {

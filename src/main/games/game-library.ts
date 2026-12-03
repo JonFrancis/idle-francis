@@ -7,7 +7,6 @@ export interface GameAccount {
   id: string;
   name: string;
   backgroundMode?: PokeIdleMode;
-  restoreOnLaunch?: boolean;
 }
 
 export interface GameGroup {
@@ -102,14 +101,6 @@ export class GameLibrary {
     });
   }
 
-  async setRestoreOnLaunch(groupId: string, accountId: string, restoreOnLaunch: boolean): Promise<GameAccount> {
-    return this.#change((draft) => {
-      const account = this.#requireAccount(draft, groupId, accountId);
-      account.restoreOnLaunch = restoreOnLaunch;
-      return { ...account };
-    });
-  }
-
   async deleteAccount(groupId: string, accountId: string): Promise<void> {
     return this.#change((draft) => {
       const group = this.#requireGroup(draft, groupId);
@@ -187,8 +178,7 @@ function isGameGroups(value: unknown): value is GameGroup[] {
         const item = account as Record<string, unknown>;
         return typeof item.id === "string"
           && typeof item.name === "string"
-          && (item.backgroundMode === undefined || isPokeIdleMode(item.backgroundMode))
-          && (item.restoreOnLaunch === undefined || typeof item.restoreOnLaunch === "boolean");
+          && (item.backgroundMode === undefined || isPokeIdleMode(item.backgroundMode));
       });
   });
 }

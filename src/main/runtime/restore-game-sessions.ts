@@ -8,7 +8,6 @@ export async function restoreGameSessions(
   if (!enabled) return;
   for (const group of groups) {
     for (const account of group.accounts) {
-      if (!account.restoreOnLaunch) continue;
       try {
         await start(account.id);
       } catch {

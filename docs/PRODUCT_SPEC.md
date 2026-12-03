@@ -11,7 +11,7 @@ Aplicativo pessoal para Windows e Ubuntu que organiza jogos idle em grupos, mant
 - É possível manter sessões de vários jogos ativas ao mesmo tempo. Alternar grupo muda a sessão visível; as outras sessões habilitadas continuam conectadas em modo econômico.
 - Há um modo econômico global para sites desconhecidos e ajustes específicos apenas quando confirmados para um jogo.
 - Windows e Ubuntu mantêm configurações, logins e sessões independentes.
-- No Ubuntu, o usuário pode habilitar inicialização com o sistema e restauração apenas das sessões de jogo que selecionou.
+- A restauração é uma opção global da instalação: ligada, abre todas as contas cadastradas em todos os grupos; desligada, não abre nenhuma automaticamente. A inicialização com o sistema é uma opção separada.
 - Um painel remoto controla somente o Ubuntu, acessível pela rede privada gratuita Tailscale e sem serviço exposto publicamente. Um app de celular fica para depois.
 - PokéIdle: suportar os modos conhecidos do jogo e limitar quatro contas cadastradas localmente. Os termos contam todas as contas da pessoa e impõem limites por rede; a instalação não coordena contas externas nem os dados do Windows e Ubuntu.
 - Grand Line IdleVerse: limitar duas contas cadastradas localmente, agregado entre grupos. Os termos limitam duas contas por pessoa e por IP. O app gerencia grupos e sessões, sem automatizar ações do jogo; sessões escondidas usam apenas o modo econômico genérico.
@@ -23,7 +23,7 @@ Aplicativo pessoal para Windows e Ubuntu que organiza jogos idle em grupos, mant
 3. Escolher qual conta do grupo fica visível e ver se cada sessão está aberta.
 4. Aplicar economia global e configurações específicas somente nos jogos que as suportam.
 5. Usar cada computador com configuração e login locais, sem sincronizar cookies entre Windows e Ubuntu.
-6. Habilitar restauração no Ubuntu para retomar apenas as sessões de jogo selecionadas.
+6. Habilitar uma restauração global para reabrir todas as contas cadastradas ao iniciar o app, ou desabilitá-la para abrir as contas manualmente.
 7. Consultar e controlar as sessões do Ubuntu remotamente pela rede Tailscale.
 
 ## Pós-MVP: Twitch, Kick e extensões
@@ -50,7 +50,7 @@ Instalação e gerenciamento de extensões também ficam para depois do MVP dos 
 - O limite do Grand Line IdleVerse é imposto entre grupos locais e a interface mostra a regra por pessoa/IP.
 - Jogos sem integração conhecida continuam utilizáveis com o modo econômico genérico, sem atribuir ao jogo opções que ele não tem.
 - Windows e Ubuntu usam diretórios locais separados para dados e cookies.
-- Com restauração habilitada, o Ubuntu retoma só as sessões de jogo marcadas e mostra falhas em vez de reportar uma sessão inativa como ativa.
+- Com restauração habilitada, a instalação retoma todas as contas cadastradas e mostra falhas em vez de reportar uma sessão inativa como ativa. Não há seleção de restauração por conta.
 - O painel remoto controla somente Ubuntu, fica acessível apenas pela rede Tailscale configurada e não sincroniza credenciais.
 
 ## Validação

@@ -14,7 +14,7 @@ Configurações e cookies ficam no diretório local `userData` do Electron, fora
 4. Confirme que abrir uma segunda conta apresenta sua própria sessão, sem substituir o login da primeira.
 5. Alterne entre os grupos e entre contas abertas. Volte depois de alguns minutos e confira o progresso no próprio jogo. **Página aberta** confirma carregamento, sem garantir autenticação, conexão contínua ou progresso.
 6. No PokéIdle, selecione o modo desejado em **Economia em segundo plano** e confira se ele é aplicado quando a conta perde o foco. A aplicação das preferências conhecidas pode recarregar a página. No Grand Line, o app usa apenas economia genérica, sem executar ações do jogo.
-7. Para testar restauração local, marque **Restaurar** nas contas desejadas e habilite **Restaurar contas marcadas**. Feche e abra novamente e confirme que somente essas contas reabrem. **Iniciar com o sistema** é outra opção e não é necessária para esse teste.
+7. Para testar restauração global, habilite **Restaurar todas as contas**. Feche e abra novamente e confirme que todas as contas de todos os grupos reabrem. Desabilite a opção e confirme que nenhuma abre automaticamente. **Iniciar com o sistema** é outra opção e não é necessária para esse teste.
 
 ## Checagem técnica feita em 3 de dezembro de 2026
 
