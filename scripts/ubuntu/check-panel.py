@@ -4,10 +4,13 @@ import base64
 import http.client
 import json
 import os
+import pathlib
+import re
 import socket
 import ssl
 import subprocess
 import time
+from urllib.parse import parse_qs, urljoin, urlparse
 
 state = json.loads(subprocess.check_output(['tailscale', 'status', '--json']))
 host = state['Self']['DNSName'].rstrip('.')
@@ -28,9 +31,15 @@ def status():
     return result
 
 assert not status()['viewing'], 'Disconnect existing viewers before this test'
+# Follow the viewer URL emitted by the panel instead of testing a separate hardcoded endpoint.
+panel_source = (pathlib.Path(__file__).resolve().parents[2] / 'src/panel/panel.js').read_text()
+viewer_path = re.search(r'byId\("desktop"\)\.src = "([^"]+)"', panel_source).group(1)
+viewer_url = urljoin(f'https://{host}:8443/', viewer_path)
+websocket_path = urlparse(urljoin(viewer_url, parse_qs(urlparse(viewer_url).query)['path'][0])).path
+assert websocket_path == '/desktop/websockify', f'Unexpected noVNC destination: {websocket_path}'
 with connect() as stream:
     key = base64.b64encode(os.urandom(16)).decode()
-    stream.sendall((f'GET /desktop/websockify HTTP/1.1\r\nHost: {host}:8443\r\n'
+    stream.sendall((f'GET {websocket_path} HTTP/1.1\r\nHost: {host}:8443\r\n'
         f'Origin: https://{host}:8443\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n'
         f'Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n').encode())
     received = b''

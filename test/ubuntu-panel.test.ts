@@ -2,11 +2,30 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer, request } from "node:http";
 import { connect } from "node:net";
+import { readFile } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
 import test from "node:test";
 import { startUbuntuPanel } from "../src/main/remote/ubuntu-panel.js";
 
 const origin = "https://idle.example.ts.net";
 const ownerHeaders = { "tailscale-user-login": "owner@example.com" };
+
+test("opening the remote viewer resolves noVNC to the authorized WebSocket path", async () => {
+  const elements = new Map<string, { click?: () => void; src?: string; hidden?: boolean; addEventListener(event: string, callback: () => void): void }>();
+  function element(id: string) {
+    if (!elements.has(id)) elements.set(id, { addEventListener(event, callback) { if (event === "click") this.click = callback; } });
+    return elements.get(id)!;
+  }
+  runInNewContext(await readFile("src/panel/panel.js", "utf8"), {
+    document: { getElementById: element }, fetch: () => new Promise(() => {}), setInterval() {},
+  });
+  element("connect").click!();
+  const viewer = new URL(element("desktop").src!, `${origin}:8443`);
+  // noVNC resolves its path option relative to vnc.html when host is unset.
+  const socket = new URL(viewer.searchParams.get("path")!, viewer);
+  assert.equal(socket.pathname, "/desktop/websockify");
+  assert.equal(socket.host, viewer.host);
+});
 
 function get(port: number, path: string, headers: Record<string, string> = {}): Promise<{ status: number; body: string }> {
   return new Promise((resolve, reject) => {

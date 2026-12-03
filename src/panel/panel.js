@@ -51,7 +51,7 @@ async function refresh() {
 }
 
 byId("connect").addEventListener("click", () => {
-  byId("desktop").src = "/desktop/vnc.html?autoconnect=1&resize=scale&shared=1&path=desktop/websockify";
+  byId("desktop").src = "/desktop/vnc.html?autoconnect=1&resize=scale&shared=1&path=/desktop/websockify";
   byId("viewer").hidden = false;
   byId("connect").hidden = true;
 });

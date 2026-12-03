@@ -51,3 +51,9 @@ Verificado em 3 de dezembro de 2026 no servidor real:
 - Portas internas restritas ao loopback. Sem jogos/contas cadastrados neste teste, consumo aproximado do serviço: 148 MiB; não é uma medida de consumo com jogos.
 
 Ainda pendentes: inspeção visual no navegador do usuário, autenticação/progresso com contas reais, consumo prolongado e restauração real após reboot completo do Ubuntu. O servidor não foi reiniciado nesta implantação.
+
+### Correção da conexão do visualizador
+
+O primeiro teste de protocolo usava o endpoint correto diretamente e não detectava um erro na URL produzida pelo botão. A opção relativa `path=desktop/websockify` era resolvida pelo noVNC como `/desktop/desktop/websockify`. O painel agora fornece o caminho absoluto `/desktop/websockify`.
+
+O teste de regressão executa o handler real do botão e verifica a resolução da URL. O teste HTTPS do servidor também deriva o endpoint da URL do painel. Os 24 testes e a conexão privada passaram após a correção. A inspeção visual pelo usuário continua necessária.
