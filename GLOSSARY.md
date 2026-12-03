@@ -1,0 +1,57 @@
+# Idle Francis
+
+Este glossário define a linguagem do produto para organizar jogos idle, contas e recompensas de canais no Windows e no Ubuntu.
+
+## Jogos e contas
+
+**Jogo**:
+Um jogo idle cadastrado no Idle Francis com seu próprio endereço e suas contas.
+_Evitar_: título, site (ao falar do jogo cadastrado)
+
+**Grupo de jogo**:
+A entrada de um único jogo, que contém o endereço dele e suas contas; não é uma coleção de jogos diferentes.
+_Evitar_: deck, grupo de vários jogos
+
+**Conta de jogo**:
+Um login de um jogo, com progresso e sessão separados das outras contas do mesmo grupo.
+_Evitar_: perfil (exceto quando se tratar de um conceito do próprio jogo)
+
+**Sessão de jogo**:
+O estado conectado e em execução de uma conta de jogo em um computador.
+_Evitar_: aba (ao falar da conta em execução)
+
+**Integração de jogo**:
+O suporte específico que permite ao Idle Francis entender e aplicar os ajustes e comportamentos próprios de um jogo.
+_Evitar_: suporte genérico (quando houver ajuste específico do jogo)
+
+## Execução das sessões
+
+**Computador de execução**:
+O computador onde uma sessão está rodando: Windows ou Ubuntu.
+_Evitar_: servidor (ao falar do computador Windows)
+
+**Configuração local**:
+Os ajustes e grupos de jogo pertencentes a uma instalação do Idle Francis. As configurações do Windows e do Ubuntu são independentes.
+_Evitar_: configuração sincronizada
+
+**Modo econômico**:
+Uma forma de manter uma sessão em execução usando menos recursos. Pode reduzir o trabalho geral do navegador ou aplicar os ajustes próprios do jogo.
+_Evitar_: parada, congelada (quando a sessão continua conectada)
+
+**Painel do Ubuntu**:
+A tela remota que mostra e controla as sessões em execução no Ubuntu.
+_Evitar_: painel do Windows
+
+## Recompensas de canais
+
+**Canal acompanhado**:
+Um canal da Twitch ou Kick cuja live está em execução para obter suas recompensas de visualização.
+_Evitar_: live (ao falar do canal selecionado)
+
+**Bônus de canal**:
+Uma recompensa disponibilizada pela Twitch ou Kick durante o acompanhamento de um canal.
+_Evitar_: pontos (ao falar de um bônus que ainda precisa ser coletado)
+
+**Rodízio de canais**:
+A troca entre canais acompanhados para priorizar um bônus próximo ou mais vantajoso.
+_Evitar_: troca aleatória de canais
