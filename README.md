@@ -1,22 +1,116 @@
-# Idle Francis
+# 🎮 Idle Francis
 
-Aplicativo pessoal para manter vários jogos idle organizados no Windows e no Ubuntu. O MVP foca nos jogos; Twitch e Kick ficam no roadmap para uma fase posterior.
+**Seus jogos idle organizados, suas contas separadas e suas sessões em execução.**
 
-## Desenvolvimento
+Aplicativo pessoal para Windows e Ubuntu que reúne jogos de navegador em uma única interface. Cada jogo tem seu grupo e suas contas, e alternar entre eles mantém as outras sessões abertas em segundo plano.
 
-Requer Node.js 24 ou posterior.
+O objetivo é facilitar o uso diário de vários jogos idle, com mais espaço para jogar, controle do consumo e acesso remoto a uma instalação Ubuntu que pode ficar ligada sem monitor.
 
-```powershell
+> 🚧 **Em desenvolvimento — MVP de jogos.** O aplicativo já roda no Windows e no Ubuntu. O painel remoto e o login com progresso no Grand Line IdleVerse foram verificados; a validação com mais contas, PokéIdle e uso prolongado continua em andamento.
+
+## O que ele faz
+
+- **Um grupo por jogo:** cadastre a URL uma vez e organize as contas daquele jogo.
+- **Contas isoladas:** cada conta mantém seus próprios cookies e armazenamento local.
+- **Sessões persistentes:** trocar de grupo ou conta não fecha as páginas dos outros jogos.
+- **Economia em segundo plano:** reduz o trabalho das páginas que não estão em exibição, com modos específicos para PokéIdle.
+- **Interface compacta:** selecione a conta pelo próprio cartão, veja a conta em exibição e acompanhe quantas estão rodando em cada jogo.
+- **Restauração global opcional:** reabra todas as contas ao iniciar ou mantenha todas fechadas.
+- **Painel privado do Ubuntu:** acompanhe o estado das contas e abra a interface remota pelo navegador usando Tailscale.
+
+O app tem integrações para **PokéIdle** e **Grand Line IdleVerse**, além do cadastro de outros jogos por URL. As integrações respeitam os limites locais conhecidos; os limites de contas usados em outros aplicativos e computadores continuam sendo responsabilidade de quem joga. Consulte as [pesquisas dos jogos](docs/research/).
+
+## Windows e Ubuntu, cada um do seu jeito
+
+No **Windows**, o aplicativo funciona como uma janela desktop para jogar e alternar contas.
+
+No **Ubuntu Server**, o mesmo núcleo roda em um display virtual. O painel permite visualizar e controlar essa instalação pelo navegador. Fechar a visualização mantém os jogos em segundo plano.
+
+**As duas instalações são independentes:** grupos, preferências e logins ficam no respectivo computador. O login é feito separadamente em cada instalação; cookies e senhas não são sincronizados. O painel controla somente o Ubuntu.
+
+## Tecnologias
+
+| Tecnologia | Papel no projeto |
+| --- | --- |
+| **Electron** | Aplicativo desktop e páginas dos jogos em `WebContentsView`, com uma partição persistente por conta. |
+| **TypeScript + Node.js** | Gerenciamento de grupos, sessões, preferências e serviço HTTP do painel. |
+| **HTML, CSS e JavaScript** | Interface do aplicativo e painel web, sem framework de interface. |
+| **Arquivos JSON locais** | Persistência de grupos e preferências, com gravação atômica. |
+| **Xvfb + systemd** | Display virtual e serviço de usuário no Ubuntu sem monitor conectado. |
+| **x11vnc + noVNC + websockify** | Visualização e controle remoto da interface Ubuntu no navegador. |
+| **Tailscale Serve** | Acesso privado ao painel por HTTPS, sem publicação na internet aberta. |
+| **Node Test Runner + tsx** | Testes de regras, persistência, concorrência e controle das sessões. |
+
+O controle remoto usa a rede Tailscale para chegar ao painel. Os jogos continuam acessando seus sites a partir do computador onde estão executando.
+
+## Executar em desenvolvimento
+
+Requer **Node.js 24 ou posterior**, npm e Git. No Linux, também são necessárias as bibliotecas de execução do Electron.
+
+```bash
+git clone https://github.com/JonFrancis/idle-francis.git
+cd idle-francis
 npm ci
 npm start
 ```
 
-Use `npm test` para executar os testes e `npm run typecheck` para verificar os tipos.
+### Verificações
 
-O MVP será entregue por etapas. Ele inclui grupos de jogos, contas isoladas, modos econômicos conhecidos e restauração/painel para o Ubuntu. Consulte o [roadmap](docs/ROADMAP.md) para o que ficou para depois.
+```bash
+npm test                 # Regras, persistência e sessões
+npm run typecheck        # Verificação de tipos
+npm run build            # Compilação TypeScript
+npm run test:game-load   # Carregamento no Electron real
+npm run test:game-shutdown # Encerramento no Electron real
+```
 
-## Versão Windows para testes
+No Ubuntu com Xvfb, `npm run test:ubuntu-startup` verifica a restauração com perfil temporário e páginas de teste locais. O [guia do Ubuntu](docs/UBUNTU.md) também descreve os testes de conexão remota e teclado.
 
-Execute `npm run package:windows` para gerar `release/Idle Francis-win32-x64/IdleFrancis.exe`. Mantenha a pasta inteira ao mover o app. O pacote inclui Electron e dispensa Node instalado para abrir o executável.
+### Gerar a versão Windows
 
-O [roteiro de teste no Windows](docs/WINDOWS_TESTING.md) descreve os fluxos prontos e o que ainda depende de validação com jogos reais. A [operação no Ubuntu](docs/UBUNTU.md) documenta o serviço e o painel privado já implantados.
+```bash
+npm run package:windows
+```
+
+O executável fica em `release/Idle Francis-win32-x64/IdleFrancis.exe`. Mantenha a pasta inteira ao mover o aplicativo; ela inclui o Electron e dispensa Node instalado para abrir o pacote.
+
+### Preparar o Ubuntu Server
+
+Consulte o [guia de preparação, implantação e operação](docs/UBUNTU.md). Os scripts de infraestrutura deste repositório foram preparados para o servidor pessoal do projeto e precisam ser adaptados antes de usar outro ambiente. Não execute o Electron como root nem desative seu sandbox.
+
+## Estrutura do projeto
+
+```text
+src/main/       Processo principal, integrações, sessões e painel HTTP
+src/renderer/  Interface desktop
+src/panel/     Interface web do painel Ubuntu
+scripts/       Empacotamento, implantação e verificações do Electron
+test/          Testes automatizados
+docs/          Especificação, decisões, pesquisas e validações
+```
+
+## Próximos passos
+
+- Validar mais contas, isolamento, consumo e uso prolongado nos dois sistemas.
+- Conferir a restauração após reiniciar o servidor completo.
+- Adicionar exportação/importação da estrutura de jogos e contas, mantendo os logins locais.
+- Explorar extensões por grupo de jogo e outras integrações em etapas futuras.
+
+Twitch e Kick ficam fora do MVP atual. Veja o [roadmap](docs/ROADMAP.md) e acompanhe as tarefas nas [GitHub Issues](https://github.com/JonFrancis/idle-francis/issues).
+
+## Documentação
+
+| Documento | Conteúdo |
+| --- | --- |
+| [Especificação](docs/PRODUCT_SPEC.md) | Objetivo, escopo e decisões do produto. |
+| [Glossário](GLOSSARY.md) | Conceitos usados no projeto. |
+| [Teste no Windows](docs/WINDOWS_TESTING.md) | Roteiro para conferir a versão desktop. |
+| [Ubuntu Server](docs/UBUNTU.md) | Preparação, serviço, acesso privado e implantação. |
+| [Validação do MVP](docs/MVP_VALIDATION.md) | Resultados observados e verificações pendentes. |
+| [Decisões de arquitetura](docs/adr/) | Motivos das principais escolhas técnicas. |
+
+## Referências
+
+O projeto se inspira na experiência do [Idleterino](https://github.com/ViinniSantoos/idleterino) e na organização de grupos do [IdleDeck](https://idledeck.com.br/). A implementação foi escrita separadamente; as referências e suas condições de uso estão registradas na [pesquisa inicial](docs/research/pokeidle-e-apps-de-referencia.md).
+
+Idle Francis é um projeto independente, sem vínculo oficial com os jogos ou produtos citados.
