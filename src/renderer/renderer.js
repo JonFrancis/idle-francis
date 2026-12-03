@@ -162,14 +162,15 @@ function render() {
   byId("page-title").textContent = group.name;
   byId("group-title").textContent = group.name;
   byId("game-url").textContent = group.url;
-  const pokeIdleGroups = groups.filter((item) => item.integration?.id === "pokeidle");
-  const pokeIdleCount = pokeIdleGroups.reduce((sum, item) => sum + item.accounts.length, 0);
+  const integrationCount = group.integration
+    ? groups.filter((item) => item.integration?.id === group.integration.id).reduce((sum, item) => sum + item.accounts.length, 0)
+    : 0;
   const integrationNote = byId("integration-note");
-  integrationNote.hidden = group.integration?.id !== "pokeidle";
-  if (group.integration?.id === "pokeidle") {
-    integrationNote.textContent = `Regra do PokéIdle: até 4 contas por pessoa em todas as redes/dispositivos e até 4 conectadas por rede. Esta instalação tem ${pokeIdleCount}; conte também contas fora do app. Não use VPN, VPS ou proxy para jogar.`;
+  integrationNote.hidden = !group.integration?.accountRuleNote;
+  if (group.integration?.accountRuleNote) {
+    integrationNote.textContent = `Regra de ${group.integration.name}: ${integrationCount}/${group.integration.accountLimit} contas cadastradas nesta instalação. ${group.integration.accountRuleNote} Conte também contas fora do app.`;
   }
-  byId("new-account").disabled = group.integration?.accountLimit !== undefined && pokeIdleCount >= group.integration.accountLimit;
+  byId("new-account").disabled = group.integration?.accountLimit !== undefined && integrationCount >= group.integration.accountLimit;
   byId("new-account").textContent = byId("new-account").disabled ? "Limite de contas alcançado" : "＋ Adicionar conta";
   renderAccounts(group);
 }

@@ -21,8 +21,10 @@ O estado conectado e em execução de uma conta de jogo em um computador.
 _Evitar_: aba (ao falar da conta em execução)
 
 **Integração de jogo**:
-O suporte específico que permite ao Idle Francis entender e aplicar os ajustes e comportamentos próprios de um jogo.
+O suporte específico que permite ao Idle Francis entender e aplicar os ajustes e limites confirmados de um jogo. Uma integração não implica autorização para automatizar ações dentro do jogo.
 _Evitar_: suporte genérico (quando houver ajuste específico do jogo)
+
+No Grand Line IdleVerse, a integração mantém grupos e sessões isoladas e aplica apenas o modo econômico genérico do navegador; ela não joga nem executa ações no site.
 
 ## Execução das sessões
 

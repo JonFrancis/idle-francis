@@ -4,16 +4,35 @@ export interface GameIntegration {
   id: string;
   name: string;
   accountLimit?: number;
+  accountRuleNote?: string;
   supportsBackgroundModes: boolean;
 }
 
 export const POKEIDLE_MODES = ["scene", "optimized", "economy", "ultra"] as const;
 export type PokeIdleMode = (typeof POKEIDLE_MODES)[number];
 
-const integrations: Array<{ integration: GameIntegration; hosts: string[] }> = [
+const integrations: Array<{ integration: GameIntegration; hosts: string[]; authHosts?: string[] }> = [
   {
-    integration: { id: "pokeidle", name: "PokéIdle", accountLimit: 4, supportsBackgroundModes: true },
+    integration: {
+      id: "pokeidle",
+      name: "PokéIdle",
+      accountLimit: 4,
+      accountRuleNote: "Os termos contam as contas usadas em todas as redes e dispositivos, limitam quatro por pessoa e por rede e proíbem VPN, VPS ou proxy.",
+      supportsBackgroundModes: true,
+    },
     hosts: ["pokeidle.io"],
+    authHosts: ["google.com", "gstatic.com", "googleusercontent.com", "youtube.com", "discord.com", "twitch.tv", "kick.com", "challenges.cloudflare.com"],
+  },
+  {
+    integration: {
+      id: "grand-line-idleverse",
+      name: "Grand Line IdleVerse",
+      accountLimit: 2,
+      accountRuleNote: "Os termos limitam a duas contas por pessoa e por IP e proíbem automação externa não autorizada. O Idle Francis não automatiza ações do jogo.",
+      supportsBackgroundModes: false,
+    },
+    hosts: ["grandline.idleverse.online"],
+    authHosts: ["google.com", "gstatic.com", "googleusercontent.com"],
   },
 ];
 
@@ -41,9 +60,9 @@ export function isAllowedGamePopup(targetUrl: string, gameUrl: string): boolean 
   const host = target.hostname.toLowerCase();
   const gameHost = game.hostname.toLowerCase();
   if (host === gameHost || host.endsWith(`.${gameHost}`)) return true;
-  if (getGameIntegration(gameUrl)?.id !== "pokeidle") return false;
-  return POKEIDLE_AUTH_HOSTS.some((domain) => host === domain || host.endsWith(`.${domain}`))
-    || /(^|\.)google\.[a-z.]{2,6}$/i.test(host);
+  const authHosts = integrations.find(({ hosts }) => hosts.some((domain) => game.hostname === domain || game.hostname.endsWith(`.${domain}`)))?.authHosts ?? [];
+  return authHosts.some((domain) => host === domain || host.endsWith(`.${domain}`))
+    || (authHosts.includes("google.com") && /(^|\.)google\.[a-z.]{2,6}$/i.test(host));
 }
 
 export function isAllowedGameNavigation(targetUrl: string, gameUrl: string): boolean {
@@ -62,11 +81,6 @@ export function isAllowedGameNavigation(targetUrl: string, gameUrl: string): boo
   return isAllowedGamePopup(targetUrl, gameUrl);
 }
 
-const POKEIDLE_AUTH_HOSTS = [
-  "google.com", "gstatic.com", "googleusercontent.com", "youtube.com", "discord.com",
-  "twitch.tv", "kick.com", "challenges.cloudflare.com",
-];
-
 export function isPokeIdleMode(value: unknown): value is PokeIdleMode {
   return typeof value === "string" && POKEIDLE_MODES.includes(value as PokeIdleMode);
 }
@@ -81,7 +95,7 @@ export function assertAccountCapacity(groups: readonly GameGroup[], targetGroupI
     .filter((group) => getGameIntegration(group.url)?.id === integration.id)
     .reduce((count, group) => count + group.accounts.length, 0);
   if (total >= integration.accountLimit) {
-    throw new Error(`${integration.name} permite até quatro contas por pessoa neste aplicativo.`);
+    throw new Error(`${integration.name} permite até ${integration.accountLimit} contas por pessoa neste aplicativo.`);
   }
 }
 
@@ -95,6 +109,6 @@ export function assertGroupAccountCapacity(groups: readonly GameGroup[], targetG
     .filter((group) => group.id !== targetGroupId && getGameIntegration(group.url)?.id === integration.id)
     .reduce((count, group) => count + group.accounts.length, 0);
   if (total > integration.accountLimit) {
-    throw new Error(`O endereço de ${integration.name} não pode ser usado neste grupo porque passaria do limite de quatro contas.`);
+    throw new Error(`O endereço de ${integration.name} não pode ser usado neste grupo porque passaria do limite de ${integration.accountLimit} contas.`);
   }
 }

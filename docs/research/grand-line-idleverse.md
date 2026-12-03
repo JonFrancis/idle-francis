@@ -1,0 +1,24 @@
+# Grand Line IdleVerse: regras para integração
+
+**Verificado em:** 3 de dezembro de 2026  
+**Endereço oficial do jogo:** <https://grandline.idleverse.online/play/index.html>
+
+## Regras relevantes
+
+Os [termos oficiais](https://grandline.idleverse.online/termos.html), versão publicada em 4 de novembro de 2026, limitam cada pessoa a duas contas e limitam a duas contas por endereço IP. Os termos proíbem contornar isso com VPN, proxy, troca de IP ou outro recurso. Também proíbem automação externa não autorizada; as automações oferecidas pelo próprio jogo seguem as regras.
+
+O [site oficial](https://grandline.idleverse.online/) informa que a tripulação continua caçando com o jogo fechado e que o ganho offline tem limite de horas. A integração do Idle Francis deve, portanto, ficar em gerenciamento de grupos e sessões, sem clicar, jogar ou executar ações automatizadas no jogo. Uma sessão aberta pode melhorar o ritmo segundo a página oficial, mas o app não promete esse ganho nem altera o comportamento do jogo.
+
+## Decisões para o Idle Francis
+
+- Reconhecer `grandline.idleverse.online` como integração conhecida.
+- Permitir no máximo duas contas cadastradas nesta instalação, agregadas entre grupos. Isso não coordena instalações Windows/Linux nem detecta contas externas; a interface lembra o usuário de contar todas as contas e respeitar o limite por IP.
+- Usar o modo econômico genérico do Chromium quando a sessão estiver escondida. Não aplicar configurações específicas do jogo sem documentação ou confirmação.
+- Permitir o fluxo HTTPS de login do Google usado pelo site, sem armazenar ou pedir senhas no Idle Francis.
+- Não usar VPN, proxy, rotação de IP ou automação de ações do jogo.
+
+## Fontes primárias
+
+- [Termos oficiais — seção Multiconta e Conduta](https://grandline.idleverse.online/termos.html)
+- [Site oficial — progresso offline e FAQ](https://grandline.idleverse.online/)
+- [Jogar — URL oficial](https://grandline.idleverse.online/play/index.html)

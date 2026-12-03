@@ -27,6 +27,8 @@ test("allows only secure game and PokéIdle login destinations in embedded navig
   assert.equal(isAllowedGamePopup("https://google.com.attacker.example/", pokeIdle), false);
   assert.equal(isAllowedGamePopup("https://accounts.google.com/", "https://example.com/"), false);
   assert.equal(isAllowedGamePopup("https://external.example/", pokeIdle), false);
+  assert.equal(isAllowedGamePopup("https://accounts.google.com/", "https://grandline.idleverse.online/play/"), true);
+  assert.equal(isAllowedGamePopup("https://discord.com/", "https://grandline.idleverse.online/play/"), false);
 });
 
 test("enforces the four-account PokéIdle cap across groups on this installation", () => {
@@ -35,7 +37,7 @@ test("enforces the four-account PokéIdle cap across groups on this installation
     { id: "other", name: "Outro endereço", url: "https://www.pokeidle.io/app", accounts: [{ id: "3", name: "C" }, { id: "4", name: "D" }] },
   ];
 
-  assert.throws(() => assertAccountCapacity(groups, "poke"), /quatro.*contas/i);
+  assert.throws(() => assertAccountCapacity(groups, "poke"), /até 4 contas/i);
   assert.doesNotThrow(() => assertAccountCapacity(groups, "missing"));
 });
 
@@ -45,5 +47,17 @@ test("prevents changing a game group URL to PokéIdle when it would exceed the c
     { id: "other", name: "Outro", url: "https://example.com", accounts: [{ id: "4", name: "D" }, { id: "5", name: "E" }] },
   ];
 
-  assert.throws(() => assertGroupAccountCapacity(groups, "other", "https://pokeidle.io/app"), /quatro contas/i);
+  assert.throws(() => assertGroupAccountCapacity(groups, "other", "https://pokeidle.io/app"), /limite de 4 contas/i);
+});
+
+test("recognizes Grand Line IdleVerse and enforces its two-account terms across groups", () => {
+  const game = getGameIntegration("https://grandline.idleverse.online/play/index.html");
+  assert.equal(game?.id, "grand-line-idleverse");
+  assert.equal(game?.accountLimit, 2);
+  assert.equal(game?.supportsBackgroundModes, false);
+
+  const groups = [
+    { id: "grand-line", name: "Grand Line", url: "https://grandline.idleverse.online/play/", accounts: [{ id: "1", name: "Principal" }, { id: "2", name: "Alt" }] },
+  ];
+  assert.throws(() => assertAccountCapacity(groups, "grand-line"), /até 2 contas/i);
 });
