@@ -2,7 +2,7 @@
 
 ## Ubuntu — 3 de dezembro de 2026
 
-O usuário confirmou a abertura do aplicativo pelo painel privado, a correção de Caps Lock e o login real de uma conta Grand Line IdleVerse. Os testes técnicos do bootstrap e da conexão remota estão descritos em [UBUNTU.md](UBUNTU.md).
+O usuário confirmou a abertura do aplicativo pelo painel privado, a correção de Caps Lock, o login real de uma conta Grand Line IdleVerse e progresso normal ao conferir a conta novamente após a amostra em segundo plano. Essa confirmação é manual e limitada ao período observado. Os testes técnicos do bootstrap e da conexão remota estão descritos em [UBUNTU.md](UBUNTU.md).
 
 ### Amostra de consumo com uma conta
 
@@ -19,7 +19,7 @@ O resultado mostra redução de CPU durante a amostra em segundo plano. Não dem
 
 ### Próximas verificações
 
-- Confirmar pelo usuário que a conta permanece conectada e progride após ficar em segundo plano.
+- Observar conexão e progresso por um período prolongado; a primeira conferência manual de progresso foi aprovada.
 - Testar PokéIdle e isolamento com contas reais, respeitando os limites entre todos os dispositivos.
 - Medir com a quantidade de contas realmente usada e comparar com o Windows.
 - Habilitar restauração global se desejada e verificar os logins após reiniciar o aplicativo em um momento combinado. A preferência estava desligada nesta amostra e foi preservada.
