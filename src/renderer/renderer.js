@@ -81,12 +81,15 @@ function renderAccounts(group) {
     const running = session?.status === "running";
     const card = document.createElement("article");
     card.className = "account-card";
-    const identity = document.createElement("div");
+    const identity = document.createElement("button");
+    identity.type = "button";
     identity.className = "account-identity";
+    identity.setAttribute("aria-label", `${running ? "Selecionar" : "Abrir"} conta ${account.name}`);
+    identity.title = running ? "Clique para selecionar esta conta" : "Clique para abrir esta conta";
     const icon = document.createElement("span");
     icon.className = "account-icon";
     icon.textContent = account.name.slice(0, 1).toUpperCase();
-    const copy = document.createElement("div");
+    const copy = document.createElement("span");
     const title = document.createElement("strong");
     title.textContent = account.name;
     const status = document.createElement("span");
@@ -132,14 +135,15 @@ function renderAccounts(group) {
     restoreLabel.append(restoreInput, "Restaurar");
     restoreLabel.title = "Abrir esta conta ao iniciar, quando a restauração local estiver ligada.";
     actions.append(restoreLabel);
-    const openButton = document.createElement("button");
-    openButton.type = "button";
-    openButton.className = running ? "secondary-button" : "primary-button";
-    openButton.textContent = running ? "Mostrar sessão" : "Abrir conta";
-    openButton.addEventListener("click", () => runAction(async () => {
+    const selectAccount = () => runAction(async () => {
       await window.idleFrancis.startAccount(group.id, account.id);
       await refresh();
-    }));
+    });
+    identity.addEventListener("click", selectAccount);
+    card.addEventListener("click", (event) => {
+      if (event.target instanceof Element && event.target.closest("button, input, select, label")) return;
+      selectAccount();
+    });
     if (running) {
       const stopButton = document.createElement("button");
       stopButton.type = "button";
@@ -149,9 +153,7 @@ function renderAccounts(group) {
         await window.idleFrancis.stopAccount(account.id);
         await refresh();
       }));
-      actions.append(openButton, stopButton);
-    } else {
-      actions.append(openButton);
+      actions.append(stopButton);
     }
     const renameButton = document.createElement("button");
     renameButton.type = "button";
