@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { GameLibrary } from "../src/main/games/game-library.js";
+import { AppPreferencesStore } from "../src/main/runtime/app-preferences.js";
+import { restoreGameSessions } from "../src/main/runtime/restore-game-sessions.js";
+import { RuntimeCoordinator } from "../src/main/runtime/runtime-coordinator.js";
+import { buildUbuntuUserService } from "../src/main/runtime/startup-manager.js";
+
+test("restoration is opt-in locally and independently remembers selected game accounts", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "idle-francis-restore-"));
+  try {
+    const preferences = new AppPreferencesStore(join(directory, "settings.json"));
+    assert.deepEqual(await preferences.load(), { launchAtSystemStartup: false, restoreGameSessions: false });
+    await preferences.update({ restoreGameSessions: true });
+    const reloaded = new AppPreferencesStore(join(directory, "settings.json"));
+    assert.deepEqual(await reloaded.load(), { launchAtSystemStartup: false, restoreGameSessions: true });
+
+    const library = new GameLibrary(join(directory, "games.json"));
+    const group = await library.createGroup("Jogo", "https://example.com");
+    const first = await library.createAccount(group.id, "Primeira");
+    const second = await library.createAccount(group.id, "Segunda");
+    await library.setRestoreOnLaunch(group.id, first.id, true);
+    const reloadedLibrary = new GameLibrary(join(directory, "games.json"));
+    await reloadedLibrary.load();
+    const started: string[] = [];
+    await restoreGameSessions(false, reloadedLibrary.snapshot(), async (id) => { started.push(id); });
+    assert.equal(started.length, 0);
+    await restoreGameSessions(true, reloadedLibrary.snapshot(), async (id) => { started.push(id); });
+    assert.deepEqual(started, [first.id]);
+    assert.notEqual(first.id, second.id);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("one failed restored account is reported without preventing other selected accounts from starting", async () => {
+  const runtime = new RuntimeCoordinator("ubuntu", {
+    async start(session) { if (session.id === "failed") throw new Error("Network unavailable"); },
+    async stop() {},
+  });
+  for (const id of ["failed", "working", "unselected"]) runtime.registerSession({ id, kind: "game", label: id });
+  await restoreGameSessions(true, [{
+    id: "group", name: "Jogo", url: "https://example.com",
+    accounts: [
+      { id: "failed", name: "Falha", restoreOnLaunch: true },
+      { id: "working", name: "Funciona", restoreOnLaunch: true },
+      { id: "unselected", name: "Não marcada" },
+    ],
+  }], (id) => runtime.startSession(id));
+  const sessions = runtime.snapshot().sessions;
+  assert.equal(sessions[0]?.status, "failed");
+  assert.equal(sessions[0]?.error, "Network unavailable");
+  assert.equal(sessions[1]?.status, "running");
+  assert.equal(sessions[2]?.status, "stopped");
+});
+
+test("Ubuntu startup quotes paths and escapes systemd specifiers", () => {
+  const unit = buildUbuntuUserService("/home/player/Idle Francis/electron", "/home/player/100% games", false);
+  assert.ok(unit.includes('ExecStart=/usr/bin/xvfb-run -a "/home/player/Idle Francis/electron" "/home/player/100%% games"'));
+  assert.ok(unit.includes("Environment=IDLE_FRANCIS_BACKGROUND=1"));
+});

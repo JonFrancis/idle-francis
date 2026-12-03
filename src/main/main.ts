@@ -1,17 +1,29 @@
 import { app, BrowserWindow, WebContentsView, ipcMain, type WebContents } from "electron";
-import { mkdir } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { access, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { hostLabel, identifyHost } from "./host-kind.js";
 import { GameLibrary } from "./games/game-library.js";
 import { GameSessionManager, type GameViewBounds, type GameWindowFactory } from "./games/game-session-manager.js";
 import { assertAccountCapacity, assertGroupAccountCapacity, getGameIntegration, isAllowedGameNavigation, isAllowedGamePopup, isPokeIdleMode } from "./games/integrations.js";
+import { AppPreferencesStore } from "./runtime/app-preferences.js";
 import { RuntimeCoordinator, type SessionDefinition } from "./runtime/runtime-coordinator.js";
+import { buildUbuntuUserService } from "./runtime/startup-manager.js";
+import { restoreGameSessions } from "./runtime/restore-game-sessions.js";
 
 const host = identifyHost();
 let runtime: RuntimeCoordinator;
 let library: GameLibrary;
 let gameSessions: GameSessionManager;
+let preferences: AppPreferencesStore;
+let mainWindow: BrowserWindow | undefined;
+let reportedGameBounds: GameViewBounds | undefined;
+const backgroundLaunch = process.env.IDLE_FRANCIS_BACKGROUND === "1";
+const execFileAsync = promisify(execFile);
 app.setName("Idle Francis");
+const ownsSingleInstance = app.requestSingleInstanceLock();
+if (!ownsSingleInstance) app.quit();
 
 function definitionFor(groupName: string, accountName: string, accountId: string): SessionDefinition {
   return { id: accountId, kind: "game", label: `${groupName} · ${accountName}` };
@@ -41,6 +53,11 @@ const GAME_VIEW_Y = 381;
 
 function gameViewBounds(window: BrowserWindow): GameViewBounds {
   const [width = 1040, height = 720] = window.getContentSize();
+  if (reportedGameBounds) {
+    const x = Math.min(reportedGameBounds.x, width - 1);
+    const y = Math.min(reportedGameBounds.y, height - 1);
+    return { x, y, width: Math.min(reportedGameBounds.width, width - x), height: Math.min(reportedGameBounds.height, height - y) };
+  }
   return {
     x: GAME_VIEW_X,
     y: GAME_VIEW_Y,
@@ -112,9 +129,11 @@ function createGameViewFactory(owner: BrowserWindow): GameWindowFactory {
       });
       view.webContents.once("destroyed", onClosed);
       view.webContents.on("did-finish-load", applyPokeIdleMode);
-      void view.webContents.loadURL(url);
+      const ready = view.webContents.loadURL(url);
+      void ready.catch(() => {});
 
       return {
+        ready,
         show: () => {
           if (!attached) {
             owner.contentView.addChildView(view);
@@ -152,6 +171,7 @@ function createWindow(): BrowserWindow {
     height: 720,
     minWidth: 760,
     minHeight: 560,
+    show: !backgroundLaunch,
     backgroundColor: "#101319",
     webPreferences: {
       preload: join(__dirname, "preload.js"),
@@ -180,10 +200,29 @@ ipcMain.handle("runtime:snapshot", () => ({
 
 ipcMain.handle("library:snapshot", () => ({
   groups: library.snapshot().map((group) => ({ ...group, integration: getGameIntegration(group.url) ?? null })),
-  sessions: runtime.snapshot().sessions.filter((session) => session.status === "running"),
+  sessions: runtime.snapshot().sessions.map((session) => ({ ...session, accountId: session.id })),
   globalEconomy: gameSessions.globalEconomyEnabled(),
 }));
+ipcMain.handle("preferences:snapshot", () => preferences.snapshot());
+ipcMain.handle("preferences:update", async (_event, changes: { launchAtSystemStartup?: boolean; restoreGameSessions?: boolean }) => {
+  if (!changes || typeof changes !== "object"
+    || Object.keys(changes).some((key) => !["launchAtSystemStartup", "restoreGameSessions"].includes(key))
+    || Object.values(changes).some((value) => typeof value !== "boolean")) {
+    throw new Error("Invalid startup preferences.");
+  }
+  if (changes.launchAtSystemStartup !== undefined) {
+    await setLaunchAtSystemStartup(changes.launchAtSystemStartup);
+  }
+  return preferences.update(changes);
+});
 ipcMain.handle("group:select", (_event, id: string) => gameSessions.selectGroup(id));
+ipcMain.handle("game-view:layout", (_event, bounds: GameViewBounds, occluded: boolean) => {
+  if (!mainWindow || !bounds || ![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite)
+    || bounds.x < 0 || bounds.y < 0 || bounds.width < 1 || bounds.height < 1 || typeof occluded !== "boolean") return;
+  reportedGameBounds = { x: Math.round(bounds.x), y: Math.round(bounds.y), width: Math.round(bounds.width), height: Math.round(bounds.height) };
+  gameSessions.updateBounds(gameViewBounds(mainWindow));
+  gameSessions.setOccluded(occluded);
+});
 ipcMain.handle("economy:set", (_event, enabled: boolean) => gameSessions.setGlobalEconomy(enabled));
 ipcMain.handle("group:create", async (_event, name: string, url: string) => library.createGroup(name, url));
 ipcMain.handle("group:update", async (_event, id: string, name: string, url: string) => {
@@ -227,25 +266,71 @@ ipcMain.handle("account:set-background-mode", async (_event, groupId: string, ac
   gameSessions.setBackgroundMode(accountId, mode);
   return updated;
 });
+ipcMain.handle("account:set-restore", async (_event, groupId: string, accountId: string, enabled: boolean) => {
+  if (typeof enabled !== "boolean") throw new Error("Restore preference must be a boolean.");
+  return library.setRestoreOnLaunch(groupId, accountId, enabled);
+});
 ipcMain.handle("account:delete", async (_event, groupId: string, accountId: string) => {
   await runtime.stopSession(accountId);
   runtime.unregisterSession(accountId);
   await library.deleteAccount(groupId, accountId);
 });
-ipcMain.handle("account:start", (_event, _groupId: string, accountId: string) => runtime.startSession(accountId));
+ipcMain.handle("account:start", (_event, groupId: string, accountId: string) => {
+  const { group, account } = findGameAccount(accountId);
+  if (group.id !== groupId) throw new Error("Account does not belong to this game group.");
+  if (gameSessions.status(accountId) === "running") gameSessions.start(group.id, account, group.url);
+  return runtime.startSession(accountId);
+});
 ipcMain.handle("account:stop", (_event, accountId: string) => runtime.stopSession(accountId));
 
-app.whenReady().then(async () => {
+async function setLaunchAtSystemStartup(enabled: boolean): Promise<void> {
+  if (host === "windows") {
+    app.setLoginItemSettings({
+      openAtLogin: enabled,
+      path: process.execPath,
+      args: app.isPackaged ? [] : [`"${app.getAppPath()}"`],
+    });
+    return;
+  }
+
+  const xvfbRun = "/usr/bin/xvfb-run";
+  if (enabled) await access(xvfbRun).catch(() => {
+    throw new Error("Ubuntu Server precisa do pacote xvfb para iniciar as sessões sem uma tela conectada.");
+  });
+  if (enabled) {
+    const { stdout } = await execFileAsync("loginctl", ["show-user", String(process.getuid?.()), "--property=Linger", "--value"]);
+    if (stdout.trim() !== "yes") {
+      throw new Error("O Ubuntu precisa manter o serviço do usuário ativo após o boot. Prepare o servidor conforme docs/UBUNTU.md antes de ativar esta opção.");
+    }
+  }
+  const unitDirectory = join(app.getPath("home"), ".config", "systemd", "user");
+  const unitPath = join(unitDirectory, "idle-francis.service");
+  await mkdir(unitDirectory, { recursive: true });
+  await writeFile(unitPath, buildUbuntuUserService(process.execPath, app.getAppPath(), app.isPackaged), { mode: 0o600 });
+  await execFileAsync("systemctl", ["--user", "daemon-reload"]);
+  await execFileAsync("systemctl", ["--user", enabled ? "enable" : "disable", "idle-francis.service"]);
+}
+
+if (ownsSingleInstance) app.whenReady().then(async () => {
   const userData = app.getPath("userData");
   await mkdir(userData, { recursive: true });
+  preferences = new AppPreferencesStore(join(userData, "settings.json"));
+  const appPreferences = await preferences.load();
   library = new GameLibrary(join(userData, "games.json"));
   await library.load();
-  const mainWindow = createWindow();
+  mainWindow = createWindow();
   gameSessions = new GameSessionManager(createGameViewFactory(mainWindow), (accountId) => runtime?.markStoppedExternally(accountId));
+  gameSessions.setBackgrounded(backgroundLaunch);
   runtime = new RuntimeCoordinator(host, {
     async start(session) {
       const { group, account } = findGameAccount(session.id);
       gameSessions.start(group.id, account, group.url);
+      try {
+        await gameSessions.waitUntilLoaded(account.id);
+      } catch (error) {
+        gameSessions.stop(account.id);
+        throw error;
+      }
     },
     async stop(session) {
       gameSessions.stop(session.id);
@@ -257,9 +342,10 @@ app.whenReady().then(async () => {
     }
   }
   void mainWindow.loadFile(join(app.getAppPath(), "src", "renderer", "index.html"));
+  await restoreGameSessions(appPreferences.restoreGameSessions, library.snapshot(), (id) => runtime.startSession(id));
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
+      mainWindow = createWindow();
     }
   });
 });

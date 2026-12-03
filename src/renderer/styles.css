@@ -28,6 +28,11 @@ button { cursor: pointer; }
 .new-group span { margin-right: 6px; font-size: 16px; }
 .new-group:hover { border-color: #8a6bb5; background: #201c29; }
 .side-foot { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 11px; color: #a7a8b3; font-size: 11px; }
+.startup-settings { margin: 24px 0 12px; padding: 12px 8px; border: 1px solid #353844; border-radius: 9px; }
+.startup-settings legend { color: #9698a6; font-size: 9px; letter-spacing: .08em; }
+.startup-settings label, .restore-label { display: flex; align-items: center; gap: 6px; color: #b4b3c0; font-size: 10px; }
+.startup-settings label { margin: 8px 0; }
+.startup-settings p { margin: 10px 0 0; color: #858793; font-size: 10px; line-height: 1.5; }
 .online-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #65dca3; box-shadow: 0 0 12px #65dca366; }
 .main-content { flex: 1; min-width: 0; margin: 0; padding: 35px 42px 23px; }
 .topbar, .section-heading, .game-header, .footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; }

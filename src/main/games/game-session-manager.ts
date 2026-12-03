@@ -1,6 +1,7 @@
 import type { GameAccount } from "./game-library.js";
 
 export interface GameWindowHandle {
+  ready?: Promise<void>;
   show(): void;
   hide(): void;
   focus(): void;
@@ -33,6 +34,8 @@ export class GameSessionManager {
   readonly #backgroundModes = new Map<string, string>();
   #selectedGroupId: string | null = null;
   #globalEconomy = true;
+  #backgrounded = false;
+  #occluded = false;
 
   constructor(
     private readonly factory: GameWindowFactory,
@@ -79,15 +82,24 @@ export class GameSessionManager {
 
   stop(accountId: string): GameSessionState {
     const entry = this.#windows.get(accountId);
-    entry?.handle.close();
     this.#windows.delete(accountId);
     this.#backgroundModes.delete(accountId);
-    if (entry && this.#focusedByGroup.get(entry.groupId) === accountId) this.#focusedByGroup.delete(entry.groupId);
+    if (entry && this.#focusedByGroup.get(entry.groupId) === accountId) {
+      this.#focusedByGroup.delete(entry.groupId);
+      const fallback = [...this.#windows].find(([, candidate]) => candidate.groupId === entry.groupId)?.[0];
+      if (fallback) this.#focusedByGroup.set(entry.groupId, fallback);
+    }
+    entry?.handle.close();
+    this.#applyVisibility();
     return { accountId, groupId: entry?.groupId ?? "", status: "stopped" };
   }
 
   status(accountId: string): GameSessionState["status"] {
     return this.#windows.has(accountId) ? "running" : "stopped";
+  }
+
+  async waitUntilLoaded(accountId: string): Promise<void> {
+    await this.#windows.get(accountId)?.handle.ready;
   }
 
   selectGroup(groupId: string): void {
@@ -97,6 +109,16 @@ export class GameSessionManager {
 
   setGlobalEconomy(enabled: boolean): void {
     this.#globalEconomy = enabled;
+    this.#applyVisibility();
+  }
+
+  setBackgrounded(backgrounded: boolean): void {
+    this.#backgrounded = backgrounded;
+    this.#applyVisibility();
+  }
+
+  setOccluded(occluded: boolean): void {
+    this.#occluded = occluded;
     this.#applyVisibility();
   }
 
@@ -120,10 +142,10 @@ export class GameSessionManager {
   #applyVisibility(): void {
     const focusedAccount = this.#selectedGroupId ? this.#focusedByGroup.get(this.#selectedGroupId) : undefined;
     for (const [accountId, entry] of this.#windows) {
-      const visible = accountId === focusedAccount;
+      const visible = !this.#backgrounded && accountId === focusedAccount;
       entry.handle.setBackgroundThrottling(this.#globalEconomy && !visible);
       entry.handle.setGameMode(this.#globalEconomy && !visible ? this.#backgroundModes.get(accountId) ?? "ultra" : "scene");
-      if (visible) entry.handle.show();
+      if (visible && !this.#occluded) entry.handle.show();
       else entry.handle.hide();
     }
   }

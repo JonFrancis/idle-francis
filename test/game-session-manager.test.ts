@@ -42,6 +42,18 @@ test("account sessions stay running while group focus hides them and global econ
   assert.equal(handles.get("account-1")?.mode, "scene");
   assert.equal(handles.get("account-2")?.mode, "ultra");
 
+  sessions.setOccluded(true);
+  assert.equal(handles.get("account-1")?.visible, false);
+  assert.equal(handles.get("account-1")?.mode, "scene");
+  sessions.setOccluded(false);
+  assert.equal(handles.get("account-1")?.visible, true);
+
+  sessions.setBackgrounded(true);
+  assert.equal(handles.get("account-1")?.visible, false);
+  assert.equal(handles.get("account-1")?.mode, "ultra");
+  sessions.setBackgrounded(false);
+  assert.equal(handles.get("account-1")?.visible, true);
+
   sessions.setGlobalEconomy(false);
   assert.equal(handles.get("account-2")?.throttled, false);
   assert.equal(handles.get("account-2")?.mode, "scene");

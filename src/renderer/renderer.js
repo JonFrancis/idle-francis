@@ -12,6 +12,24 @@ let sessions = [];
 let selectedGroupId = null;
 let editingGroupId = null;
 let globalEconomy = true;
+let lastViewLayout = "";
+
+function updateGameViewLayout() {
+  const viewport = document.querySelector(".game-viewport");
+  const rect = viewport.getBoundingClientRect();
+  const occluded = gameView.hidden || Boolean(document.querySelector("dialog[open]")) || rect.bottom <= 0 || rect.top >= window.innerHeight;
+  const bounds = { x: Math.max(0, Math.round(rect.left)), y: Math.max(0, Math.round(rect.top)), width: Math.max(1, Math.round(rect.width)), height: Math.max(1, Math.round(rect.height)) };
+  const layout = JSON.stringify([bounds, occluded]);
+  if (layout !== lastViewLayout) {
+    lastViewLayout = layout;
+    void window.idleFrancis.updateGameViewLayout(bounds, occluded).catch(() => {});
+  }
+}
+
+new ResizeObserver(updateGameViewLayout).observe(document.querySelector(".game-viewport"));
+new MutationObserver(() => requestAnimationFrame(updateGameViewLayout)).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open", "hidden"] });
+window.addEventListener("resize", updateGameViewLayout);
+window.addEventListener("scroll", updateGameViewLayout, true);
 
 function showError(message) {
   byId("message-text").textContent = message instanceof Error ? message.message : String(message);
@@ -55,7 +73,8 @@ function renderAccounts(group) {
   }
 
   for (const account of group.accounts) {
-    const running = sessions.some((session) => session.accountId === account.id && session.status === "running");
+    const session = sessions.find((item) => item.accountId === account.id);
+    const running = session?.status === "running";
     const card = document.createElement("article");
     card.className = "account-card";
     const identity = document.createElement("div");
@@ -68,7 +87,8 @@ function renderAccounts(group) {
     title.textContent = account.name;
     const status = document.createElement("span");
     status.className = `account-status${running ? " running" : ""}`;
-    status.textContent = running ? "Sessão em execução" : "Sessão parada";
+    status.textContent = ({ running: "Página aberta", starting: "Abrindo…", stopping: "Fechando…", failed: "Falha ao abrir" })[session?.status] || "Sessão parada";
+    status.title = session?.error || "Página aberta não confirma login ou conexão com o servidor do jogo.";
     copy.append(title, status);
     if (group.integration?.id === "pokeidle") {
       const modeLabel = document.createElement("label");
@@ -95,6 +115,18 @@ function renderAccounts(group) {
 
     const actions = document.createElement("div");
     actions.className = "account-actions";
+    const restoreLabel = document.createElement("label");
+    restoreLabel.className = "restore-label";
+    const restoreInput = document.createElement("input");
+    restoreInput.type = "checkbox";
+    restoreInput.checked = Boolean(account.restoreOnLaunch);
+    restoreInput.addEventListener("change", () => runAction(async () => {
+      await window.idleFrancis.setAccountRestore(group.id, account.id, restoreInput.checked);
+      await refresh();
+    }));
+    restoreLabel.append(restoreInput, "Restaurar");
+    restoreLabel.title = "Abrir esta conta ao iniciar, quando a restauração local estiver ligada.";
+    actions.append(restoreLabel);
     const openButton = document.createElement("button");
     openButton.type = "button";
     openButton.className = running ? "secondary-button" : "primary-button";
@@ -144,6 +176,7 @@ function renderAccounts(group) {
 }
 
 function render() {
+  requestAnimationFrame(updateGameViewLayout);
   const economyButton = byId("economy-toggle");
   economyButton.textContent = `Modo econômico global: ${globalEconomy ? "ligado" : "desligado"}`;
   economyButton.classList.toggle("enabled", globalEconomy);
@@ -176,10 +209,16 @@ function render() {
 }
 
 async function refresh() {
-  const [runtime, library] = await Promise.all([
+  const [runtime, library, preferences] = await Promise.all([
     window.idleFrancis.getRuntimeSnapshot(),
     window.idleFrancis.getLibrarySnapshot(),
+    window.idleFrancis.getPreferences(),
   ]);
+  byId("launch-at-startup").checked = preferences.launchAtSystemStartup;
+  byId("restore-sessions").checked = preferences.restoreGameSessions;
+  byId("startup-note").textContent = runtime.host === "ubuntu"
+    ? "No Ubuntu Server, requer Xvfb e serviço do usuário com execução após o boot."
+    : "A inicialização no Windows ocorre ao entrar na sua conta.";
   byId("host-name").textContent = runtime.hostLabel;
   groups = library.groups;
   sessions = library.sessions;
@@ -211,6 +250,15 @@ function openGroupDialog(group = null) {
 }
 
 byId("new-group").addEventListener("click", () => openGroupDialog());
+for (const [id, key] of [["launch-at-startup", "launchAtSystemStartup"], ["restore-sessions", "restoreGameSessions"]]) {
+  byId(id).addEventListener("change", () => runAction(async () => {
+    try {
+      await window.idleFrancis.updatePreferences({ [key]: byId(id).checked });
+    } finally {
+      await refresh();
+    }
+  }));
+}
 byId("welcome-new-group").addEventListener("click", () => openGroupDialog());
 byId("economy-toggle").addEventListener("click", () => runAction(async () => {
   await window.idleFrancis.setGlobalEconomy(!globalEconomy);
