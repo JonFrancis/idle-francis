@@ -2,4 +2,14 @@ import { contextBridge, ipcRenderer } from "electron";
 
 contextBridge.exposeInMainWorld("idleFrancis", {
   getRuntimeSnapshot: () => ipcRenderer.invoke("runtime:snapshot"),
+  getLibrarySnapshot: () => ipcRenderer.invoke("library:snapshot"),
+  createGroup: (name: string, url: string) => ipcRenderer.invoke("group:create", name, url),
+  updateGroup: (id: string, name: string, url: string) => ipcRenderer.invoke("group:update", id, name, url),
+  deleteGroup: (id: string) => ipcRenderer.invoke("group:delete", id),
+  createAccount: (groupId: string, name: string) => ipcRenderer.invoke("account:create", groupId, name),
+  renameAccount: (groupId: string, accountId: string, name: string) =>
+    ipcRenderer.invoke("account:rename", groupId, accountId, name),
+  deleteAccount: (groupId: string, accountId: string) => ipcRenderer.invoke("account:delete", groupId, accountId),
+  startAccount: (groupId: string, accountId: string) => ipcRenderer.invoke("account:start", groupId, accountId),
+  stopAccount: (accountId: string) => ipcRenderer.invoke("account:stop", accountId),
 });

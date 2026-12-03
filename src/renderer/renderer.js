@@ -1,42 +1,223 @@
-const hostName = document.querySelector("#host-name");
-const runtimeStatus = document.querySelector("#runtime-status");
-const runtimeDetail = document.querySelector("#runtime-detail");
-const emptyState = document.querySelector("#empty-state");
-const sessionList = document.querySelector("#session-list");
+const byId = (id) => document.getElementById(id);
+const groupList = byId("group-list");
+const welcome = byId("welcome");
+const gameView = byId("game-view");
+const emptyGroups = byId("empty-groups");
+const groupDialog = byId("group-dialog");
+const accountDialog = byId("account-dialog");
+const messageDialog = byId("message-dialog");
 
-function renderSessions(sessions) {
-  sessionList.replaceChildren();
+let groups = [];
+let sessions = [];
+let selectedGroupId = null;
+let editingGroupId = null;
 
-  for (const session of sessions) {
-    const row = document.createElement("article");
-    row.className = "session-row";
+function showError(message) {
+  byId("message-text").textContent = message instanceof Error ? message.message : String(message);
+  messageDialog.showModal();
+}
 
+function renderGroups() {
+  groupList.replaceChildren();
+  for (const group of groups) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `group-item${group.id === selectedGroupId ? " selected" : ""}`;
+    button.addEventListener("click", () => {
+      selectedGroupId = group.id;
+      render();
+    });
+    const icon = document.createElement("span");
+    icon.className = "group-icon";
+    icon.textContent = group.name.slice(0, 1).toUpperCase();
+    const label = document.createElement("span");
+    label.className = "group-label";
+    label.textContent = group.name;
+    const count = document.createElement("span");
+    count.className = "group-count";
+    count.textContent = String(group.accounts.length);
+    button.append(icon, label, count);
+    groupList.append(button);
+  }
+}
+
+function renderAccounts(group) {
+  const list = byId("account-list");
+  list.replaceChildren();
+  if (group.accounts.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "account-empty";
+    empty.textContent = "Adicione uma conta para abrir uma sessão deste jogo.";
+    list.append(empty);
+    return;
+  }
+
+  for (const account of group.accounts) {
+    const running = sessions.some((session) => session.accountId === account.id && session.status === "running");
+    const card = document.createElement("article");
+    card.className = "account-card";
+    const identity = document.createElement("div");
+    identity.className = "account-identity";
+    const icon = document.createElement("span");
+    icon.className = "account-icon";
+    icon.textContent = account.name.slice(0, 1).toUpperCase();
+    const copy = document.createElement("div");
     const title = document.createElement("strong");
-    title.textContent = session.label;
+    title.textContent = account.name;
+    const status = document.createElement("span");
+    status.className = `account-status${running ? " running" : ""}`;
+    status.textContent = running ? "Sessão em execução" : "Sessão parada";
+    copy.append(title, status);
+    identity.append(icon, copy);
 
-    const state = document.createElement("span");
-    state.textContent = session.status;
-
-    row.append(title, state);
-    sessionList.append(row);
+    const actions = document.createElement("div");
+    actions.className = "account-actions";
+    const openButton = document.createElement("button");
+    openButton.type = "button";
+    openButton.className = running ? "secondary-button" : "primary-button";
+    openButton.textContent = running ? "Mostrar sessão" : "Abrir conta";
+    openButton.addEventListener("click", () => runAction(async () => {
+      await window.idleFrancis.startAccount(group.id, account.id);
+      await refresh();
+    }));
+    if (running) {
+      const stopButton = document.createElement("button");
+      stopButton.type = "button";
+      stopButton.className = "secondary-button";
+      stopButton.textContent = "Fechar sessão";
+      stopButton.addEventListener("click", () => runAction(async () => {
+        await window.idleFrancis.stopAccount(account.id);
+        await refresh();
+      }));
+      actions.append(openButton, stopButton);
+    } else {
+      actions.append(openButton);
+    }
+    const renameButton = document.createElement("button");
+    renameButton.type = "button";
+    renameButton.className = "icon-button";
+    renameButton.title = `Renomear ${account.name}`;
+    renameButton.textContent = "✎";
+    renameButton.addEventListener("click", () => runAction(async () => {
+      const name = window.prompt("Nome desta conta:", account.name);
+      if (name === null) return;
+      await window.idleFrancis.renameAccount(group.id, account.id, name);
+      await refresh();
+    }));
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "icon-button danger-text";
+    deleteButton.title = `Remover ${account.name}`;
+    deleteButton.textContent = "×";
+    deleteButton.addEventListener("click", () => runAction(async () => {
+      if (!window.confirm(`Remover a conta “${account.name}” e fechar sua sessão?`)) return;
+      await window.idleFrancis.deleteAccount(group.id, account.id);
+      await refresh();
+    }));
+    actions.append(renameButton, deleteButton);
+    card.append(identity, actions);
+    list.append(card);
   }
-
-  emptyState.hidden = sessions.length > 0;
-  sessionList.hidden = sessions.length === 0;
 }
 
-async function loadRuntime() {
+function render() {
+  renderGroups();
+  const group = groups.find((item) => item.id === selectedGroupId);
+  welcome.hidden = groups.length > 0;
+  gameView.hidden = !group;
+  emptyGroups.hidden = groups.length === 0 || Boolean(group);
+  if (!group) {
+    byId("page-title").textContent = "Seus jogos";
+    return;
+  }
+
+  byId("page-title").textContent = group.name;
+  byId("group-title").textContent = group.name;
+  byId("game-url").textContent = group.url;
+  byId("game-url").textContent = group.url;
+  renderAccounts(group);
+}
+
+async function refresh() {
+  const [runtime, library] = await Promise.all([
+    window.idleFrancis.getRuntimeSnapshot(),
+    window.idleFrancis.getLibrarySnapshot(),
+  ]);
+  byId("host-name").textContent = runtime.hostLabel;
+  groups = library.groups;
+  sessions = library.sessions;
+  if (!groups.some((group) => group.id === selectedGroupId)) selectedGroupId = groups[0]?.id ?? null;
+  render();
+}
+
+async function runAction(action) {
   try {
-    const snapshot = await window.idleFrancis.getRuntimeSnapshot();
-    hostName.textContent = snapshot.hostLabel;
-    runtimeStatus.textContent = "Pronto";
-    runtimeStatus.classList.add("ready");
-    runtimeDetail.textContent = `${snapshot.sessions.length} sessões · armazenamento local ativo`;
-    renderSessions(snapshot.sessions);
-  } catch {
-    runtimeStatus.textContent = "Indisponível";
-    runtimeDetail.textContent = "Não foi possível consultar o runtime local";
+    await action();
+  } catch (error) {
+    showError(error);
   }
 }
 
-void loadRuntime();
+function openGroupDialog(group = null) {
+  editingGroupId = group?.id ?? null;
+  const form = byId("group-form");
+  form.reset();
+  byId("group-error").textContent = "";
+  byId("group-dialog-title").textContent = group ? "Editar grupo de jogo" : "Novo grupo de jogo";
+  form.elements.name.value = group?.name ?? "";
+  form.elements.url.value = group?.url ?? "";
+  groupDialog.showModal();
+}
+
+byId("new-group").addEventListener("click", () => openGroupDialog());
+byId("welcome-new-group").addEventListener("click", () => openGroupDialog());
+byId("edit-group").addEventListener("click", () => openGroupDialog(groups.find((group) => group.id === selectedGroupId)));
+byId("new-account").addEventListener("click", () => {
+  byId("account-form").reset();
+  byId("account-error").textContent = "";
+  accountDialog.showModal();
+});
+
+byId("group-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const name = form.elements.name.value;
+  const url = form.elements.url.value;
+  runAction(async () => {
+    try {
+      const group = editingGroupId
+        ? await window.idleFrancis.updateGroup(editingGroupId, name, url)
+        : await window.idleFrancis.createGroup(name, url);
+      selectedGroupId = group.id;
+      groupDialog.close();
+      await refresh();
+    } catch (error) {
+      byId("group-error").textContent = error instanceof Error ? error.message : String(error);
+    }
+  });
+});
+
+byId("account-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const name = event.currentTarget.elements.name.value;
+  runAction(async () => {
+    try {
+      await window.idleFrancis.createAccount(selectedGroupId, name);
+      accountDialog.close();
+      await refresh();
+    } catch (error) {
+      byId("account-error").textContent = error instanceof Error ? error.message : String(error);
+    }
+  });
+});
+
+byId("delete-group").addEventListener("click", () => runAction(async () => {
+  const group = groups.find((item) => item.id === selectedGroupId);
+  if (!group || !window.confirm(`Excluir o grupo “${group.name}” e suas ${group.accounts.length} contas?`)) return;
+  await window.idleFrancis.deleteGroup(group.id);
+  selectedGroupId = null;
+  await refresh();
+}));
+
+void refresh().catch(showError);
+setInterval(() => { void refresh().catch(() => {}); }, 3000);

@@ -3,10 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:"
-    />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:" />
     <title>Idle Francis</title>
     <link rel="stylesheet" href="./styles.css" />
     <script src="./renderer.js" defer></script>
@@ -16,58 +13,65 @@
       <aside class="sidebar">
         <div class="brand-mark" aria-hidden="true">IF</div>
         <div class="brand-name">Idle Francis</div>
-        <div class="side-label">ESPAÇO PESSOAL</div>
-        <button class="nav-item selected" type="button">
-          <span class="nav-icon">◫</span>
-          Visão geral
-        </button>
-        <div class="side-foot">
-          <span class="online-dot"></span>
-          Runtime local
-        </div>
+        <div class="side-label">SEUS JOGOS</div>
+        <nav id="group-list" class="group-list" aria-label="Grupos de jogo"></nav>
+        <button id="new-group" class="new-group" type="button"><span>＋</span> Novo grupo</button>
+        <div class="side-foot"><span class="online-dot"></span> Runtime local</div>
       </aside>
 
       <main class="main-content">
         <header class="topbar">
-          <div>
-            <p class="eyebrow">CENTRAL DE JOGOS</p>
-            <h1>Visão geral</h1>
-          </div>
+          <div><p class="eyebrow">BIBLIOTECA PESSOAL</p><h1 id="page-title">Seus jogos</h1></div>
           <div class="host-pill"><span class="online-dot"></span><span id="host-name">Detectando computador…</span></div>
         </header>
 
-        <section class="welcome-card">
+        <section id="welcome" class="welcome-card">
           <div class="welcome-copy">
             <p class="eyebrow">SEU TEMPO, SEUS JOGOS</p>
-            <h2>Seu próximo idle começa aqui.</h2>
-            <p>O ambiente está pronto. Seus grupos e contas vão aparecer nesta tela conforme forem adicionados.</p>
+            <h2>Um lugar para cada mundo idle.</h2>
+            <p>Crie um grupo para cada jogo. Cada conta abre com uma sessão de navegação isolada.</p>
+            <button class="primary-button" id="welcome-new-group" type="button">Criar primeiro grupo</button>
           </div>
-          <div class="orbit orbit-one" aria-hidden="true"></div>
-          <div class="orbit orbit-two" aria-hidden="true"></div>
-          <div class="orbit-core" aria-hidden="true">✦</div>
+          <div class="orbit orbit-one" aria-hidden="true"></div><div class="orbit orbit-two" aria-hidden="true"></div><div class="orbit-core" aria-hidden="true">✦</div>
         </section>
 
-        <section class="section-heading">
-          <div>
-            <p class="eyebrow">ESTE COMPUTADOR</p>
-            <h2>Sessões em execução</h2>
+        <section id="game-view" hidden>
+          <header class="game-header">
+            <div><p class="eyebrow">GRUPO DE JOGO</p><h2 id="group-title"></h2><span id="game-url" class="game-url"></span></div>
+            <div class="header-actions"><button class="secondary-button" id="edit-group" type="button">Editar</button><button class="danger-button" id="delete-group" type="button">Excluir grupo</button></div>
+          </header>
+          <div class="section-heading">
+            <div><p class="eyebrow">SESSÕES DESTE JOGO</p><h3>Contas</h3></div>
+            <button class="primary-button" id="new-account" type="button">＋ Adicionar conta</button>
           </div>
-          <span class="status-pill" id="runtime-status">Conectando</span>
+          <section id="account-list" class="account-list" aria-live="polite"></section>
+          <p id="runtime-detail" class="runtime-detail">Configuração e sessões ficam neste computador.</p>
         </section>
 
-        <section class="empty-state" id="empty-state">
-          <div class="empty-icon" aria-hidden="true">⌘</div>
-          <h3>Nenhuma sessão cadastrada</h3>
-          <p>O coordenador local está ativo. Os grupos de jogo e as contas serão adicionados na próxima etapa do MVP.</p>
+        <section id="empty-groups" class="empty-state" hidden>
+          <div class="empty-icon" aria-hidden="true">◫</div><h3>Escolha um grupo de jogo</h3><p>Selecione um jogo à esquerda ou crie um grupo para começar.</p>
         </section>
-
-        <section class="session-list" id="session-list" aria-live="polite" hidden></section>
-
-        <footer class="footer">
-          <span>Idle Francis <span class="version">0.1.0 · MVP em construção</span></span>
-          <span id="runtime-detail">Inicializando runtime…</span>
-        </footer>
       </main>
     </div>
+
+    <dialog id="group-dialog">
+      <form id="group-form" method="dialog">
+        <p class="eyebrow">CONFIGURAÇÃO</p><h2 id="group-dialog-title">Novo grupo de jogo</h2>
+        <label>Nome do jogo<input name="name" required maxlength="80" placeholder="PokéIdle" /></label>
+        <label>Endereço do jogo<input name="url" required type="url" placeholder="https://exemplo.com" /></label>
+        <p class="form-error" id="group-error" role="alert"></p>
+        <div class="dialog-actions"><button class="secondary-button" value="cancel">Cancelar</button><button class="primary-button" id="save-group" value="default">Salvar grupo</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="account-dialog">
+      <form id="account-form" method="dialog">
+        <p class="eyebrow">SESSÃO ISOLADA</p><h2>Adicionar conta</h2>
+        <label>Nome para identificar<input name="name" required maxlength="80" placeholder="Conta principal" /></label>
+        <p class="form-error" id="account-error" role="alert"></p>
+        <div class="dialog-actions"><button class="secondary-button" value="cancel">Cancelar</button><button class="primary-button" value="default">Adicionar conta</button></div>
+      </form>
+    </dialog>
+    <dialog id="message-dialog"><form method="dialog"><p id="message-text"></p><div class="dialog-actions"><button class="primary-button" value="ok">Entendi</button></div></form></dialog>
   </body>
 </html>
