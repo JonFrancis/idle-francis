@@ -150,6 +150,12 @@ export class GameSessionManager {
     return this.#globalEconomy;
   }
 
+  selectedAccountId(): string | null {
+    if (this.#disposed || this.#backgrounded || !this.#selectedGroupId) return null;
+    const accountId = this.#focusedByGroup.get(this.#selectedGroupId);
+    return accountId && this.#windows.has(accountId) ? accountId : null;
+  }
+
   snapshot(): GameSessionState[] {
     return [...this.#windows].map(([accountId, entry]) => ({ accountId, groupId: entry.groupId, status: "running" }));
   }

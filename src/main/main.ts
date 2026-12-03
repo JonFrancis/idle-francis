@@ -95,6 +95,7 @@ ipcMain.handle("library:snapshot", () => ({
   groups: library.snapshot().map((group) => ({ ...group, integration: getGameIntegration(group.url) ?? null })),
   sessions: runtime.snapshot().sessions.map((session) => ({ ...session, accountId: session.id })),
   globalEconomy: gameSessions.globalEconomyEnabled(),
+  selectedAccountId: gameSessions.selectedAccountId(),
 }));
 ipcMain.handle("preferences:snapshot", () => preferences.snapshot());
 ipcMain.handle("integration:for-url", (_event, url: string) => getGameIntegration(url) ?? null);
@@ -109,7 +110,10 @@ ipcMain.handle("preferences:update", async (_event, changes: { launchAtSystemSta
   }
   return preferences.update(changes);
 });
-ipcMain.handle("group:select", (_event, id: string) => gameSessions.selectGroup(id));
+ipcMain.handle("group:select", (_event, id: string) => {
+  gameSessions.selectGroup(id);
+  return gameSessions.selectedAccountId();
+});
 ipcMain.handle("game-view:layout", (_event, bounds: GameViewBounds, occluded: boolean) => {
   if (!mainWindow || !bounds || ![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite)
     || bounds.x < 0 || bounds.y < 0 || bounds.width < 1 || bounds.height < 1 || typeof occluded !== "boolean") return;

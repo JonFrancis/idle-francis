@@ -12,7 +12,7 @@ Configurações e cookies ficam no diretório local `userData` do Electron, fora
 2. Crie um grupo PokéIdle com `https://pokeidle.io/` e um grupo Grand Line IdleVerse com `https://grandline.idleverse.online/play/index.html`.
 3. Adicione nomes para identificar suas contas dentro de cada grupo. Faça login somente na página do próprio jogo/provedor. Senhas e códigos não devem ser enviados no chat.
 4. Confirme que abrir uma segunda conta apresenta sua própria sessão, sem substituir o login da primeira.
-5. Alterne entre os grupos e entre contas abertas. Volte depois de alguns minutos e confira o progresso no próprio jogo. **Página aberta** confirma carregamento, sem garantir autenticação, conexão contínua ou progresso.
+5. Alterne entre os grupos e entre contas abertas. A conta selecionada deve ficar verde e mostrar **Em exibição**. A lista de jogos mostra quantas contas têm páginas abertas, como **2/4 rodando**, inclusive para os outros grupos. Volte depois de alguns minutos e confira o progresso no próprio jogo. **Página aberta** confirma carregamento, sem garantir autenticação, conexão contínua ou progresso.
 6. No PokéIdle, selecione o modo desejado em **Economia em segundo plano** e confira se ele é aplicado quando a conta perde o foco. A aplicação das preferências conhecidas pode recarregar a página. No Grand Line, o app usa apenas economia genérica, sem executar ações do jogo.
 7. Para testar restauração global, habilite **Restaurar todas as contas**. Feche e abra novamente e confirme que todas as contas de todos os grupos reabrem. Desabilite a opção e confirme que nenhuma abre automaticamente. **Iniciar com o sistema** é outra opção e não é necessária para esse teste.
 

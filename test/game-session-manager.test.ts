@@ -23,10 +23,13 @@ test("account sessions stay running while group focus hides them and global econ
     },
   };
   const sessions = new GameSessionManager(factory);
+  assert.equal(sessions.selectedAccountId(), null);
 
   sessions.start("group-1", { id: "account-1", name: "Main" }, "https://example.com");
   sessions.start("group-2", { id: "account-2", name: "Alt" }, "https://example.com");
+  assert.equal(sessions.selectedAccountId(), "account-2");
   sessions.selectGroup("group-1");
+  assert.equal(sessions.selectedAccountId(), "account-1");
 
   assert.equal(created.length, 2);
   const [first, second] = created;
@@ -42,6 +45,12 @@ test("account sessions stay running while group focus hides them and global econ
   assert.equal(handles.get("account-1")?.mode, "scene");
   assert.equal(handles.get("account-2")?.mode, "ultra");
 
+  sessions.start("group-2", { id: "account-2", name: "Alt" }, "https://example.com");
+  assert.equal(sessions.selectedAccountId(), "account-2");
+  sessions.start("group-1", { id: "account-1", name: "Main" }, "https://example.com");
+  assert.equal(sessions.selectedAccountId(), "account-1");
+  assert.equal(created.length, 2);
+
   sessions.setOccluded(true);
   assert.equal(handles.get("account-1")?.visible, false);
   assert.equal(handles.get("account-1")?.mode, "scene");
@@ -49,9 +58,11 @@ test("account sessions stay running while group focus hides them and global econ
   assert.equal(handles.get("account-1")?.visible, true);
 
   sessions.setBackgrounded(true);
+  assert.equal(sessions.selectedAccountId(), null);
   assert.equal(handles.get("account-1")?.visible, false);
   assert.equal(handles.get("account-1")?.mode, "ultra");
   sessions.setBackgrounded(false);
+  assert.equal(sessions.selectedAccountId(), "account-1");
   assert.equal(handles.get("account-1")?.visible, true);
 
   sessions.setGlobalEconomy(false);
@@ -59,7 +70,12 @@ test("account sessions stay running while group focus hides them and global econ
   assert.equal(handles.get("account-2")?.mode, "scene");
 
   sessions.stop("account-1");
+  assert.equal(sessions.selectedAccountId(), null);
   assert.equal(sessions.status("account-1"), "stopped");
   assert.equal(sessions.status("account-2"), "running");
   assert.equal(handles.size, 2);
+  sessions.selectGroup("group-2");
+  assert.equal(sessions.selectedAccountId(), "account-2");
+  sessions.dispose();
+  assert.equal(sessions.selectedAccountId(), null);
 });

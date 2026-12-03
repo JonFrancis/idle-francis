@@ -10,6 +10,7 @@ const messageDialog = byId("message-dialog");
 let groups = [];
 let sessions = [];
 let selectedGroupId = null;
+let selectedAccountId = null;
 let editingGroupId = null;
 let editingAccountId = null;
 let accountDialogGroupId = null;
@@ -42,25 +43,32 @@ function showError(message) {
 
 function renderGroups() {
   groupList.replaceChildren();
+  const runningAccounts = new Set(sessions.filter((session) => session.status === "running").map((session) => session.accountId));
   for (const group of groups) {
+    const runningCount = group.accounts.filter((account) => runningAccounts.has(account.id)).length;
     const button = document.createElement("button");
     button.type = "button";
     button.className = `group-item${group.id === selectedGroupId ? " selected" : ""}`;
+    button.setAttribute("aria-label", `${group.name}: ${runningCount} de ${group.accounts.length} contas rodando`);
+    button.title = `${runningCount} de ${group.accounts.length} contas com a página aberta neste aplicativo.`;
     button.addEventListener("click", () => runAction(async () => {
       selectedGroupId = group.id;
-      await window.idleFrancis.selectGroup(group.id);
+      selectedAccountId = await window.idleFrancis.selectGroup(group.id);
       render();
     }));
     const icon = document.createElement("span");
-    icon.className = "group-icon";
+    icon.className = `group-icon${runningCount > 0 ? " has-running" : ""}`;
     icon.textContent = group.name.slice(0, 1).toUpperCase();
     const label = document.createElement("span");
     label.className = "group-label";
     label.textContent = group.name;
     const count = document.createElement("span");
-    count.className = "group-count";
-    count.textContent = String(group.accounts.length);
-    button.append(icon, label, count);
+    count.className = `group-count${runningCount > 0 ? " running" : ""}`;
+    count.textContent = group.accounts.length === 0 ? "0 contas" : `${runningCount}/${group.accounts.length} rodando`;
+    const details = document.createElement("span");
+    details.className = "group-details";
+    details.append(label, count);
+    button.append(icon, details);
     groupList.append(button);
   }
 }
@@ -79,13 +87,15 @@ function renderAccounts(group) {
   for (const account of group.accounts) {
     const session = sessions.find((item) => item.accountId === account.id);
     const running = session?.status === "running";
+    const selected = account.id === selectedAccountId;
     const card = document.createElement("article");
-    card.className = "account-card";
+    card.className = `account-card${selected ? " is-selected" : ""}`;
     const identity = document.createElement("button");
     identity.type = "button";
     identity.className = "account-identity";
     identity.setAttribute("aria-label", `${running ? "Selecionar" : "Abrir"} conta ${account.name}`);
-    identity.title = running ? "Clique para selecionar esta conta" : "Clique para abrir esta conta";
+    identity.setAttribute("aria-pressed", String(selected));
+    identity.title = selected ? "Esta conta está em exibição" : running ? "Clique para selecionar esta conta" : "Clique para abrir esta conta";
     const icon = document.createElement("span");
     icon.className = "account-icon";
     icon.textContent = account.name.slice(0, 1).toUpperCase();
@@ -94,7 +104,7 @@ function renderAccounts(group) {
     title.textContent = account.name;
     const status = document.createElement("span");
     status.className = `account-status${running ? " running" : ""}`;
-    status.textContent = ({ running: "Página aberta", starting: "Abrindo…", stopping: "Fechando…", failed: "Falha ao abrir" })[session?.status] || "Sessão parada";
+    status.textContent = selected && running ? "Em exibição" : ({ running: "Página aberta", starting: "Abrindo…", stopping: "Fechando…", failed: "Falha ao abrir" })[session?.status] || "Sessão parada";
     status.title = session?.error || "Página aberta não confirma login ou conexão com o servidor do jogo.";
     copy.append(title, status);
     let modeLabel;
@@ -158,7 +168,7 @@ function renderAccounts(group) {
 
 function render() {
   requestAnimationFrame(updateGameViewLayout);
-  const state = JSON.stringify([groups, sessions, selectedGroupId, globalEconomy]);
+  const state = JSON.stringify([groups, sessions, selectedGroupId, selectedAccountId, globalEconomy]);
   if (state === lastRenderedState) return;
   lastRenderedState = state;
   const economyButton = byId("economy-toggle");
@@ -197,11 +207,13 @@ async function refresh() {
   byId("host-name").textContent = runtime.hostLabel;
   groups = library.groups;
   sessions = library.sessions;
+  selectedAccountId = library.selectedAccountId;
   globalEconomy = library.globalEconomy;
   if (!groups.some((group) => group.id === selectedGroupId)) {
     selectedGroupId = groups[0]?.id ?? null;
   }
-  if (selectedGroupId) await window.idleFrancis.selectGroup(selectedGroupId);
+  if (selectedGroupId) selectedAccountId = await window.idleFrancis.selectGroup(selectedGroupId);
+  else selectedAccountId = null;
   render();
 }
 
