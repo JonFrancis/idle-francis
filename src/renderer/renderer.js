@@ -94,10 +94,11 @@ function renderAccounts(group) {
     status.textContent = ({ running: "Página aberta", starting: "Abrindo…", stopping: "Fechando…", failed: "Falha ao abrir" })[session?.status] || "Sessão parada";
     status.title = session?.error || "Página aberta não confirma login ou conexão com o servidor do jogo.";
     copy.append(title, status);
+    let modeLabel;
     if (group.integration?.id === "pokeidle") {
-      const modeLabel = document.createElement("label");
+      modeLabel = document.createElement("label");
       modeLabel.className = "mode-label";
-      modeLabel.textContent = "Economia em segundo plano";
+      modeLabel.title = "Modo econômico em segundo plano";
       const modeSelect = document.createElement("select");
       modeSelect.className = "mode-select";
       modeSelect.setAttribute("aria-label", `Modo econômico de ${account.name}`);
@@ -113,12 +114,12 @@ function renderAccounts(group) {
         await refresh();
       }));
       modeLabel.append(modeSelect);
-      copy.append(modeLabel);
     }
     identity.append(icon, copy);
 
     const actions = document.createElement("div");
     actions.className = "account-actions";
+    if (modeLabel) actions.append(modeLabel);
     const restoreLabel = document.createElement("label");
     restoreLabel.className = "restore-label";
     const restoreInput = document.createElement("input");
@@ -188,27 +189,16 @@ function render() {
   economyButton.title = "Reduz o trabalho genérico do navegador em sessões ocultas; jogos integrados também podem aplicar seus próprios modos.";
   renderGroups();
   const group = groups.find((item) => item.id === selectedGroupId);
+  byId("group-actions").hidden = !group;
   welcome.hidden = groups.length > 0;
   gameView.hidden = !group;
   emptyGroups.hidden = groups.length === 0 || Boolean(group);
-  if (!group) {
-    byId("page-title").textContent = "Seus jogos";
-    return;
-  }
-
-  byId("page-title").textContent = group.name;
-  byId("group-title").textContent = group.name;
-  byId("game-url").textContent = group.url;
+  if (!group) return;
   const integrationCount = group.integration
     ? groups.filter((item) => item.integration?.id === group.integration.id).reduce((sum, item) => sum + item.accounts.length, 0)
     : 0;
-  const integrationNote = byId("integration-note");
-  integrationNote.hidden = !group.integration?.accountRuleNote;
-  if (group.integration?.accountRuleNote) {
-    integrationNote.textContent = `Regra de ${group.integration.name}: ${integrationCount}/${group.integration.accountLimit} contas cadastradas nesta instalação. ${group.integration.accountRuleNote} Conte também contas fora do app.`;
-  }
   byId("new-account").disabled = group.integration?.accountLimit !== undefined && integrationCount >= group.integration.accountLimit;
-  byId("new-account").textContent = byId("new-account").disabled ? "Limite de contas alcançado" : "＋ Adicionar conta";
+  byId("new-account").textContent = byId("new-account").disabled ? "Limite de contas" : "＋ Conta";
   renderAccounts(group);
 }
 
@@ -252,6 +242,8 @@ function openGroupDialog(group = null) {
   byId("group-dialog-title").textContent = group ? "Editar grupo de jogo" : "Novo grupo de jogo";
   form.elements.name.value = group?.name ?? "";
   form.elements.url.value = group?.url ?? "";
+  byId("group-rule-note").hidden = true;
+  if (!group) void updateGroupRuleNote().catch(() => {});
   groupDialog.showModal();
 }
 
@@ -264,8 +256,27 @@ function openAccountDialog(groupId, account = null) {
   byId("account-error").textContent = "";
   byId("account-dialog-title").textContent = account ? "Renomear conta" : "Adicionar conta";
   byId("save-account").textContent = account ? "Salvar nome" : "Adicionar conta";
+  const group = groups.find((item) => item.id === groupId);
+  const note = byId("account-rule-note");
+  note.hidden = Boolean(account) || !group?.integration?.accountRuleNote;
+  if (!note.hidden) {
+    const count = groups.filter((item) => item.integration?.id === group.integration.id).reduce((sum, item) => sum + item.accounts.length, 0);
+    note.textContent = `${group.integration.name}: até ${group.integration.accountLimit} contas. Você tem ${count} cadastradas aqui. ${group.integration.accountRuleNote} Conte também contas fora do app.`;
+  }
   accountDialog.showModal();
 }
+
+async function updateGroupRuleNote() {
+  const input = byId("group-form").elements.url;
+  const url = input.value;
+  const integration = await window.idleFrancis.getGameIntegration(url);
+  if (input.value !== url || editingGroupId) return;
+  const note = byId("group-rule-note");
+  note.hidden = !integration?.accountRuleNote;
+  note.textContent = integration ? `${integration.name}: até ${integration.accountLimit} contas. ${integration.accountRuleNote}` : "";
+}
+
+byId("group-form").elements.url.addEventListener("input", () => { void updateGroupRuleNote().catch(() => {}); });
 
 for (const button of document.querySelectorAll("[data-close-dialog]")) {
   button.addEventListener("click", () => byId(button.dataset.closeDialog).close());

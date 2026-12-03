@@ -173,6 +173,7 @@ function createWindow(): BrowserWindow {
     height: 720,
     minWidth: 760,
     minHeight: 560,
+    autoHideMenuBar: true,
     show: !backgroundLaunch,
     backgroundColor: "#101319",
     webPreferences: {
@@ -206,6 +207,7 @@ ipcMain.handle("library:snapshot", () => ({
   globalEconomy: gameSessions.globalEconomyEnabled(),
 }));
 ipcMain.handle("preferences:snapshot", () => preferences.snapshot());
+ipcMain.handle("integration:for-url", (_event, url: string) => getGameIntegration(url) ?? null);
 ipcMain.handle("preferences:update", async (_event, changes: { launchAtSystemStartup?: boolean; restoreGameSessions?: boolean }) => {
   if (!changes || typeof changes !== "object"
     || Object.keys(changes).some((key) => !["launchAtSystemStartup", "restoreGameSessions"].includes(key))

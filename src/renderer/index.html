@@ -27,7 +27,11 @@
 
       <main class="main-content">
         <header class="topbar">
-          <div><p class="eyebrow">BIBLIOTECA PESSOAL</p><h1 id="page-title">Seus jogos</h1></div>
+          <div id="group-actions" class="header-actions" hidden>
+            <button class="secondary-button" id="edit-group" type="button">Editar grupo</button>
+            <button class="danger-button" id="delete-group" type="button">Excluir grupo</button>
+            <button class="primary-button" id="new-account" type="button">＋ Conta</button>
+          </div>
           <div class="topbar-actions"><button id="economy-toggle" class="economy-toggle" type="button" aria-pressed="true">Modo econômico global: ligado</button><div class="host-pill"><span class="online-dot"></span><span id="host-name">Detectando computador…</span></div></div>
         </header>
 
@@ -42,16 +46,10 @@
         </section>
 
         <section id="game-view" hidden>
-          <header class="game-header">
-            <div><p class="eyebrow">GRUPO DE JOGO</p><h2 id="group-title"></h2><span id="game-url" class="game-url"></span></div>
-            <div class="header-actions"><button class="secondary-button" id="edit-group" type="button">Editar</button><button class="danger-button" id="delete-group" type="button">Excluir grupo</button></div>
-          </header>
-          <p id="integration-note" class="integration-note" hidden></p>
-          <div class="section-heading">
-            <div><p class="eyebrow">SESSÕES DESTE JOGO</p><h3>Contas</h3></div>
-            <button class="primary-button" id="new-account" type="button">＋ Adicionar conta</button>
+          <div class="accounts-toolbar">
+            <span class="accounts-label">Contas</span>
+            <section id="account-list" class="account-list" aria-label="Contas deste jogo" aria-live="polite"></section>
           </div>
-          <section id="account-list" class="account-list" aria-live="polite"></section>
           <section class="game-viewport"><div class="game-placeholder" id="game-placeholder"><span class="empty-icon">◉</span><strong>Escolha uma conta para abrir</strong><p>A sessão de cada conta fica isolada e pode continuar ativa em segundo plano.</p></div></section>
         </section>
 
@@ -66,6 +64,7 @@
         <p class="eyebrow">CONFIGURAÇÃO</p><h2 id="group-dialog-title">Novo grupo de jogo</h2>
         <label>Nome do jogo<input name="name" required maxlength="80" placeholder="PokéIdle" /></label>
         <label>Endereço do jogo<input name="url" required type="url" placeholder="https://exemplo.com" /></label>
+        <p id="group-rule-note" class="creation-note" hidden></p>
         <p class="form-error" id="group-error" role="alert"></p>
         <div class="dialog-actions"><button class="secondary-button" type="button" data-close-dialog="group-dialog">Cancelar</button><button class="primary-button" id="save-group" value="default">Salvar grupo</button></div>
       </form>
@@ -75,6 +74,7 @@
       <form id="account-form" method="dialog">
         <p class="eyebrow">SESSÃO ISOLADA</p><h2 id="account-dialog-title">Adicionar conta</h2>
         <label>Nome para identificar<input name="name" required maxlength="80" placeholder="Conta principal" /></label>
+        <p id="account-rule-note" class="creation-note" hidden></p>
         <p class="form-error" id="account-error" role="alert"></p>
         <div class="dialog-actions"><button class="secondary-button" type="button" data-close-dialog="account-dialog">Cancelar</button><button class="primary-button" id="save-account" value="default">Adicionar conta</button></div>
       </form>

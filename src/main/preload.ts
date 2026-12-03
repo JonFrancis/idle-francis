@@ -3,6 +3,7 @@ import { contextBridge, ipcRenderer } from "electron";
 contextBridge.exposeInMainWorld("idleFrancis", {
   getRuntimeSnapshot: () => ipcRenderer.invoke("runtime:snapshot"),
   getLibrarySnapshot: () => ipcRenderer.invoke("library:snapshot"),
+  getGameIntegration: (url: string) => ipcRenderer.invoke("integration:for-url", url),
   updateGameViewLayout: (bounds: { x: number; y: number; width: number; height: number }, occluded: boolean) =>
     ipcRenderer.invoke("game-view:layout", bounds, occluded),
   getPreferences: () => ipcRenderer.invoke("preferences:snapshot"),

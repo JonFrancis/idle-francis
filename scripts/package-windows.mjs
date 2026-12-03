@@ -7,7 +7,9 @@ import { fileURLToPath } from "node:url";
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = JSON.parse(await readFile(join(projectRoot, "package.json"), "utf8"));
 const stagingPath = await mkdtemp(join(tmpdir(), "idle-francis-package-"));
-const outputPath = join(projectRoot, "release");
+const outputPath = process.argv.includes("--preview")
+  ? join(projectRoot, "release", "compact-preview")
+  : join(projectRoot, "release");
 
 try {
   await cp(join(projectRoot, "dist"), join(stagingPath, "dist"), { recursive: true });
