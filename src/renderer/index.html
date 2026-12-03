@@ -40,12 +40,13 @@
             <div><p class="eyebrow">GRUPO DE JOGO</p><h2 id="group-title"></h2><span id="game-url" class="game-url"></span></div>
             <div class="header-actions"><button class="secondary-button" id="edit-group" type="button">Editar</button><button class="danger-button" id="delete-group" type="button">Excluir grupo</button></div>
           </header>
+          <p id="integration-note" class="integration-note" hidden></p>
           <div class="section-heading">
             <div><p class="eyebrow">SESSÕES DESTE JOGO</p><h3>Contas</h3></div>
             <button class="primary-button" id="new-account" type="button">＋ Adicionar conta</button>
           </div>
           <section id="account-list" class="account-list" aria-live="polite"></section>
-          <p id="runtime-detail" class="runtime-detail">Configuração e sessões ficam neste computador.</p>
+          <section class="game-viewport"><div class="game-placeholder" id="game-placeholder"><span class="empty-icon">◉</span><strong>Escolha uma conta para abrir</strong><p>A sessão de cada conta fica isolada e pode continuar ativa em segundo plano.</p></div></section>
         </section>
 
         <section id="empty-groups" class="empty-state" hidden>

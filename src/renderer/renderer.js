@@ -70,6 +70,27 @@ function renderAccounts(group) {
     status.className = `account-status${running ? " running" : ""}`;
     status.textContent = running ? "Sessão em execução" : "Sessão parada";
     copy.append(title, status);
+    if (group.integration?.id === "pokeidle") {
+      const modeLabel = document.createElement("label");
+      modeLabel.className = "mode-label";
+      modeLabel.textContent = "Economia em segundo plano";
+      const modeSelect = document.createElement("select");
+      modeSelect.className = "mode-select";
+      modeSelect.setAttribute("aria-label", `Modo econômico de ${account.name}`);
+      for (const [value, label] of [["ultra", "Ultra"], ["economy", "Economia"], ["optimized", "Otimizado"], ["scene", "Cena"]]) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        modeSelect.append(option);
+      }
+      modeSelect.value = account.backgroundMode || "ultra";
+      modeSelect.addEventListener("change", () => runAction(async () => {
+        await window.idleFrancis.setAccountBackgroundMode(group.id, account.id, modeSelect.value);
+        await refresh();
+      }));
+      modeLabel.append(modeSelect);
+      copy.append(modeLabel);
+    }
     identity.append(icon, copy);
 
     const actions = document.createElement("div");
@@ -127,6 +148,7 @@ function render() {
   economyButton.textContent = `Modo econômico global: ${globalEconomy ? "ligado" : "desligado"}`;
   economyButton.classList.toggle("enabled", globalEconomy);
   economyButton.setAttribute("aria-pressed", String(globalEconomy));
+  economyButton.title = "Reduz o trabalho genérico do navegador em sessões ocultas; jogos integrados também podem aplicar seus próprios modos.";
   renderGroups();
   const group = groups.find((item) => item.id === selectedGroupId);
   welcome.hidden = groups.length > 0;
@@ -140,9 +162,15 @@ function render() {
   byId("page-title").textContent = group.name;
   byId("group-title").textContent = group.name;
   byId("game-url").textContent = group.url;
-  byId("runtime-detail").textContent = globalEconomy
-    ? "Sessões não selecionadas usam apenas a economia genérica do Chromium; nenhum ajuste específico deste jogo foi aplicado."
-    : "A economia genérica está desligada; sessões não selecionadas continuam abertas com o comportamento padrão do navegador.";
+  const pokeIdleGroups = groups.filter((item) => item.integration?.id === "pokeidle");
+  const pokeIdleCount = pokeIdleGroups.reduce((sum, item) => sum + item.accounts.length, 0);
+  const integrationNote = byId("integration-note");
+  integrationNote.hidden = group.integration?.id !== "pokeidle";
+  if (group.integration?.id === "pokeidle") {
+    integrationNote.textContent = `Regra do PokéIdle: até 4 contas por pessoa em todas as redes/dispositivos e até 4 conectadas por rede. Esta instalação tem ${pokeIdleCount}; conte também contas fora do app. Não use VPN, VPS ou proxy para jogar.`;
+  }
+  byId("new-account").disabled = group.integration?.accountLimit !== undefined && pokeIdleCount >= group.integration.accountLimit;
+  byId("new-account").textContent = byId("new-account").disabled ? "Limite de contas alcançado" : "＋ Adicionar conta";
   renderAccounts(group);
 }
 

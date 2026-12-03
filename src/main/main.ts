@@ -1,9 +1,10 @@
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, WebContentsView, ipcMain, type WebContents } from "electron";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { hostLabel, identifyHost } from "./host-kind.js";
 import { GameLibrary } from "./games/game-library.js";
-import { GameSessionManager, type GameWindowFactory } from "./games/game-session-manager.js";
+import { GameSessionManager, type GameViewBounds, type GameWindowFactory } from "./games/game-session-manager.js";
+import { assertAccountCapacity, assertGroupAccountCapacity, getGameIntegration, isAllowedGameNavigation, isAllowedGamePopup, isPokeIdleMode } from "./games/integrations.js";
 import { RuntimeCoordinator, type SessionDefinition } from "./runtime/runtime-coordinator.js";
 
 const host = identifyHost();
@@ -24,37 +25,128 @@ function findGameAccount(accountId: string) {
   throw new Error(`Game account ${accountId} not found`);
 }
 
-const gameWindowFactory: GameWindowFactory = {
-  create({ partition, url, onClosed }) {
-    const window = new BrowserWindow({
-      width: 1120,
-      height: 760,
-      show: false,
-      webPreferences: {
-        partition,
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true,
-      backgroundThrottling: true,
-      },
-    });
-    window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-    window.webContents.on("will-navigate", (event, target) => {
-      if (!target.startsWith("https://") && !target.startsWith("http://")) event.preventDefault();
-    });
-    window.on("closed", onClosed);
-    void window.loadURL(url);
-    return {
-      show: () => window.show(),
-      hide: () => window.hide(),
-      focus: () => window.focus(),
-      close: () => window.close(),
-      setBackgroundThrottling: (enabled) => window.webContents.setBackgroundThrottling(enabled),
-    };
-  },
-};
+function isPokeIdleUrl(url: string): boolean {
+  return getGameIntegration(url)?.id === "pokeidle";
+}
 
-function createWindow(): void {
+const POKEIDLE_MODE_FLAGS = {
+  scene: { "cfg-otimizado": "0", "cfg-economia": "0", "cfg-ultra": "0" },
+  optimized: { "cfg-otimizado": "1", "cfg-economia": "0", "cfg-ultra": "0" },
+  economy: { "cfg-otimizado": "0", "cfg-economia": "1", "cfg-ultra": "0" },
+  ultra: { "cfg-otimizado": "0", "cfg-economia": "0", "cfg-ultra": "1" },
+} as const;
+
+const GAME_VIEW_X = 286;
+const GAME_VIEW_Y = 381;
+
+function gameViewBounds(window: BrowserWindow): GameViewBounds {
+  const [width = 1040, height = 720] = window.getContentSize();
+  return {
+    x: GAME_VIEW_X,
+    y: GAME_VIEW_Y,
+    width: Math.max(100, width - GAME_VIEW_X - 42),
+    height: Math.max(100, height - GAME_VIEW_Y - 4),
+  };
+}
+
+function guardGameNavigation(contents: WebContents, gameUrl: string): void {
+  const guard = (event: Electron.Event, targetUrl: string) => {
+    if (!isAllowedGameNavigation(targetUrl, gameUrl)) event.preventDefault();
+  };
+  contents.on("will-navigate", guard);
+  contents.on("will-redirect", guard);
+}
+
+function createGameViewFactory(owner: BrowserWindow): GameWindowFactory {
+  return {
+    create({ partition, url, onClosed }) {
+      const view = new WebContentsView({
+        webPreferences: {
+          partition,
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: true,
+          backgroundThrottling: true,
+        },
+      });
+      let attached = false;
+      let gameMode = "scene";
+      const applyPokeIdleMode = () => {
+        if (view.webContents.isDestroyed() || !isPokeIdleUrl(view.webContents.getURL()) || !isPokeIdleMode(gameMode)) return;
+        const flags = POKEIDLE_MODE_FLAGS[gameMode as keyof typeof POKEIDLE_MODE_FLAGS];
+        void view.webContents.executeJavaScript(`(() => {
+          const wanted = ${JSON.stringify(flags)};
+          let changed = false;
+          for (const [key, value] of Object.entries(wanted)) {
+            if (localStorage.getItem(key) !== value) { localStorage.setItem(key, value); changed = true; }
+          }
+          if (changed) location.reload();
+        })()`).catch(() => {});
+      };
+      view.setBackgroundColor("#101319");
+      guardGameNavigation(view.webContents, url);
+      view.webContents.setWindowOpenHandler(({ url: targetUrl }) => {
+        if (!isAllowedGamePopup(targetUrl, url)) return { action: "deny" };
+        return {
+          action: "allow",
+          overrideBrowserWindowOptions: {
+            parent: owner,
+            width: 520,
+            height: 720,
+            autoHideMenuBar: true,
+            webPreferences: {
+              partition,
+              contextIsolation: true,
+              nodeIntegration: false,
+              sandbox: true,
+              backgroundThrottling: true,
+            },
+          },
+        };
+      });
+      view.webContents.on("did-create-window", (popup) => {
+        guardGameNavigation(popup.webContents, url);
+        popup.webContents.setWindowOpenHandler(({ url: nestedUrl }) =>
+          isAllowedGamePopup(nestedUrl, url) ? { action: "allow" } : { action: "deny" },
+        );
+      });
+      view.webContents.once("destroyed", onClosed);
+      view.webContents.on("did-finish-load", applyPokeIdleMode);
+      void view.webContents.loadURL(url);
+
+      return {
+        show: () => {
+          if (!attached) {
+            owner.contentView.addChildView(view);
+            attached = true;
+          }
+          view.setBounds(gameViewBounds(owner));
+        },
+        hide: () => {
+          if (attached) {
+            owner.contentView.removeChildView(view);
+            attached = false;
+          }
+        },
+        focus: () => view.webContents.focus(),
+        close: () => {
+          if (attached) owner.contentView.removeChildView(view);
+          attached = false;
+          view.webContents.close();
+        },
+        setBackgroundThrottling: (enabled) => view.webContents.setBackgroundThrottling(enabled),
+        setBounds: (bounds) => view.setBounds(bounds),
+        setGameMode: (mode) => {
+          if (!isPokeIdleUrl(url) || !isPokeIdleMode(mode)) return;
+          gameMode = mode;
+          applyPokeIdleMode();
+        },
+      };
+    },
+  };
+}
+
+function createWindow(): BrowserWindow {
   const window = new BrowserWindow({
     width: 1040,
     height: 720,
@@ -76,7 +168,8 @@ function createWindow(): void {
     }
   });
 
-  void window.loadFile(join(app.getAppPath(), "src", "renderer", "index.html"));
+  window.on("resize", () => gameSessions?.updateBounds(gameViewBounds(window)));
+  return window;
 }
 
 ipcMain.handle("runtime:snapshot", () => ({
@@ -86,7 +179,7 @@ ipcMain.handle("runtime:snapshot", () => ({
 }));
 
 ipcMain.handle("library:snapshot", () => ({
-  groups: library.snapshot(),
+  groups: library.snapshot().map((group) => ({ ...group, integration: getGameIntegration(group.url) ?? null })),
   sessions: runtime.snapshot().sessions.filter((session) => session.status === "running"),
   globalEconomy: gameSessions.globalEconomyEnabled(),
 }));
@@ -94,6 +187,7 @@ ipcMain.handle("group:select", (_event, id: string) => gameSessions.selectGroup(
 ipcMain.handle("economy:set", (_event, enabled: boolean) => gameSessions.setGlobalEconomy(enabled));
 ipcMain.handle("group:create", async (_event, name: string, url: string) => library.createGroup(name, url));
 ipcMain.handle("group:update", async (_event, id: string, name: string, url: string) => {
+  assertGroupAccountCapacity(library.snapshot(), id, url);
   const group = await library.updateGroup(id, name, url);
   for (const account of group.accounts) {
     runtime.updateSession(definitionFor(group.name, account.name, account.id));
@@ -110,6 +204,7 @@ ipcMain.handle("group:delete", async (_event, id: string) => {
   await library.deleteGroup(id);
 });
 ipcMain.handle("account:create", async (_event, groupId: string, name: string) => {
+  assertAccountCapacity(library.snapshot(), groupId);
   const account = await library.createAccount(groupId, name);
   const group = library.snapshot().find((item) => item.id === groupId);
   if (!group) throw new Error(`Game group ${groupId} not found`);
@@ -122,6 +217,15 @@ ipcMain.handle("account:rename", async (_event, groupId: string, accountId: stri
   if (!group) throw new Error(`Game group ${groupId} not found`);
   runtime.updateSession(definitionFor(group.name, account.name, account.id));
   return account;
+});
+ipcMain.handle("account:set-background-mode", async (_event, groupId: string, accountId: string, mode: string) => {
+  const { group, account } = findGameAccount(accountId);
+  if (group.id !== groupId || !getGameIntegration(group.url)?.supportsBackgroundModes || !isPokeIdleMode(mode)) {
+    throw new Error("This game does not support that background mode.");
+  }
+  const updated = await library.setBackgroundMode(groupId, accountId, mode);
+  gameSessions.setBackgroundMode(accountId, mode);
+  return updated;
 });
 ipcMain.handle("account:delete", async (_event, groupId: string, accountId: string) => {
   await runtime.stopSession(accountId);
@@ -136,7 +240,8 @@ app.whenReady().then(async () => {
   await mkdir(userData, { recursive: true });
   library = new GameLibrary(join(userData, "games.json"));
   await library.load();
-  gameSessions = new GameSessionManager(gameWindowFactory, (accountId) => runtime?.markStoppedExternally(accountId));
+  const mainWindow = createWindow();
+  gameSessions = new GameSessionManager(createGameViewFactory(mainWindow), (accountId) => runtime?.markStoppedExternally(accountId));
   runtime = new RuntimeCoordinator(host, {
     async start(session) {
       const { group, account } = findGameAccount(session.id);
@@ -151,7 +256,7 @@ app.whenReady().then(async () => {
       runtime.registerSession(definitionFor(group.name, account.name, account.id));
     }
   }
-  createWindow();
+  void mainWindow.loadFile(join(app.getAppPath(), "src", "renderer", "index.html"));
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow();

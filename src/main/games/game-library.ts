@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { isPokeIdleMode, type PokeIdleMode } from "./integrations.js";
 
 export interface GameAccount {
   id: string;
   name: string;
+  backgroundMode?: PokeIdleMode;
 }
 
 export interface GameGroup {
@@ -67,7 +69,7 @@ export class GameLibrary {
   }
 
   async createAccount(groupId: string, name: string): Promise<GameAccount> {
-    const account = { id: randomUUID(), name: requireName(name, "Account name") };
+    const account: GameAccount = { id: randomUUID(), name: requireName(name, "Account name"), backgroundMode: "ultra" };
     this.#requireGroup(groupId).accounts.push(account);
     await this.#persist();
     return { ...account };
@@ -76,6 +78,13 @@ export class GameLibrary {
   async renameAccount(groupId: string, accountId: string, name: string): Promise<GameAccount> {
     const account = this.#requireAccount(groupId, accountId);
     account.name = requireName(name, "Account name");
+    await this.#persist();
+    return { ...account };
+  }
+
+  async setBackgroundMode(groupId: string, accountId: string, backgroundMode: PokeIdleMode): Promise<GameAccount> {
+    const account = this.#requireAccount(groupId, accountId);
+    account.backgroundMode = backgroundMode;
     await this.#persist();
     return { ...account };
   }
@@ -146,7 +155,9 @@ function isGameGroups(value: unknown): value is GameGroup[] {
       && candidate.accounts.every((account) => {
         if (typeof account !== "object" || account === null) return false;
         const item = account as Record<string, unknown>;
-        return typeof item.id === "string" && typeof item.name === "string";
+        return typeof item.id === "string"
+          && typeof item.name === "string"
+          && (item.backgroundMode === undefined || isPokeIdleMode(item.backgroundMode));
       });
   });
 }

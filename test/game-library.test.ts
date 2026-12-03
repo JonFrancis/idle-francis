@@ -45,3 +45,22 @@ test("game groups reject non-web addresses and account updates stay within their
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("PokéIdle background mode is stored with its account", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "idle-francis-library-"));
+
+  try {
+    const library = new GameLibrary(join(directory, "games.json"));
+    await library.load();
+    const group = await library.createGroup("PokéIdle", "https://pokeidle.io/app");
+    const account = await library.createAccount(group.id, "Principal");
+    assert.equal(account.backgroundMode, "ultra");
+    await library.setBackgroundMode(group.id, account.id, "economy");
+
+    const reloaded = new GameLibrary(join(directory, "games.json"));
+    await reloaded.load();
+    assert.equal(reloaded.snapshot()[0]?.accounts[0]?.backgroundMode, "economy");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

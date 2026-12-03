@@ -6,6 +6,15 @@ export interface GameWindowHandle {
   focus(): void;
   close(): void;
   setBackgroundThrottling(enabled: boolean): void;
+  setBounds(bounds: GameViewBounds): void;
+  setGameMode(mode: string): void;
+}
+
+export interface GameViewBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export interface GameWindowFactory {
@@ -21,6 +30,7 @@ export interface GameSessionState {
 export class GameSessionManager {
   readonly #windows = new Map<string, { groupId: string; handle: GameWindowHandle }>();
   readonly #focusedByGroup = new Map<string, string>();
+  readonly #backgroundModes = new Map<string, string>();
   #selectedGroupId: string | null = null;
   #globalEconomy = true;
 
@@ -48,6 +58,7 @@ export class GameSessionManager {
       onClosed: () => {
         if (this.#windows.get(account.id)?.handle !== window) return;
         this.#windows.delete(account.id);
+        this.#backgroundModes.delete(account.id);
         this.onSessionClosed(account.id);
         if (this.#focusedByGroup.get(groupId) === account.id) {
           this.#focusedByGroup.delete(groupId);
@@ -58,6 +69,7 @@ export class GameSessionManager {
       },
     });
     this.#windows.set(account.id, { groupId, handle: window });
+    this.#backgroundModes.set(account.id, account.backgroundMode ?? "ultra");
     this.#focusedByGroup.set(groupId, account.id);
     this.#selectedGroupId = groupId;
     this.#applyVisibility();
@@ -69,6 +81,7 @@ export class GameSessionManager {
     const entry = this.#windows.get(accountId);
     entry?.handle.close();
     this.#windows.delete(accountId);
+    this.#backgroundModes.delete(accountId);
     if (entry && this.#focusedByGroup.get(entry.groupId) === accountId) this.#focusedByGroup.delete(entry.groupId);
     return { accountId, groupId: entry?.groupId ?? "", status: "stopped" };
   }
@@ -87,6 +100,15 @@ export class GameSessionManager {
     this.#applyVisibility();
   }
 
+  setBackgroundMode(accountId: string, mode: string): void {
+    this.#backgroundModes.set(accountId, mode);
+    this.#applyVisibility();
+  }
+
+  updateBounds(bounds: GameViewBounds): void {
+    for (const entry of this.#windows.values()) entry.handle.setBounds(bounds);
+  }
+
   globalEconomyEnabled(): boolean {
     return this.#globalEconomy;
   }
@@ -100,6 +122,7 @@ export class GameSessionManager {
     for (const [accountId, entry] of this.#windows) {
       const visible = accountId === focusedAccount;
       entry.handle.setBackgroundThrottling(this.#globalEconomy && !visible);
+      entry.handle.setGameMode(this.#globalEconomy && !visible ? this.#backgroundModes.get(accountId) ?? "ultra" : "scene");
       if (visible) entry.handle.show();
       else entry.handle.hide();
     }

@@ -4,17 +4,19 @@ import { GameSessionManager, type GameWindowFactory, type GameWindowHandle } fro
 
 test("account sessions stay running while group focus hides them and global economy throttles inactive views", () => {
   const created: Array<{ accountId: string; groupId: string; partition: string; url: string }> = [];
-  const handles = new Map<string, { visible: boolean; throttled: boolean; handle: GameWindowHandle }>();
+  const handles = new Map<string, { visible: boolean; throttled: boolean; mode: string; handle: GameWindowHandle }>();
   const factory: GameWindowFactory = {
     create(input) {
       created.push({ accountId: input.accountId, groupId: input.groupId, partition: input.partition, url: input.url });
-      const state = { visible: false, throttled: true, handle: undefined as unknown as GameWindowHandle };
+      const state = { visible: false, throttled: true, mode: "", handle: undefined as unknown as GameWindowHandle };
       state.handle = {
         show() { state.visible = true; },
         hide() { state.visible = false; },
         focus() {},
         close: input.onClosed,
         setBackgroundThrottling(enabled) { state.throttled = enabled; },
+        setBounds() {},
+        setGameMode(mode) { state.mode = mode; },
       };
       handles.set(input.accountId, state);
       return state.handle;
@@ -37,9 +39,12 @@ test("account sessions stay running while group focus hides them and global econ
   assert.equal(handles.get("account-1")?.visible, true);
   assert.equal(handles.get("account-2")?.visible, false);
   assert.equal(handles.get("account-2")?.throttled, true);
+  assert.equal(handles.get("account-1")?.mode, "scene");
+  assert.equal(handles.get("account-2")?.mode, "ultra");
 
   sessions.setGlobalEconomy(false);
   assert.equal(handles.get("account-2")?.throttled, false);
+  assert.equal(handles.get("account-2")?.mode, "scene");
 
   sessions.stop("account-1");
   assert.equal(sessions.status("account-1"), "stopped");
