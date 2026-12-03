@@ -1,5 +1,5 @@
 import { BrowserWindow, WebContentsView, type WebContents } from "electron";
-import type { GameViewBounds, GameWindowFactory } from "./game-session-manager.js";
+import type { GameSessionManager, GameViewBounds, GameWindowFactory } from "./game-session-manager.js";
 import { getGameIntegration, isAllowedGameNavigation, isAllowedGamePopup, isPokeIdleMode } from "./integrations.js";
 import { loadGamePage } from "./load-game-page.js";
 
@@ -41,9 +41,15 @@ function configureGamePopups(contents: WebContents, owner: BrowserWindow, gameUr
   });
 }
 
+export function bindGameViewLifetime(owner: BrowserWindow, sessions: GameSessionManager): void {
+  owner.once("close", () => sessions.dispose());
+  owner.once("closed", () => sessions.dispose());
+}
+
 export function createGameViewFactory(owner: BrowserWindow, getBounds: (window: BrowserWindow) => GameViewBounds): GameWindowFactory {
   return {
     create({ partition, url, onClosed }) {
+      if (owner.isDestroyed()) throw new Error("A janela do aplicativo já foi encerrada.");
       const view = new WebContentsView({
         webPreferences: {
           partition,
@@ -53,18 +59,20 @@ export function createGameViewFactory(owner: BrowserWindow, getBounds: (window: 
           backgroundThrottling: true,
         },
       });
+      const contents = view.webContents;
       let attached = false;
+      const isAlive = () => !owner.isDestroyed() && !contents.isDestroyed();
       const popups = new Set<BrowserWindow>();
-      view.webContents.session.setPermissionRequestHandler((_contents, permission, callback) => {
+      contents.session.setPermissionRequestHandler((_contents, permission, callback) => {
         callback(["fullscreen", "clipboard-sanitized-write"].includes(permission));
       });
-      view.webContents.session.setPermissionCheckHandler((_contents, permission) => ["fullscreen", "clipboard-sanitized-write"].includes(permission));
-      view.webContents.session.setDevicePermissionHandler(() => false);
+      contents.session.setPermissionCheckHandler((_contents, permission) => ["fullscreen", "clipboard-sanitized-write"].includes(permission));
+      contents.session.setDevicePermissionHandler(() => false);
       let gameMode = "scene";
       const applyPokeIdleMode = () => {
-        if (view.webContents.isDestroyed() || !isPokeIdleUrl(view.webContents.getURL()) || !isPokeIdleMode(gameMode)) return;
+        if (!isAlive() || !isPokeIdleUrl(contents.getURL()) || !isPokeIdleMode(gameMode)) return;
         const flags = POKEIDLE_MODE_FLAGS[gameMode as keyof typeof POKEIDLE_MODE_FLAGS];
-        void view.webContents.executeJavaScript(`(() => {
+        void contents.executeJavaScript(`(() => {
           const wanted = ${JSON.stringify(flags)};
           let changed = false;
           for (const [key, value] of Object.entries(wanted)) {
@@ -74,15 +82,16 @@ export function createGameViewFactory(owner: BrowserWindow, getBounds: (window: 
         })()`).catch(() => {});
       };
       view.setBackgroundColor("#101319");
-      configureGamePopups(view.webContents, owner, url, partition, popups);
-      view.webContents.once("destroyed", onClosed);
-      view.webContents.on("did-finish-load", applyPokeIdleMode);
-      const ready = loadGamePage(view.webContents, url);
+      configureGamePopups(contents, owner, url, partition, popups);
+      contents.once("destroyed", onClosed);
+      contents.on("did-finish-load", applyPokeIdleMode);
+      const ready = loadGamePage(contents, url);
       void ready.catch(() => {});
 
       return {
         ready,
         show: () => {
+          if (!isAlive()) return;
           if (!attached) {
             owner.contentView.addChildView(view);
             attached = true;
@@ -90,22 +99,22 @@ export function createGameViewFactory(owner: BrowserWindow, getBounds: (window: 
           view.setBounds(getBounds(owner));
         },
         hide: () => {
-          if (attached) {
+          if (attached && isAlive()) {
             owner.contentView.removeChildView(view);
-            attached = false;
           }
+          attached = false;
         },
-        focus: () => view.webContents.focus(),
+        focus: () => { if (isAlive()) contents.focus(); },
         close: () => {
           for (const popup of popups) if (!popup.isDestroyed()) popup.destroy();
-          if (attached) owner.contentView.removeChildView(view);
+          if (attached && !owner.isDestroyed()) owner.contentView.removeChildView(view);
           attached = false;
-          if (!view.webContents.isDestroyed()) view.webContents.close({ waitForBeforeUnload: false });
+          if (!contents.isDestroyed()) contents.close({ waitForBeforeUnload: false });
         },
-        setBackgroundThrottling: (enabled) => view.webContents.setBackgroundThrottling(enabled),
-        setBounds: (bounds) => view.setBounds(bounds),
+        setBackgroundThrottling: (enabled) => { if (isAlive()) contents.setBackgroundThrottling(enabled); },
+        setBounds: (bounds) => { if (isAlive()) view.setBounds(bounds); },
         setGameMode: (mode) => {
-          if (!isPokeIdleUrl(url) || !isPokeIdleMode(mode) || mode === gameMode) return;
+          if (!isAlive() || !isPokeIdleUrl(url) || !isPokeIdleMode(mode) || mode === gameMode) return;
           gameMode = mode;
           applyPokeIdleMode();
         },

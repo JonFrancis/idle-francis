@@ -4,7 +4,7 @@ import { access, mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { hostLabel, identifyHost } from "./host-kind.js";
-import { createGameViewFactory } from "./games/game-view-factory.js";
+import { bindGameViewLifetime, createGameViewFactory } from "./games/game-view-factory.js";
 import { GameLibrary } from "./games/game-library.js";
 import { GameSessionManager, type GameViewBounds } from "./games/game-session-manager.js";
 import { getGameIntegration, isPokeIdleMode } from "./games/integrations.js";
@@ -221,6 +221,7 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
   await library.load();
   mainWindow = createWindow();
   gameSessions = new GameSessionManager(createGameViewFactory(mainWindow, gameViewBounds), (accountId) => runtime?.markStoppedExternally(accountId));
+  bindGameViewLifetime(mainWindow, gameSessions);
   gameSessions.setGlobalEconomy(backgroundLaunch || appPreferences.globalEconomy);
   gameSessions.setBackgrounded(backgroundLaunch);
   runtime = new RuntimeCoordinator(host, {
@@ -251,6 +252,8 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
     }
   });
 });
+
+app.on("before-quit", () => gameSessions?.dispose());
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") {

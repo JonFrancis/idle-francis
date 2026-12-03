@@ -20,6 +20,8 @@ Configurações e cookies ficam no diretório local `userData` do Electron, fora
 
 O comando `npm run test:game-load` executa três cenários no Electron real com janela oculta, perfil temporário e páginas de teste locais: navegação substituída, cancelamento sem página substituta e erro de rede. Ele cobre a regressão de `ERR_ABORTED (-3)` em `account:start`. O carregamento só termina como aberto após a página final terminar; falhas continuam sendo reportadas. `node node_modules/electron/cli.js scripts/check-game-load.cjs --live` é uma checagem opcional da entrada pública do PokéIdle, sem autenticar contas.
 
+O comando `npm run test:game-shutdown` cobre o fechamento com várias contas carregadas, o fechamento durante o carregamento e a destruição direta da janela. A lista de sessões é liberada antes de destruir as views, impedindo que o callback de uma conta tente exibir outra durante a saída. Operações atrasadas em views destruídas são ignoradas, e uma nova abertura é recusada após o encerramento do gerenciador.
+
 - 20 testes de regras, persistência, isolamento, restauração e concorrência passaram no Windows e WSL/Linux, além de typecheck e build.
 - O pacote Windows foi gerado e sua estrutura foi inspecionada: inclui o processo principal, preload e renderer, sem dependências de desenvolvimento ou dados de usuário.
 - Em um diretório de dados separado, o executável foi aberto e testado visualmente: cancelar formulário, criar grupo/conta, renomear conta, carregar uma página pública dentro do app, exibir diálogos com a página aberta, restaurar duas sessões marcadas e alternar seus grupos.

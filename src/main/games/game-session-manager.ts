@@ -36,6 +36,7 @@ export class GameSessionManager {
   #globalEconomy = true;
   #backgrounded = false;
   #occluded = false;
+  #disposed = false;
 
   constructor(
     private readonly factory: GameWindowFactory,
@@ -43,6 +44,7 @@ export class GameSessionManager {
   ) {}
 
   start(groupId: string, account: GameAccount, url: string): GameSessionState {
+    if (this.#disposed) throw new Error("O aplicativo está sendo encerrado.");
     const existing = this.#windows.get(account.id);
     if (existing) {
       this.#focusedByGroup.set(groupId, account.id);
@@ -94,6 +96,18 @@ export class GameSessionManager {
     return { accountId, groupId: entry?.groupId ?? "", status: "stopped" };
   }
 
+  dispose(): void {
+    if (this.#disposed) return;
+    this.#disposed = true;
+    const entries = [...this.#windows.values()];
+    // Remove every session before closing any view, so destroyed callbacks cannot select a fallback.
+    this.#windows.clear();
+    this.#focusedByGroup.clear();
+    this.#backgroundModes.clear();
+    this.#selectedGroupId = null;
+    for (const entry of entries) entry.handle.close();
+  }
+
   status(accountId: string): GameSessionState["status"] {
     return this.#windows.has(accountId) ? "running" : "stopped";
   }
@@ -128,6 +142,7 @@ export class GameSessionManager {
   }
 
   updateBounds(bounds: GameViewBounds): void {
+    if (this.#disposed) return;
     for (const entry of this.#windows.values()) entry.handle.setBounds(bounds);
   }
 
@@ -140,6 +155,7 @@ export class GameSessionManager {
   }
 
   #applyVisibility(): void {
+    if (this.#disposed) return;
     const focusedAccount = this.#selectedGroupId ? this.#focusedByGroup.get(this.#selectedGroupId) : undefined;
     for (const [accountId, entry] of this.#windows) {
       const visible = !this.#backgrounded && accountId === focusedAccount;
