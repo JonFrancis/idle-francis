@@ -28,6 +28,8 @@ No primeiro teste de reinício do serviço, a conta foi restaurada e mostrou **�
 
 A release `valor-reentry-retry-20261204-01` foi implantada. Passaram 28 testes, typecheck e os cenários Electron de carregamento e encerramento. No segundo reinício do serviço, o painel confirmou a restauração de **7/7 contas**, com Valor Idle **1/1 rodando**. A visualização noVNC apresentou um erro de identidade após o reinício e foi fechada; portanto, o estado do painel confirma a sessão restaurada no coordenador, mas a tela final dentro do jogo não pôde ser confirmada visualmente neste teste. O serviço ficou ativo e a visualização fechada devolveu as contas ao modo econômico.
 
+Depois, o proprietário confirmou que validou o Valor Idle e que está tudo certo. O uso continua em segundo plano, com a visualização remota fechada.
+
 ## Ubuntu — 3 de dezembro de 2026
 
 O usuário confirmou a abertura do aplicativo pelo painel privado, a correção de Caps Lock, o login real de uma conta Grand Line IdleVerse e progresso normal ao conferir a conta novamente após a amostra em segundo plano. Essa confirmação é manual e limitada ao período observado. Os testes técnicos do bootstrap e da conexão remota estão descritos em [UBUNTU.md](UBUNTU.md).
