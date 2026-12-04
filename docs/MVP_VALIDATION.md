@@ -22,7 +22,7 @@ O resultado mostra redução de CPU durante a amostra em segundo plano. Não dem
 - Observar conexão e progresso por um período prolongado; a primeira conferência manual de progresso foi aprovada.
 - O usuário confirmou que já testou o PokéIdle com sucesso; ainda falta verificar seus modos econômicos e o isolamento com várias contas reais, respeitando os limites entre todos os dispositivos.
 - Medir com a quantidade de contas realmente usada e comparar com o Windows.
-- Confirmar o login da conta real após o teste de restauração descrito abaixo. A preferência estava desligada durante a medição de consumo; depois o usuário a habilitou.
+- Investigar uma forma autorizada de recuperar o login do Grand Line após reiniciar o aplicativo. A preferência estava desligada durante a medição de consumo; depois o usuário a habilitou.
 - Testar o reboot completo do servidor em momento combinado; isso ainda não foi feito.
 
 ### Isolamento e persistência em Windows e Ubuntu
@@ -35,4 +35,4 @@ Não são feitas gravações forçadas de cookies ou armazenamento exclusivas do
 
 Após o usuário habilitar a restauração global, foi confirmado pelo painel que a opção estava ligada e havia uma conta em execução. Reiniciado somente `idle-francis.service`, a nova execução do serviço reabriu a mesma conta cadastrada: uma conta em `running`, nenhuma em `failed`, com a preferência preservada. Nenhum dado de autenticação foi lido e nenhuma preferência foi alterada por esse teste.
 
-O teste verifica o reinício do aplicativo, sem reiniciar o Ubuntu nem os outros serviços. A confirmação visual de que o Grand Line voltou autenticado e com progresso foi solicitada ao usuário; o estado `running` não comprova isso sozinho.
+O teste verifica o reinício do aplicativo, sem reiniciar o Ubuntu nem os outros serviços. O usuário confirmou que o Grand Line voltou **deslogado**. Em contraste, confirmou que Ctrl+R na conta aberta mantém o login. A análise do código público do jogo e dos nomes das chaves presentes na partição mostrou que ele guarda o token em `sessionStorage`, próprio da aba; a nova view após reinício não recebe esse token. O diagnóstico e os limites de uma possível correção estão em [grand-line-login-restoration.md](research/grand-line-login-restoration.md).

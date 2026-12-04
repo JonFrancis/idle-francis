@@ -4,7 +4,7 @@
 
 ## Evidência direta do jogo
 
-O pacote JavaScript público servido em `https://grandline.idleverse.online/assets/play-vuUrT3X4.js` define a chave `gla.token`. A função de leitura remove essa chave do `localStorage`, procura o token em `sessionStorage` e, se não o achar, tenta um resgate temporário de até 30 minutos pela chave `gla.volta` no `localStorage`. O fluxo de login grava o token em `sessionStorage` e o identificador da conta em `localStorage`. Não há chamada à função de gravação do resgate temporário no módulo principal analisado.
+O pacote JavaScript público servido em `https://grandline.idleverse.online/assets/play-vuUrT3X4.js` define a chave `gla.token`. A função de leitura remove essa chave do `localStorage`, procura o token em `sessionStorage` e, se não o achar, tenta um resgate temporário de até 30 minutos pela chave `gla.volta` no `localStorage`. O fluxo de login grava o token em `sessionStorage` e o identificador da conta em `localStorage`. O módulo principal chama a gravação desse resgate ao sair da página, mas a função só o executa quando a interface está no modo celular e uma condição adicional é atendida.
 
 Na partição da conta real atualmente logada no Ubuntu, uma inspeção **somente dos nomes das chaves** encontrou `gla.token` nos arquivos de Session Storage e `gla.account` nos arquivos de Local Storage; não encontrou `gla.volta`. A tabela de cookies persistentes tinha zero linhas. Nenhum valor, senha ou conteúdo do jogo foi lido.
 
