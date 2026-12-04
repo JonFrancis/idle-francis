@@ -23,7 +23,7 @@ O app tem integrações para **PokéIdle** e **Grand Line IdleVerse**, além do 
 
 ## Windows e Ubuntu, cada um do seu jeito
 
-No **Windows**, o aplicativo funciona como uma janela desktop para jogar e alternar contas.
+No **Windows**, o aplicativo funciona como uma janela desktop para jogar e alternar contas. O MVP também precisa manter o processo e as sessões ativos quando a janela estiver em segundo plano; a forma de ocultar e reabrir a janela será definida.
 
 No **Ubuntu Server**, o mesmo núcleo roda em um display virtual. O painel permite visualizar e controlar essa instalação pelo navegador. Fechar a visualização mantém os jogos em segundo plano.
 

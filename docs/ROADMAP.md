@@ -6,6 +6,7 @@
 - Manter sessões de jogos ativos ao alternar grupos e oferecer economia genérica, além dos modos específicos confirmados.
 - Incluir PokéIdle e Grand Line IdleVerse respeitando os limites publicados.
 - Rodar no Windows e Ubuntu, com configurações locais independentes.
+- Manter o processo do Idle Francis e as sessões ativos no Windows quando a janela estiver oculta; definir e validar como a janela será reaberta e como encerrar o app.
 - Restaurar todas as contas no Ubuntu quando a restauração global estiver ligada, nenhuma quando desligada, e controlá-las por um painel privado no Tailscale.
 - Oferecer no celular uma consulta simples do estado dos jogos no Ubuntu, usando acesso privado; decidir o formato da tela com o proprietário.
 - Conferir as sessões reais após uma noite de execução, revisar a recarga do PokéIdle ao selecionar uma conta, testar o reboot completo do Ubuntu e decidir como tratar o login do Grand Line após reinício.

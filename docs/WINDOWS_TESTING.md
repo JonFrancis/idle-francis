@@ -2,7 +2,7 @@
 
 ## Abrir
 
-O executável fica em `release/Idle Francis-win32-x64/IdleFrancis.exe`. Abra esse arquivo mantendo a pasta completa ao redor dele. Não precisa instalar Node para usar o executável. Fechar a janela encerra as sessões; alternar grupos mantém as páginas das outras contas abertas.
+O executável fica em `release/Idle Francis-win32-x64/IdleFrancis.exe`. Abra esse arquivo mantendo a pasta completa ao redor dele. Não precisa instalar Node para usar o executável. **Comportamento atual:** fechar a janela encerra as sessões. **Requisito do MVP:** manter o processo e as sessões ativos quando a janela não estiver visível, com uma forma clara de restaurar a janela e encerrar o aplicativo. Esse comportamento ainda precisa ser implementado e validado.
 
 Configurações e cookies ficam no diretório local `userData` do Electron, fora do pacote. Atualizar o executável não deve apagar esses dados. Para testes técnicos separados, `IDLE_FRANCIS_DATA_DIR` permite definir um diretório de dados próprio antes de abrir o app. Não habilitar inicialização automática em um perfil temporário.
 

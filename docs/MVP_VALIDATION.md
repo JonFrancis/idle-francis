@@ -8,6 +8,8 @@ Com a economia global ligada, selecionar uma conta PokéIdle parece carregar a p
 
 O proprietário incluiu no MVP uma visualização simples pelo celular para verificar o estado dos jogos no servidor Ubuntu. O formato e a validação no aparelho serão discutidos depois da observação noturna.
 
+O usuário confirmou que o progresso continuou durante a noite. A validação precisa comparar as novas capturas com a referência privada e verificar o funcionamento contínuo do Windows em segundo plano. O comportamento esperado do MVP foi atualizado: processo e sessões permanecem ativos no Windows mesmo quando a janela não está visível; a interação para ocultar, restaurar e encerrar será definida.
+
 ## Ubuntu — 3 de dezembro de 2026
 
 O usuário confirmou a abertura do aplicativo pelo painel privado, a correção de Caps Lock, o login real de uma conta Grand Line IdleVerse e progresso normal ao conferir a conta novamente após a amostra em segundo plano. Essa confirmação é manual e limitada ao período observado. Os testes técnicos do bootstrap e da conexão remota estão descritos em [UBUNTU.md](UBUNTU.md).
