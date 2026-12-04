@@ -67,6 +67,14 @@ async function worker() {
     // Switching and entering background mode must keep every account alive.
     manager.start(accounts[0].group, { id: accounts[0].id, name: 'First' }, url);
     assert.equal(await owner.contentView.children[0].webContents.executeJavaScript('localStorage.getItem("fixture-login")'), expected[accounts[0].id]);
+    const currentPage = owner.contentView.children[0].webContents;
+    await currentPage.executeJavaScript('sessionStorage.setItem("reload-fixture", "kept")');
+    const reloaded = new Promise(resolve => currentPage.once('did-finish-load', resolve));
+    currentPage.reload();
+    await reloaded;
+    assert.equal(await currentPage.executeJavaScript('sessionStorage.getItem("reload-fixture")'), 'kept',
+      'Reloading the same game view lost tab-scoped sessionStorage');
+    console.log('PASS: reloading one game view keeps its tab-scoped sessionStorage');
     manager.setBackgrounded(true);
     assert.equal(owner.contentView.children.length, 0);
     assert.ok(manager.snapshot().every(account => account.status === 'running'));

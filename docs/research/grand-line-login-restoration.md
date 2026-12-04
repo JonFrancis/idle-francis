@@ -12,6 +12,8 @@ O Electron cria um novo `WebContentsView` quando o aplicativo reinicia. O `sessi
 
 Ainda é necessário distinguir se “recarregar” significa Ctrl+R na mesma view ou fechar/reabrir a conta. Se Ctrl+R desloga, há uma segunda falha: a mesma aba deveria manter `sessionStorage` durante uma recarga normal. Nesse caso, investigar troca de view, navegação ou resposta 401 do servidor.
 
+Um teste com páginas locais no Electron real confirmou em Windows e Ubuntu que `sessionStorage` sobrevive a `webContents.reload()` na **mesma** view. Isso ainda não reproduz a lógica de autenticação do Grand Line nem prova o comportamento do atalho de teclado no painel.
+
 ## Limite de uma correção
 
 O próprio jogo escolhe manter o token fora do armazenamento duradouro. Persisti-lo à força no Idle Francis mudaria essa decisão de segurança. O resgate `gla.volta` dura 30 minutos e pode não cobrir reinícios longos ou reboot. Antes de implementar algo, confirmar qual ação causa o logout e se o fluxo de resgate do jogo é usado intencionalmente.
