@@ -18,6 +18,12 @@ O app antes enviava `scene` para a conta em foco. Agora só aplica o modo econô
 
 Na mesma inspeção visual, Grand Line mostrou **Modo Light** e Valor Idle mostrou **Modo economia**. Não foi implantada automação própria para alternar esses modos; ambos já estavam ativos nas páginas do jogo. Após o reinício, Grand Line abriu sem autenticação. Valor Idle mostrou **“Conectado como JonFrancis”** na tela inicial junto ao botão **Entrar**, então a conta parece autenticada; tocar em Entrar leva ao jogo e não significa novo login. PokéIdle voltou autenticado. O estado `running` do painel, por si só, não garante progresso ou autenticação.
 
+### Reentrada do Valor Idle — deploy 4 de dezembro
+
+A release `valor-reentry-20261204-01` adiciona um clique automático em **Entrar** quando a página mostra simultaneamente uma conta conectada, as opções de login da tela inicial e um botão visível com o texto exato `Entrar`. Isso deve completar a reabertura da sessão autenticada e voltar ao jogo, sem tentar fazer login ou clicar em controles com outro nome. A release passou os testes automatizados, typecheck e cenários Electron de carga e encerramento executados pelo script de deploy.
+
+Depois da implantação, o painel voltou a mostrar 7/7 contas rodando, incluindo Valor Idle 1/1. Isso confirma a restauração da sessão no coordenador; a captura disponível não confirmou visualmente que a tela do jogo já tinha avançado após o clique. A validação visual de gameplay após o próximo reinício do serviço continua pendente.
+
 ## Ubuntu — 3 de dezembro de 2026
 
 O usuário confirmou a abertura do aplicativo pelo painel privado, a correção de Caps Lock, o login real de uma conta Grand Line IdleVerse e progresso normal ao conferir a conta novamente após a amostra em segundo plano. Essa confirmação é manual e limitada ao período observado. Os testes técnicos do bootstrap e da conexão remota estão descritos em [UBUNTU.md](UBUNTU.md).

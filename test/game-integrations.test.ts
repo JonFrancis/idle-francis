@@ -5,6 +5,7 @@ import { assertAccountCapacity, assertGroupAccountCapacity, getGameIntegration, 
 test("recognizes PokéIdle hostnames without matching unrelated lookalike domains", () => {
   assert.equal(getGameIntegration("https://pokeidle.io/app")?.id, "pokeidle");
   assert.equal(getGameIntegration("https://www.pokeidle.io/app")?.id, "pokeidle");
+  assert.equal(getGameIntegration("https://valoridle.com.br/")?.id, "valor-idle");
   assert.equal(getGameIntegration("https://pokeidle.io.attacker.example")?.id, undefined);
   assert.equal(getGameIntegration("not a URL"), undefined);
 });

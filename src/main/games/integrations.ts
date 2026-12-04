@@ -34,6 +34,14 @@ const integrations: Array<{ integration: GameIntegration; hosts: string[]; authH
     hosts: ["grandline.idleverse.online"],
     authHosts: ["google.com", "gstatic.com", "googleusercontent.com"],
   },
+  {
+    integration: {
+      id: "valor-idle",
+      name: "Valor Idle",
+      supportsBackgroundModes: false,
+    },
+    hosts: ["valoridle.com.br"],
+  },
 ];
 
 export function getGameIntegration(url: string): GameIntegration | undefined {

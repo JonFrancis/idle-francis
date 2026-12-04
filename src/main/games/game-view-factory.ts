@@ -2,9 +2,14 @@ import { BrowserWindow, WebContentsView, type WebContents } from "electron";
 import type { GameSessionManager, GameViewBounds, GameWindowFactory } from "./game-session-manager.js";
 import { getGameIntegration, isAllowedGameNavigation, isAllowedGamePopup, isPokeIdleMode } from "./integrations.js";
 import { loadGamePage } from "./load-game-page.js";
+import { valorIdleAutoEnterScript } from "./valor-idle-auto-enter.js";
 
 function isPokeIdleUrl(url: string): boolean {
   return getGameIntegration(url)?.id === "pokeidle";
+}
+
+function isValorIdleUrl(url: string): boolean {
+  return getGameIntegration(url)?.id === "valor-idle";
 }
 
 const POKEIDLE_MODE_FLAGS = {
@@ -81,10 +86,15 @@ export function createGameViewFactory(owner: BrowserWindow, getBounds: (window: 
           if (changed) location.reload();
         })()`).catch(() => {});
       };
+      const resumeValorIdle = () => {
+        if (!isAlive() || !isValorIdleUrl(contents.getURL())) return;
+        void contents.executeJavaScript(valorIdleAutoEnterScript()).catch(() => {});
+      };
       view.setBackgroundColor("#101319");
       configureGamePopups(contents, owner, url, partition, popups);
       contents.once("destroyed", onClosed);
       contents.on("did-finish-load", applyPokeIdleMode);
+      contents.on("did-finish-load", resumeValorIdle);
       const ready = loadGamePage(contents, url);
       void ready.catch(() => {});
 
