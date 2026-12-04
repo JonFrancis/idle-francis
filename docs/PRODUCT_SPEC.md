@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Aplicativo pessoal para Windows e Ubuntu que organiza jogos idle em grupos, mantém contas isoladas em execução e oferece um modo econômico para sessões em segundo plano. O MVP foca nos jogos e no controle remoto do Ubuntu.
+Aplicativo pessoal para Windows e Ubuntu que organiza jogos idle em grupos, mantém contas isoladas em execução e oferece um modo econômico para sessões em segundo plano. O MVP inclui jogos, controle remoto do Ubuntu e a integração desejada de Twitch e Kick, sujeita à verificação dos métodos permitidos pelas plataformas.
 
 ## MVP: jogos
 
@@ -12,7 +12,7 @@ Aplicativo pessoal para Windows e Ubuntu que organiza jogos idle em grupos, mant
 - Há um modo econômico global para sites desconhecidos e ajustes específicos apenas quando confirmados para um jogo.
 - Windows e Ubuntu mantêm configurações, logins e sessões independentes.
 - A restauração é uma opção global da instalação: ligada, abre todas as contas cadastradas em todos os grupos; desligada, não abre nenhuma automaticamente. A inicialização com o sistema é uma opção separada.
-- Um painel remoto controla somente o Ubuntu, acessível pela rede privada gratuita Tailscale e sem serviço exposto publicamente. Um app de celular fica para depois.
+- Um painel remoto controla somente o Ubuntu, acessível pela rede privada gratuita Tailscale e sem serviço exposto publicamente. No MVP, o celular precisa oferecer ao menos uma tela de consulta do estado das sessões no servidor, sem controle completo; o formato final dessa tela será decidido com o proprietário.
 - PokéIdle: suportar os modos conhecidos do jogo e limitar quatro contas cadastradas localmente. Os termos contam todas as contas da pessoa e impõem limites por rede; a instalação não coordena contas externas nem os dados do Windows e Ubuntu.
 - Grand Line IdleVerse: limitar duas contas cadastradas localmente, agregado entre grupos. Os termos limitam duas contas por pessoa e por IP. O app gerencia grupos e sessões, sem automatizar ações do jogo; sessões escondidas usam apenas o modo econômico genérico.
 
@@ -25,12 +25,17 @@ Aplicativo pessoal para Windows e Ubuntu que organiza jogos idle em grupos, mant
 5. Usar cada computador com configuração e login locais, sem sincronizar cookies entre Windows e Ubuntu.
 6. Habilitar uma restauração global para reabrir todas as contas cadastradas ao iniciar o app, ou desabilitá-la para abrir as contas manualmente.
 7. Consultar e controlar as sessões do Ubuntu remotamente pela rede Tailscale.
+8. Consultar pelo celular se os jogos do Ubuntu estão rodando, sem depender de uma interface completa de controle.
 
-## Pós-MVP: Twitch, Kick e extensões
+## MVP: Twitch e Kick — viabilidade pendente
 
-Twitch e Kick continuam no roadmap, mas não bloqueiam o MVP de jogos. A ideia original de reprodução em segundo plano, pontos, bônus, prioridade e rodízio precisa ser reavaliada contra as regras oficiais atuais antes de qualquer implementação. As pesquisas estão em [Twitch](research/twitch-regras-e-referencia.md) e [Kick](research/kick-regras-e-referencia.md).
+O proprietário voltou a incluir Twitch e Kick no critério de uso do aplicativo em 4 de dezembro de 2026. Ele deseja contas pessoais logadas, reprodução econômica em segundo plano, acompanhamento de pontos, bônus, prioridade de canais assinados e rodízio automático, com comportamento semelhante ao Idleterino. Esta é a necessidade de produto, ainda não uma implementação aprovada.
 
-Instalação e gerenciamento de extensões também ficam para depois do MVP dos jogos.
+As [pesquisas da Twitch](research/twitch-regras-e-referencia.md) e da [Kick](research/kick-regras-e-referencia.md) mostram limites importantes: a Kick proíbe bots para acumular pontos e manipulação artificial de visualizações; não foi encontrada autorização oficial para copiar reprodução oculta, rodízio de coleta e resgate automático. A viabilidade e o desenho de cada recurso precisam ser resolvidos antes da implementação. Se o comportamento exigido não puder ser oferecido por meios permitidos, o requisito permanece aberto e o MVP completo não deve ser declarado pronto.
+
+## Pós-MVP: extensões
+
+Instalação e gerenciamento de extensões ficam para depois do MVP.
 
 ## Decisões técnicas e de produto
 
@@ -52,6 +57,8 @@ Instalação e gerenciamento de extensões também ficam para depois do MVP dos 
 - Windows e Ubuntu usam diretórios locais separados para dados e cookies.
 - Com restauração habilitada, a instalação retoma todas as contas cadastradas e mostra falhas em vez de reportar uma sessão inativa como ativa. Não há seleção de restauração por conta.
 - O painel remoto controla somente Ubuntu, fica acessível apenas pela rede Tailscale configurada e não sincroniza credenciais.
+- No celular, uma visualização privada e simples mostra o estado das sessões do Ubuntu; não exige controle completo dos jogos.
+- Twitch e Kick têm uma solução revisada e validada com o proprietário para reprodução, estado e recompensas dentro dos métodos permitidos pelas plataformas; os requisitos de automação ainda dependem dessa revisão.
 
 ## Validação
 

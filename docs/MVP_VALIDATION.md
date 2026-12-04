@@ -1,5 +1,13 @@
 # Validação do MVP de jogos
 
+## Observação noturna — 4 para 5 de dezembro de 2026
+
+O usuário deixou as sessões de jogos já abertas no Ubuntu durante a noite. Antes de encerrar o uso, confirmou que alternar entre os grupos mantinha as sessões rodando. Ao retornar, conferir se cada jogo continua autenticado e com progresso, além de verificar estados, logs e consumo sem confundir página aberta com jogo conectado. Não reiniciar o serviço antes dessa conferência.
+
+Com a economia global ligada, selecionar uma conta PokéIdle parece carregar a página novamente. A causa provável no código é a mudança entre os modos do jogo ao entrar e sair de foco: `applyPokeIdleMode` altera as flags no `localStorage` e executa `location.reload()` quando há mudança. A reprodução, o impacto no progresso e uma correção precisam ser verificados depois da observação noturna. Também ficam para depois dela o reboot completo do Ubuntu e a decisão sobre o login do Grand Line após reinício.
+
+O proprietário incluiu no MVP uma visualização simples pelo celular para verificar o estado dos jogos no servidor Ubuntu. O formato e a validação no aparelho serão discutidos depois da observação noturna.
+
 ## Ubuntu — 3 de dezembro de 2026
 
 O usuário confirmou a abertura do aplicativo pelo painel privado, a correção de Caps Lock, o login real de uma conta Grand Line IdleVerse e progresso normal ao conferir a conta novamente após a amostra em segundo plano. Essa confirmação é manual e limitada ao período observado. Os testes técnicos do bootstrap e da conexão remota estão descritos em [UBUNTU.md](UBUNTU.md).

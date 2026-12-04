@@ -6,7 +6,7 @@ Aplicativo pessoal para Windows e Ubuntu que reúne jogos de navegador em uma ú
 
 O objetivo é facilitar o uso diário de vários jogos idle, com mais espaço para jogar, controle do consumo e acesso remoto a uma instalação Ubuntu que pode ficar ligada sem monitor.
 
-> 🚧 **Em desenvolvimento — MVP de jogos.** O aplicativo já roda no Windows e no Ubuntu. O painel remoto e o login com progresso no Grand Line IdleVerse foram verificados; a validação com mais contas, PokéIdle e uso prolongado continua em andamento.
+> 🚧 **Em desenvolvimento — MVP.** O aplicativo já roda no Windows e no Ubuntu. A validação de uso prolongado dos jogos continua; Twitch e Kick voltaram ao escopo desejado, com os métodos de integração ainda em análise.
 
 ## O que ele faz
 
@@ -17,6 +17,7 @@ O objetivo é facilitar o uso diário de vários jogos idle, com mais espaço pa
 - **Interface compacta:** selecione a conta pelo próprio cartão, veja a conta em exibição e acompanhe quantas estão rodando em cada jogo.
 - **Restauração global opcional:** reabra todas as contas ao iniciar ou mantenha todas fechadas.
 - **Painel privado do Ubuntu:** acompanhe o estado das contas e abra a interface remota pelo navegador usando Tailscale.
+- **Consulta pelo celular (planejada para o MVP):** veja se as sessões do Ubuntu estão rodando, sem controles completos de jogo.
 
 O app tem integrações para **PokéIdle** e **Grand Line IdleVerse**, além do cadastro de outros jogos por URL. As integrações respeitam os limites locais conhecidos; os limites de contas usados em outros aplicativos e computadores continuam sendo responsabilidade de quem joga. Consulte as [pesquisas dos jogos](docs/research/).
 
@@ -97,7 +98,7 @@ docs/          Especificação, decisões, pesquisas e validações
 - Adicionar exportação/importação da estrutura de jogos e contas, mantendo os logins locais.
 - Explorar extensões por grupo de jogo e outras integrações em etapas futuras.
 
-Twitch e Kick ficam fora do MVP atual. Veja o [roadmap](docs/ROADMAP.md) e acompanhe as tarefas nas [GitHub Issues](https://github.com/JonFrancis/idle-francis/issues).
+Twitch e Kick fazem parte do objetivo do MVP, mas a implementação de automações e reprodução em segundo plano depende da revisão das regras e interfaces disponíveis. Veja o [roadmap](docs/ROADMAP.md) e acompanhe as tarefas nas [GitHub Issues](https://github.com/JonFrancis/idle-francis/issues).
 
 ## Documentação
 
