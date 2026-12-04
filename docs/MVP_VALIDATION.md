@@ -10,6 +10,14 @@ O proprietário incluiu no MVP uma visualização simples pelo celular para veri
 
 O usuário confirmou que comparou os prints e que o progresso continuou durante a noite. A comparação visual foi concluída, sem números adicionais registrados aqui. Ainda falta verificar o funcionamento contínuo do Windows em segundo plano. O comportamento esperado do MVP foi atualizado: processo e sessões permanecem ativos no Windows mesmo quando a janela não está visível; a interação para ocultar, restaurar e encerrar será definida.
 
+### Modos econômicos por jogo — deploy 4 de dezembro
+
+A release `modefix-20261204-01` foi implantada no Ubuntu. Passaram 24 testes, typecheck e os cenários de carregamento e encerramento do Electron. Serviço ativo/habilitado e health `/health` pronto. Na visualização real, alternar entre duas contas PokéIdle com economia global ligada manteve **Modo Ultra Economia** ao selecionar a conta, sem recarga visível; o modo continuou ativo. Depois fechei a visualização, que deixou 7/7 sessões abertas no painel.
+
+O app antes enviava `scene` para a conta em foco. Agora só aplica o modo econômico quando a conta fica em segundo plano e não troca para modo normal ao voltar. A alteração foi verificada no Ubuntu; o comportamento ainda precisa de validação no Windows.
+
+Na mesma inspeção visual, Grand Line mostrou **Modo Light** e Valor Idle mostrou **Modo economia**. Não foi implantada automação própria para alternar esses modos; ambos já estavam ativos nas páginas do jogo. O reinício do serviço reabriu as páginas, mas Grand Line e Valor Idle estavam deslogados. O PokéIdle voltou autenticado. Isso confirma que o estado `running` do painel não garante login após reinício.
+
 ## Ubuntu — 3 de dezembro de 2026
 
 O usuário confirmou a abertura do aplicativo pelo painel privado, a correção de Caps Lock, o login real de uma conta Grand Line IdleVerse e progresso normal ao conferir a conta novamente após a amostra em segundo plano. Essa confirmação é manual e limitada ao período observado. Os testes técnicos do bootstrap e da conexão remota estão descritos em [UBUNTU.md](UBUNTU.md).
