@@ -16,7 +16,7 @@ A release `modefix-20261204-01` foi implantada no Ubuntu. Passaram 24 testes, ty
 
 O app antes enviava `scene` para a conta em foco. Agora só aplica o modo econômico quando a conta fica em segundo plano e não troca para modo normal ao voltar. A alteração foi verificada no Ubuntu; o comportamento ainda precisa de validação no Windows.
 
-Na mesma inspeção visual, Grand Line mostrou **Modo Light** e Valor Idle mostrou **Modo economia**. Não foi implantada automação própria para alternar esses modos; ambos já estavam ativos nas páginas do jogo. O reinício do serviço reabriu as páginas, mas Grand Line e Valor Idle estavam deslogados. O PokéIdle voltou autenticado. Isso confirma que o estado `running` do painel não garante login após reinício.
+Na mesma inspeção visual, Grand Line mostrou **Modo Light** e Valor Idle mostrou **Modo economia**. Não foi implantada automação própria para alternar esses modos; ambos já estavam ativos nas páginas do jogo. Após o reinício, Grand Line abriu sem autenticação. Valor Idle mostrou **“Conectado como JonFrancis”** na tela inicial junto ao botão **Entrar**, então a conta parece autenticada; tocar em Entrar leva ao jogo e não significa novo login. PokéIdle voltou autenticado. O estado `running` do painel, por si só, não garante progresso ou autenticação.
 
 ## Ubuntu — 3 de dezembro de 2026
 
