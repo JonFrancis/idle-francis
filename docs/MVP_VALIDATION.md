@@ -22,9 +22,11 @@ Na mesma inspeção visual, Grand Line mostrou **Modo Light** e Valor Idle mostr
 
 ### Reentrada do Valor Idle — deploy 4 de dezembro
 
-A release `valor-reentry-20261204-01` adiciona um clique automático em **Entrar** quando a página mostra simultaneamente uma conta conectada, as opções de login da tela inicial e um botão visível com o texto exato `Entrar`. Isso deve completar a reabertura da sessão autenticada e voltar ao jogo, sem tentar fazer login ou clicar em controles com outro nome. A release passou os testes automatizados, typecheck e cenários Electron de carga e encerramento executados pelo script de deploy.
+A primeira release `valor-reentry-20261204-01` tentou clicar no botão da tela inicial somente quando uma conta conectada e as opções de login confirmavam a sessão autenticada. No primeiro teste, o clique não ocorreu: o jogo renderizava o botão como `ENTRAR` e a tela podia aparecer depois do evento de carregamento.
 
-Depois da implantação, o painel voltou a mostrar 7/7 contas rodando, incluindo Valor Idle 1/1. Isso confirma a restauração da sessão no coordenador; a captura disponível não confirmou visualmente que a tela do jogo já tinha avançado após o clique. A validação visual de gameplay após o próximo reinício do serviço continua pendente.
+No primeiro teste de reinício do serviço, a conta foi restaurada e mostrou **“Conectado como JonFrancis”**, mas continuou na tela inicial. A automação foi corrigida para ignorar capitalização e aguardar a tela autenticada aparecer depois do carregamento da página, tentando por até 30 segundos. Ela só clica em um botão visível cujo texto seja exatamente `Entrar`, independentemente de maiúsculas ou minúsculas.
+
+A release `valor-reentry-retry-20261204-01` foi implantada. Passaram 28 testes, typecheck e os cenários Electron de carregamento e encerramento. No segundo reinício do serviço, o painel confirmou a restauração de **7/7 contas**, com Valor Idle **1/1 rodando**. A visualização noVNC apresentou um erro de identidade após o reinício e foi fechada; portanto, o estado do painel confirma a sessão restaurada no coordenador, mas a tela final dentro do jogo não pôde ser confirmada visualmente neste teste. O serviço ficou ativo e a visualização fechada devolveu as contas ao modo econômico.
 
 ## Ubuntu — 3 de dezembro de 2026
 
