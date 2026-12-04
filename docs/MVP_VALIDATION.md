@@ -8,7 +8,7 @@ Com a economia global ligada, selecionar uma conta PokéIdle parece carregar a p
 
 O proprietário incluiu no MVP uma visualização simples pelo celular para verificar o estado dos jogos no servidor Ubuntu. O formato e a validação no aparelho serão discutidos depois da observação noturna.
 
-O usuário confirmou que o progresso continuou durante a noite. A validação precisa comparar as novas capturas com a referência privada e verificar o funcionamento contínuo do Windows em segundo plano. O comportamento esperado do MVP foi atualizado: processo e sessões permanecem ativos no Windows mesmo quando a janela não está visível; a interação para ocultar, restaurar e encerrar será definida.
+O usuário confirmou que comparou os prints e que o progresso continuou durante a noite. A comparação visual foi concluída, sem números adicionais registrados aqui. Ainda falta verificar o funcionamento contínuo do Windows em segundo plano. O comportamento esperado do MVP foi atualizado: processo e sessões permanecem ativos no Windows mesmo quando a janela não está visível; a interação para ocultar, restaurar e encerrar será definida.
 
 ## Ubuntu — 3 de dezembro de 2026
 
