@@ -1,17 +1,17 @@
-# Grand Line: sessão deslogada após reiniciar
+# Grand Line: login perdido ao recriar a aba
 
-**Observado em 4 de dezembro de 2026.** A página do Grand Line reabriu após `systemctl --user restart idle-francis.service`, mas o usuário encontrou a conta deslogada. O status `running` confirma apenas o carregamento da página.
+**Atualização em 4 de dezembro de 2026.** O usuário esclareceu que o login persiste ao recarregar no navegador comum, mas falha nos aplicativos Idleterino e Idle Francis. A hipótese inicial de cookie de sessão era incompleta.
 
-## Evidências
+## Evidência direta do jogo
 
-- A conta usa uma partição Electron `persist:` separada. O teste `npm run test:account-storage` preserva cookies com validade, localStorage e IndexedDB entre processos no Windows e Ubuntu.
-- Em uma variação local do teste, um cookie **de sessão** (sem Max-Age/Expires) desapareceu no novo processo, embora localStorage e IndexedDB tenham sido preservados. Isso reproduz a classe do sintoma, sem provar que o jogo usa esse cookie.
-- Após o reinício no Ubuntu, a tabela de cookies persistidos da partição daquela conta tinha zero linhas. A inspeção leu apenas a contagem, sem nomes ou valores.
-- O serviço usa `KillMode=control-group`; o systemd envia SIGTERM ao grupo no reinício. O launcher também termina o Electron ao sair. Isso pode interromper a gravação pendente de dados persistentes. Ainda não foi demonstrado que foi a causa desta perda de login.
-- O Idleterino também perde esse login às vezes, segundo o usuário. Isso aumenta a plausibilidade de uma política ou expiração do próprio jogo, mas não a prova.
+O pacote JavaScript público servido em `https://grandline.idleverse.online/assets/play-vuUrT3X4.js` define a chave `gla.token`. A função de leitura remove essa chave do `localStorage`, procura o token em `sessionStorage` e, se não o achar, tenta um resgate temporário de até 30 minutos pela chave `gla.volta` no `localStorage`. O fluxo de login grava o token em `sessionStorage` e o identificador da conta em `localStorage`. Não há chamada à função de gravação do resgate temporário no módulo principal analisado.
 
-A [documentação de cookies do Electron](https://www.electronjs.org/docs/latest/api/cookies) afirma que cookies de sessão não são retidos entre sessões. A [documentação do systemd](https://www.freedesktop.org/software/systemd/man/256/systemd.kill.html) descreve o envio de SIGTERM ao grupo com `KillMode=control-group`.
+Na partição da conta real atualmente logada no Ubuntu, uma inspeção **somente dos nomes das chaves** encontrou `gla.token` nos arquivos de Session Storage e `gla.account` nos arquivos de Local Storage; não encontrou `gla.volta`. A tabela de cookies persistentes tinha zero linhas. Nenhum valor, senha ou conteúdo do jogo foi lido.
 
-## Próximo teste decisivo
+O Electron cria um novo `WebContentsView` quando o aplicativo reinicia. O `sessionStorage` pertence à aba; a nova view não herda aquele token, embora a partição persistente conserve outros dados. Isso explica o logout após reinício. O teste anterior com cookie de sessão demonstrava um mecanismo possível, mas não o mecanismo observado neste jogo.
 
-Comparar recarregar a página enquanto ainda está logado com reiniciar o aplicativo. Se recarregar já desloga, o problema está no estado temporário da página ou na validação do servidor. Se apenas reiniciar desloga, identificar **somente o tipo e a validade** dos cookies antes do reinício e comparar com o armazenamento após, sem expor seus valores. Uma eventual mudança de encerramento deve ser testada separadamente com cookies persistentes; ela não tornará um cookie de sessão persistente por si só. Não alterar prazo de tokens do jogo sem confirmar seu fluxo de autenticação e os efeitos na segurança.
+Ainda é necessário distinguir se “recarregar” significa Ctrl+R na mesma view ou fechar/reabrir a conta. Se Ctrl+R desloga, há uma segunda falha: a mesma aba deveria manter `sessionStorage` durante uma recarga normal. Nesse caso, investigar troca de view, navegação ou resposta 401 do servidor.
+
+## Limite de uma correção
+
+O próprio jogo escolhe manter o token fora do armazenamento duradouro. Persisti-lo à força no Idle Francis mudaria essa decisão de segurança. O resgate `gla.volta` dura 30 minutos e pode não cobrir reinícios longos ou reboot. Antes de implementar algo, confirmar qual ação causa o logout e se o fluxo de resgate do jogo é usado intencionalmente.
