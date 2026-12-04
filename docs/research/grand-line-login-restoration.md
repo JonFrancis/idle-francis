@@ -10,10 +10,12 @@ Na partição da conta real atualmente logada no Ubuntu, uma inspeção **soment
 
 O Electron cria um novo `WebContentsView` quando o aplicativo reinicia. O `sessionStorage` pertence à aba; a nova view não herda aquele token, embora a partição persistente conserve outros dados. Isso explica o logout após reinício. O teste anterior com cookie de sessão demonstrava um mecanismo possível, mas não o mecanismo observado neste jogo.
 
-Ainda é necessário distinguir se “recarregar” significa Ctrl+R na mesma view ou fechar/reabrir a conta. Se Ctrl+R desloga, há uma segunda falha: a mesma aba deveria manter `sessionStorage` durante uma recarga normal. Nesse caso, investigar troca de view, navegação ou resposta 401 do servidor.
+O usuário confirmou depois que **Ctrl+R na mesma conta mantém o login**. A perda que relatou ocorre ao fechar/reabrir o aplicativo ou recriar a conta, quando uma view nova substitui a aba anterior. Portanto, o teste de recarga normal não aponta para uma segunda falha.
 
-Um teste com páginas locais no Electron real confirmou em Windows e Ubuntu que `sessionStorage` sobrevive a `webContents.reload()` na **mesma** view. Isso ainda não reproduz a lógica de autenticação do Grand Line nem prova o comportamento do atalho de teclado no painel.
+Um teste com páginas locais no Electron real confirmou em Windows e Ubuntu que `sessionStorage` sobrevive a `webContents.reload()` na **mesma** view, consistente com o teste real do usuário.
 
 ## Limite de uma correção
 
-O próprio jogo escolhe manter o token fora do armazenamento duradouro. Persisti-lo à força no Idle Francis mudaria essa decisão de segurança. O resgate `gla.volta` dura 30 minutos e pode não cobrir reinícios longos ou reboot. Antes de implementar algo, confirmar qual ação causa o logout e se o fluxo de resgate do jogo é usado intencionalmente.
+O código público do jogo chama a gravação de `gla.volta` ao sair/esconder a página **somente no modo celular** (`dataset.tela === "celular"` e condição adicional). No desktop, o token fica no `sessionStorage` e uma nova view não herda a autenticação. Isso explica por que o navegador com a mesma aba aberta mantém o login ao atualizar, mas o aplicativo pode perdê-lo ao recriar a view. O usuário relata o mesmo no Idleterino.
+
+O próprio jogo escolhe manter o token fora do armazenamento duradouro no desktop. Persisti-lo à força no Idle Francis mudaria essa decisão de segurança. Usar a recuperação `gla.volta` por conta própria também só cobriria até 30 minutos e divergiria do fluxo desktop. Uma solução completa e confiável exige suporte do jogo para autenticação persistente no desktop, ou uma decisão explícita de assumir o armazenamento seguro do token no aplicativo. O Idle Francis pode continuar mantendo a view viva entre alternâncias e em segundo plano, mas não prometer login após reinício enquanto esse limite existir.
