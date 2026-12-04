@@ -166,7 +166,11 @@ export class GameSessionManager {
     for (const [accountId, entry] of this.#windows) {
       const visible = !this.#backgrounded && accountId === focusedAccount;
       entry.handle.setBackgroundThrottling(this.#globalEconomy && !visible);
-      entry.handle.setGameMode(this.#globalEconomy && !visible ? this.#backgroundModes.get(accountId) ?? "ultra" : "scene");
+      // Apply game-specific economy only after a session leaves the foreground.
+      // Selecting it again must not force the game back to its normal scene mode.
+      if (this.#globalEconomy && !visible) {
+        entry.handle.setGameMode(this.#backgroundModes.get(accountId) ?? "ultra");
+      }
       if (visible && !this.#occluded) entry.handle.show();
       else entry.handle.hide();
     }
