@@ -21,7 +21,7 @@ function runAutoEnter(bodyText: string, buttonTexts: string[]) {
 }
 
 test("Valor Idle resumes only an authenticated account at its exact game-entry button", () => {
-  assert.deepEqual(runAutoEnter("Conectado como JonFrancis Continuar com o Google Entrar com e-mail", ["Entrar com Google", "Entrar"]), { result: true, clicks: 1 });
+  assert.deepEqual(runAutoEnter("Conectado como JonFrancis Continuar com o Google Entrar com e-mail", ["Entrar com Google", "ENTRAR"]), { result: true, clicks: 1 });
 });
 
 test("Valor Idle does not click login buttons when no account is connected", () => {
