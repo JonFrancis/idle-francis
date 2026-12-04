@@ -42,7 +42,7 @@ test("account sessions stay running while group focus hides them and global econ
   assert.equal(handles.get("account-1")?.visible, true);
   assert.equal(handles.get("account-2")?.visible, false);
   assert.equal(handles.get("account-2")?.throttled, true);
-  assert.equal(handles.get("account-1")?.mode, "scene");
+  assert.equal(handles.get("account-1")?.mode, "ultra");
   assert.equal(handles.get("account-2")?.mode, "ultra");
 
   sessions.start("group-2", { id: "account-2", name: "Alt" }, "https://example.com");
@@ -50,10 +50,11 @@ test("account sessions stay running while group focus hides them and global econ
   sessions.start("group-1", { id: "account-1", name: "Main" }, "https://example.com");
   assert.equal(sessions.selectedAccountId(), "account-1");
   assert.equal(created.length, 2);
+  assert.equal(handles.get("account-1")?.mode, "ultra");
 
   sessions.setOccluded(true);
   assert.equal(handles.get("account-1")?.visible, false);
-  assert.equal(handles.get("account-1")?.mode, "scene");
+  assert.equal(handles.get("account-1")?.mode, "ultra");
   sessions.setOccluded(false);
   assert.equal(handles.get("account-1")?.visible, true);
 
@@ -67,7 +68,7 @@ test("account sessions stay running while group focus hides them and global econ
 
   sessions.setGlobalEconomy(false);
   assert.equal(handles.get("account-2")?.throttled, false);
-  assert.equal(handles.get("account-2")?.mode, "scene");
+  assert.equal(handles.get("account-2")?.mode, "ultra");
 
   sessions.stop("account-1");
   assert.equal(sessions.selectedAccountId(), null);
