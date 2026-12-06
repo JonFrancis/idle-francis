@@ -1,5 +1,15 @@
 # Validação do MVP de jogos
 
+### Segundo plano e bandeja do Windows — implementação técnica de 4 de dezembro de 2026
+
+O Windows minimiza a janela normalmente e coloca as sessões em segundo plano. Fechar a janela a oculta na bandeja, sem destruir a view ou encerrar o processo. Clique no ícone ou escolha **Abrir Idle Francis** para voltar; **Sair** no menu encerra o app e as sessões. A interface explica esse comportamento junto às opções de inicialização. A saída por fechamento do Windows ou reinício do computador continua permitida.
+
+`npm run test:window-background` passou no Windows usando um perfil temporário. Além dos eventos nativos de minimizar/restaurar/fechar e do carregamento do ícone, agora cobre o ciclo fechar para a bandeja → reabrir → selecionar conta. A primeira versão desse teste falhou: `GameSessionManager` ficava em `stopped` porque `bindGameViewLifetime` descartava as sessões mesmo quando o evento `close` havia sido cancelado. A correção descarta as sessões somente quando a janela realmente fecha. O teste corrigido confirma que a sessão permanece `running` e que a seleção funciona após reabrir.
+
+O proprietário testou o pacote Windows em 4 de dezembro: o processo ficou aberto em segundo plano, mas, ao reabrir, não era possível clicar nas contas. A causa foi reproduzida no teste técnico. `npm run test:game-shutdown` passou nos três cenários, `npm test` passou com 29 testes e `npm run typecheck` passou.
+
+Gerei `release/background-reopen-fixed-20261204/Idle Francis-win32-x64/IdleFrancis.exe` e atualizei o atalho **Idle Francis** para esse pacote. Na confirmação posterior, o proprietário informou que está tudo certo e aprovou o resultado. Não foram registrados número de contas ou duração do teste. A issue #16 foi encerrada.
+
 ## Observação noturna — 4 para 5 de dezembro de 2026
 
 O usuário deixou as sessões de jogos já abertas no Ubuntu durante a noite. Antes de encerrar o uso, confirmou que alternar entre os grupos mantinha as sessões rodando. Ao retornar, conferir se cada jogo continua autenticado e com progresso, além de verificar estados, logs e consumo sem confundir página aberta com jogo conectado. Não reiniciar o serviço antes dessa conferência.
@@ -14,9 +24,17 @@ O usuário confirmou que comparou os prints e que o progresso continuou durante 
 
 A release `modefix-20261204-01` foi implantada no Ubuntu. Passaram 24 testes, typecheck e os cenários de carregamento e encerramento do Electron. Serviço ativo/habilitado e health `/health` pronto. Na visualização real, alternar entre duas contas PokéIdle com economia global ligada manteve **Modo Ultra Economia** ao selecionar a conta, sem recarga visível; o modo continuou ativo. Depois fechei a visualização, que deixou 7/7 sessões abertas no painel.
 
-O app antes enviava `scene` para a conta em foco. Agora só aplica o modo econômico quando a conta fica em segundo plano e não troca para modo normal ao voltar. A alteração foi verificada no Ubuntu; o comportamento ainda precisa de validação no Windows.
+O app antes enviava `scene` para a conta em foco. Agora só aplica o modo econômico quando a conta fica em segundo plano e não troca para modo normal ao voltar. A alteração foi verificada no Ubuntu. A checagem do Windows abaixo identificou que o atalho ainda apontava para um pacote anterior.
 
-Depois dessa implementação, o usuário confirmou que validou o PokéIdle e que está tudo certo. A plataforma e os passos específicos dessa validação não foram informados.
+#### Conta PokéIdle no Windows — pacote atualizado em 4 de dezembro
+
+O atalho **Idle Francis** apontava para `release/account-status/Idle Francis-win32-x64/IdleFrancis.exe`, gerado em 3 de dezembro. O código empacotado definia o modo como `scene` sempre que a conta ficava visível. Ao voltar para uma conta já em `ultra`, o jogo alterava as flags do `localStorage` e executava `location.reload()`.
+
+Reprodução mínima com duas contas: `node scripts/check-pokeidle-focus.cjs 'release/account-status/Idle Francis-win32-x64/resources/app.asar'` falhou com a transição `ultra` → `scene` na conta selecionada. `npm run test:pokeidle-focus` passou no código atual; o mesmo comando contra o `app.asar` de `release/pokeidle-focus-fixed-20261204/Idle Francis-win32-x64/` também passou. O pacote inclui o ícone da bandeja e o atalho foi atualizado para ele; depois o atalho recebeu também a correção de reabertura descrita acima. Os pacotes anteriores foram mantidos para reversão.
+
+O proprietário confirmou que o resultado do PokéIdle está correto após abrir o pacote atualizado; a issue #14 foi fechada. O teste de segundo plano que veio em seguida encontrou a falha de reabertura, acompanhada separadamente na issue #16.
+
+Antes da checagem específica do Windows acima, o usuário já havia confirmado uma validação do PokéIdle sem informar plataforma ou passos.
 
 Na mesma inspeção visual, Grand Line mostrou **Modo Light** e Valor Idle mostrou **Modo economia**. Não foi implantada automação própria para alternar esses modos; ambos já estavam ativos nas páginas do jogo. Após o reinício, Grand Line abriu sem autenticação. Valor Idle mostrou **“Conectado como JonFrancis”** na tela inicial junto ao botão **Entrar**, então a conta parece autenticada; tocar em Entrar leva ao jogo e não significa novo login. PokéIdle voltou autenticado. O estado `running` do painel, por si só, não garante progresso ou autenticação.
 

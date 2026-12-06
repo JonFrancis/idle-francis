@@ -16,6 +16,7 @@ try {
   await cp(join(projectRoot, "dist"), join(stagingPath, "dist"), { recursive: true });
   await mkdir(join(stagingPath, "src"), { recursive: true });
   await cp(join(projectRoot, "src", "renderer"), join(stagingPath, "src", "renderer"), { recursive: true });
+  await cp(join(projectRoot, "src", "assets"), join(stagingPath, "src", "assets"), { recursive: true });
   await cp(join(projectRoot, "src", "panel"), join(stagingPath, "src", "panel"), { recursive: true });
   await writeFile(join(stagingPath, "package.json"), JSON.stringify({
     name: manifest.name,
@@ -43,9 +44,10 @@ try {
       "Idle Francis — versão de teste para Windows",
       "Abra IdleFrancis.exe e mantenha esta pasta completa.",
       "Seus jogos e logins são salvos no perfil local do Windows, fora desta pasta.",
-      "Fechar a janela encerra as sessões. Alternar entre grupos mantém as contas abertas.",
+      "Fechar a janela oculta o app na bandeja e mantém as sessões. Use Sair no menu da bandeja para encerrar.",
+      "Alternar entre grupos mantém as outras contas abertas em modo econômico.",
       "Antes de entrar, encerre a mesma conta em outros aplicativos e respeite os limites do jogo.",
-      "Esta versão ainda precisa da validação com contas reais. O painel Ubuntu está pendente.",
+      "Esta prévia ainda precisa da validação visual da bandeja e do uso com contas reais. O painel Ubuntu já foi implantado.",
       "",
     ].join("\r\n"));
     process.stdout.write(`Pacote criado: ${path}\n`);

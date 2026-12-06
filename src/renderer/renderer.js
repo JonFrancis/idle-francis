@@ -203,7 +203,7 @@ async function refresh() {
   byId("restore-sessions").checked = preferences.restoreGameSessions;
   byId("startup-note").textContent = runtime.host === "ubuntu"
     ? "No Ubuntu Server, requer Xvfb e serviço do usuário com execução após o boot."
-    : "A inicialização no Windows ocorre ao entrar na sua conta.";
+    : "No Windows, fechar oculta o app e mantém as sessões. Reabra pelo ícone da bandeja; use Sair ali para encerrar.";
   byId("host-name").textContent = runtime.hostLabel;
   groups = library.groups;
   sessions = library.sessions;

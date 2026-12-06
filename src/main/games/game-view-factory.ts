@@ -47,7 +47,9 @@ function configureGamePopups(contents: WebContents, owner: BrowserWindow, gameUr
 }
 
 export function bindGameViewLifetime(owner: BrowserWindow, sessions: GameSessionManager): void {
-  owner.once("close", () => sessions.dispose());
+  owner.on("close", (event) => {
+    if (!event.defaultPrevented) sessions.dispose();
+  });
   owner.once("closed", () => sessions.dispose());
 }
 

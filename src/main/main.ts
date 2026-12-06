@@ -1,5 +1,6 @@
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, nativeImage, Tray } from "electron";
 import { execFile } from "node:child_process";
+import type { EventEmitter } from "node:events";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -11,6 +12,7 @@ import { getGameIntegration, isPokeIdleMode } from "./games/integrations.js";
 import { AppPreferencesStore } from "./runtime/app-preferences.js";
 import { RuntimeCoordinator, type SessionDefinition } from "./runtime/runtime-coordinator.js";
 import { buildUbuntuUserService } from "./runtime/startup-manager.js";
+import { bindWindowsBackgroundBehavior } from "./runtime/windows-background.js";
 import { restoreGameSessions } from "./runtime/restore-game-sessions.js";
 import { startUbuntuPanel } from "./remote/ubuntu-panel.js";
 
@@ -20,8 +22,11 @@ let library: GameLibrary;
 let gameSessions: GameSessionManager;
 let preferences: AppPreferencesStore;
 let mainWindow: BrowserWindow | undefined;
+let tray: Tray | undefined;
 let reportedGameBounds: GameViewBounds | undefined;
 let ubuntuPanel: Awaited<ReturnType<typeof startUbuntuPanel>> | undefined;
+let isQuitting = false;
+let showWindowWhenReady = false;
 const backgroundLaunch = process.env.IDLE_FRANCIS_BACKGROUND === "1";
 const execFileAsync = promisify(execFile);
 app.setName("Idle Francis");
@@ -59,6 +64,31 @@ function gameViewBounds(window: BrowserWindow): GameViewBounds {
   };
 }
 
+function showMainWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    showWindowWhenReady = true;
+    return;
+  }
+  gameSessions?.setBackgrounded(false);
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  else mainWindow.show();
+  mainWindow.focus();
+}
+
+function createWindowsTray(): void {
+  if (host !== "windows") return;
+  const icon = nativeImage.createFromPath(join(app.getAppPath(), "src", "assets", "idle-francis-tray.png"));
+  tray = new Tray(icon);
+  tray.setToolTip("Idle Francis — sessões de jogo em segundo plano");
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: "Abrir Idle Francis", click: showMainWindow },
+    { type: "separator" },
+    { label: "Sair", click: () => app.quit() },
+  ]));
+  tray.on("click", showMainWindow);
+  tray.on("double-click", showMainWindow);
+}
+
 function createWindow(): BrowserWindow {
   const window = new BrowserWindow({
     width: 1040,
@@ -84,6 +114,17 @@ function createWindow(): BrowserWindow {
   });
 
   window.on("resize", () => gameSessions?.updateBounds(gameViewBounds(window)));
+  if (host === "windows") {
+    bindWindowsBackgroundBehavior({
+      minimize: (listener) => window.on("minimize", listener),
+      restore: (listener) => window.on("restore", listener),
+      close: (listener) => window.on("close", listener),
+      hide: () => window.hide(),
+    }, (backgrounded) => gameSessions?.setBackgrounded(backgrounded), () => isQuitting);
+  }
+  window.once("closed", () => {
+    if (mainWindow === window) mainWindow = undefined;
+  });
   return window;
 }
 
@@ -221,11 +262,12 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
   const appPreferences = await preferences.load();
   library = new GameLibrary(join(userData, "games.json"));
   await library.load();
+  createWindowsTray();
   mainWindow = createWindow();
   gameSessions = new GameSessionManager(createGameViewFactory(mainWindow, gameViewBounds), (accountId) => runtime?.markStoppedExternally(accountId));
   bindGameViewLifetime(mainWindow, gameSessions);
   gameSessions.setGlobalEconomy(backgroundLaunch || appPreferences.globalEconomy);
-  gameSessions.setBackgrounded(backgroundLaunch);
+  gameSessions.setBackgrounded(backgroundLaunch || (host === "windows" && (!mainWindow.isVisible() || mainWindow.isMinimized())));
   runtime = new RuntimeCoordinator(host, {
     async start(session) {
       const { group, account } = findGameAccount(session.id);
@@ -247,6 +289,10 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
     }
   }
   await mainWindow.loadFile(join(app.getAppPath(), "src", "renderer", "index.html"));
+  if (showWindowWhenReady) {
+    showWindowWhenReady = false;
+    showMainWindow();
+  }
   if (host === "ubuntu" && process.env.IDLE_FRANCIS_PANEL_ORIGIN) {
     const assets = new Map<string, { contentType: string; body: string }>();
     for (const [path, file, contentType] of [["/", "index.html", "text/html; charset=utf-8"], ["/panel.js", "panel.js", "text/javascript; charset=utf-8"], ["/panel.css", "panel.css", "text/css; charset=utf-8"]]) {
@@ -273,16 +319,33 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       mainWindow = createWindow();
-    }
+    } else if (host === "windows") showMainWindow();
   });
 });
 
+app.on("second-instance", () => {
+  if (host === "windows") showMainWindow();
+});
+
+const appEvents = app as unknown as EventEmitter;
+appEvents.on("query-session-end", () => {
+  isQuitting = true;
+});
+
+appEvents.on("session-end", () => {
+  isQuitting = true;
+});
+
 app.on("before-quit", () => {
+  isQuitting = true;
+  tray?.destroy();
+  tray = undefined;
   gameSessions?.dispose();
   void ubuntuPanel?.close().catch(() => {});
 });
 
 app.on("window-all-closed", () => {
+  if (host === "windows") return;
   if (process.platform !== "darwin") {
     app.quit();
   }

@@ -9,5 +9,6 @@ coverage/
 release/
 artifacts/
 user-data/
+site-roadmap/
 .DS_Store
 Thumbs.db
