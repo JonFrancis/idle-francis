@@ -294,8 +294,10 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
     } catch {
       // Manual login remains available if the user's Secret Service is not running.
     }
-    if (secretServiceReady && await vault.initialize(grandLineAccountIds)) grandLineSessionVault = vault;
-    else console.warn("Grand Line session restoration is unavailable because the secure system key store is not ready.");
+    if (secretServiceReady && await vault.initialize(grandLineAccountIds)) {
+      grandLineSessionVault = vault;
+      console.info("Grand Line secure session restoration is available.");
+    } else console.warn("Grand Line session restoration is unavailable because the secure system key store is not ready.");
   }
   createWindowsTray();
   mainWindow = createWindow();
