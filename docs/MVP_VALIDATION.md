@@ -20,6 +20,16 @@
 
 **Confirmação de uso real:** o proprietário abriu o painel no Chrome Android, instalou o atalho na tela inicial, confirmou que o ícone abre o painel e aprovou o resultado. A configuração Tailscale do celular estava correta; o bloqueio vinha da regra que recusava a navegação inicial vinda do link em outro app. Foi permitido apenas `GET /` como documento principal, mantendo a identidade exigida e os bloqueios para chamadas cross-site e iframes. Página aberta continua sem comprovar login ou progresso.
 
+## Painel remoto do Ubuntu — issue #10 — checagem de 7 de dezembro de 2026
+
+**Acesso privado e serviço:** do Windows, o endpoint HTTPS privado do painel respondeu; o status mostrou três grupos, 7/7 sessões `running` e nenhuma `failed`. No Ubuntu, `idle-francis.service` estava ativo e habilitado, e `/health` retornou `ready`. O Tailscale Serve indicou o painel como `tailnet only`, encaminhado para `127.0.0.1:43178`; o backend rejeitou `/api/status` sem identidade (`403`). Os listeners do painel, VNC e noVNC ficaram restritos a loopback (`127.0.0.1`; VNC também em `::1`).
+
+**Roteiro interativo:** depois que as visualizações foram fechadas, `python3 ~/idle-francis/current/scripts/ubuntu/check-panel.py` passou. O roteiro validou HTTPS privado, navegação inicial, manifesto, ícones PNG, handshake WebSocket, saudação VNC e retorno automático ao segundo plano após a desconexão. A primeira tentativa parou na precondição porque ainda havia uma visualização ativa; não abriu o canal VNC. A tentativa aprovada não enviou teclado nem mouse e não alterou conta ou configuração.
+
+**Confirmação de uso real:** o proprietário confirmou que o texto `aAAaa!@` apareceu corretamente no campo de nome do grupo pela visualização remota; o diálogo foi cancelado sem salvar grupo. As validações reais anteriores em #5/#6 também registram alternância entre contas PokéIdle e uso do painel para inspecionar contas Grand Line. O teste de teclado não acessou jogos, credenciais ou progresso.
+
+**Resultado:** #10 concluída. Status, acesso privado, abertura/alternância pela interface remota e entrada real pelo teclado foram confirmados. Encerrar sessões individuais permanece fora do escopo aprovado. As dependências Twitch/Kick (#7/#8) continuam abertas e precisam ser tratadas antes de liberar a validação geral #11. O reboot completo do Ubuntu (#9) segue como última etapa; o painel e o estado `running` não comprovam autenticação ou progresso dos jogos.
+
 ## T5 — Integração do Grand Line IdleVerse (#6) — 6 de dezembro de 2026
 
 **Reentrada:** depois da inicialização recente do serviço, a conta selecionada abriu a página inicial pública do Grand Line, sem autenticação. O proprietário fez o login pelo fluxo normal do jogo; nenhuma senha ou código foi lido ou registrado. A perda de autenticação ao recriar a sessão após reiniciar o aplicativo continua separada na issue #17.

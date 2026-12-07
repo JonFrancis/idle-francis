@@ -18,8 +18,9 @@
 - **Concluída — #15: Consulta móvel do estado no Ubuntu.** Formato C aprovado; instalação pelo Chrome Android e abertura do atalho confirmadas pelo proprietário. Testes técnicos e verificações HTTPS privadas passaram.
 - **Concluída — #6, T5: Integração do Grand Line IdleVerse.** Duas contas permanecem no limite local publicado; o isolamento e limite técnicos, a economia genérica e a amostra real de autenticação em segundo plano estão registrados em [MVP_VALIDATION.md](MVP_VALIDATION.md). A confirmação noturna de progresso é anterior e manual.
 - **Concluída — #17: Restauração do login do Grand Line.** O proprietário confirmou as duas contas logadas após reiniciar o serviço do aplicativo.
-- **Próximas etapas — #10 e #11.** Finalizar a validação do painel privado (#10) e concluir a validação geral do MVP (#11); Twitch/Kick (#7 e #8) continuam dependências abertas da #11.
-- **Última tarefa operacional da sequência — #9: reboot completo do Ubuntu.** O reboot completo ainda falta confirmar; foi adiado e só deve ocorrer depois de #10 e #11. A restauração das duas contas Grand Line após reiniciar somente o aplicativo foi confirmada pelo proprietário. O boot completo continua condicionado à sequência de #10 e #11.
+- **Concluída — #10: Painel remoto do Ubuntu.** Em 7 de dezembro, acesso HTTPS privado, identidade e limite de rede passaram; `check-panel.py` validou manifesto, ícones, WebSocket/VNC e retorno ao segundo plano. O proprietário confirmou a abertura da janela e a entrada correta pelo teclado; as validações #5/#6 já registram alternância de contas pela instalação Ubuntu. O encerramento individual de sessões permanece fora do escopo aprovado. Evidências em [MVP_VALIDATION.md](MVP_VALIDATION.md).
+- **Próximas etapas — #7, #8 e #11.** Twitch e Kick (#7/#8) continuam dependências abertas: definir viabilidade e escopo antes de concluir a validação geral do MVP (#11). O reboot completo do Ubuntu (#9) continua para depois de #11.
+- **Última tarefa operacional da sequência — #9: reboot completo do Ubuntu.** O reboot completo ainda falta confirmar e só deve ocorrer depois da validação geral #11. A restauração das duas contas Grand Line após reiniciar somente o aplicativo foi confirmada pelo proprietário. O boot completo continua condicionado à conclusão de #11.
 
 ## Twitch e Kick no MVP: pesquisa e decisão pendentes
 
