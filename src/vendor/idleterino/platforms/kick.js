@@ -47,17 +47,38 @@ const DEFAULT_CONFIG = {
   gainDisplay: 'watching', // "+X" ao lado do saldo: 'watching' (só nas lives tocando), 'always' ou 'never'
   purchases: [],     // bônus comprados: { t, kind, hours, cost, slug } (cronômetro e relatório)
   daily: {},         // pontos ganhos por dia: { 'AAAA-MM-DD': pts }
+  partnerChannels: [],
+  manualChannels: [],
+  suppressedChannels: [],
 };
 let config = { ...DEFAULT_CONFIG };
 let firstRun = false;
+let partnerChannelsInitialized = false;
+let legacyPartnerChannels = [];
 
 function loadConfig() {
   firstRun = !fs.existsSync(configPath());
-  try { config = { ...DEFAULT_CONFIG, ...JSON.parse(fs.readFileSync(configPath(), 'utf8')) }; } catch {}
+  let saved = {};
+  try { saved = JSON.parse(fs.readFileSync(configPath(), 'utf8')); } catch {}
+  config = { ...DEFAULT_CONFIG, ...saved };
+  partnerChannelsInitialized = saved.partnerChannelsVersion === 1 && Array.isArray(saved.partnerChannels);
   // Canais oficiais novos de uma versão nova entram uma vez; os que a pessoa removeu não voltam.
   const seen = new Set(config.seenDefaults || config.channels);
+  if (!Array.isArray(saved.manualChannels)) {
+    const knownSources = new Set([...DEFAULT_CONFIG.channels, ...(config.partnerChannels || []), ...(config.oficiaisAtivos || [])]);
+    config.manualChannels = config.channels.filter((slug) => !seen.has(slug) && !knownSources.has(slug));
+  }
+  if (!Array.isArray(saved.suppressedChannels)) {
+    const leftOfficial = new Set(config.saiuDoJogo || []);
+    config.suppressedChannels = [...seen].filter((slug) => !config.channels.includes(slug) && !leftOfficial.has(slug));
+  }
+  const legacyOfficial = new Set([...(config.oficiaisAtivos || []), ...(config.saiuDoJogo || [])]);
+  const manual = new Set(config.manualChannels || []);
+  legacyPartnerChannels = !partnerChannelsInitialized && Array.isArray(saved.seenDefaults)
+    ? config.channels.filter((slug) => seen.has(slug) && !DEFAULT_CONFIG.channels.includes(slug) && !legacyOfficial.has(slug) && !manual.has(slug))
+    : [];
   for (const slug of DEFAULT_CONFIG.channels) {
-    if (!seen.has(slug) && !config.channels.includes(slug)) config.channels.push(slug);
+    if (!seen.has(slug) && !config.channels.includes(slug) && !config.suppressedChannels.includes(slug)) config.channels.push(slug);
   }
   config.seenDefaults = [...new Set([...seen, ...DEFAULT_CONFIG.channels])];
   // Loja antiga (só 1 h): o alvo era o custo (300/500/1000) e as compras não tinham o tipo.
@@ -560,18 +581,36 @@ function weeklyReport(now = Date.now()) {
   };
 }
 
-// Lista de parceiros no site: parceiro novo entra para todos sem precisar de versão nova.
-// Quem a pessoa removeu não volta (mesma regra dos canais padrão).
 const PARTNERS_URL = 'https://viinnisantoos.github.io/kickterino/parceiros.json';
 async function syncPartners() {
   try {
     const res = await net.fetch(PARTNERS_URL, { cache: 'no-store' });
     if (!res.ok) return;
-    const list = ((await res.json()).channels || []).map(String).filter((s) => /^[a-z0-9_-]{2,30}$/.test(s)).slice(0, 60);
+    const payload = await res.json();
+    if (!payload || !Array.isArray(payload.channels)) return;
+    const list = [...new Set(payload.channels.map((s) => String(s).toLowerCase()).filter((s) => /^[a-z0-9_-]{2,30}$/.test(s)))].slice(0, 60);
+    if (partnerChannelsInitialized && config.partnerChannels.length && !list.length) return;
+    const source = new Set(list);
+    const official = new Set(config.oficiaisAtivos || []);
+    const manual = new Set(config.manualChannels || []);
+    const suppressed = new Set(config.suppressedChannels || []);
+    const previous = partnerChannelsInitialized ? config.partnerChannels : legacyPartnerChannels;
+    const removed = previous.filter((slug) => !source.has(slug) && !official.has(slug) && !manual.has(slug));
+    for (const slug of removed) {
+      config.channels = config.channels.filter((channel) => channel !== slug);
+      config.favorites = (config.favorites || []).filter((channel) => channel !== slug);
+      stopWatcher(slug);
+      status.delete(slug);
+    }
+    const fresh = list.filter((slug) => !config.channels.includes(slug) && !suppressed.has(slug));
+    if (fresh.length) config.channels.push(...fresh);
+    config.partnerChannels = list;
+    config.partnerChannelsVersion = 1;
+    partnerChannelsInitialized = true;
+    legacyPartnerChannels = [];
     const seen = new Set(config.seenDefaults || []);
-    const fresh = list.filter((slug) => !seen.has(slug) && !config.channels.includes(slug));
     config.seenDefaults = [...new Set([...seen, ...list])];
-    if (fresh.length) { config.channels.push(...fresh); poll(); }
+    if (fresh.length || removed.length) { if (fresh.length) poll(); send('status', snapshot()); }
     saveConfig();
   } catch {}
 }
@@ -1279,13 +1318,20 @@ ipcMain.handle(`${NS}:gainDisplay:set`, (_e, v) => { config.gainDisplay = ['watc
 ipcMain.handle(`${NS}:gains:reset`, () => { for (const s of status.values()) s.gainShown = 0; return snapshot(); });
 ipcMain.handle(`${NS}:channels:add`, async (_e, slug) => {
   slug = String(slug || '').trim().toLowerCase().replace(/^https?:\/\/(www\.)?kick\.com\//, '').replace(/[^a-z0-9_-]/g, '');
-  if (slug && !config.channels.includes(slug)) { config.channels.push(slug); saveConfig(); poll(); }
+  if (slug) {
+    config.manualChannels = [...new Set([...(config.manualChannels || []), slug])];
+    config.suppressedChannels = (config.suppressedChannels || []).filter((channel) => channel !== slug);
+    if (!config.channels.includes(slug)) { config.channels.push(slug); poll(); }
+    saveConfig();
+  }
   return snapshot();
 });
 ipcMain.handle(`${NS}:channels:remove`, (_e, slug) => {
   config.channels = config.channels.filter((c) => c !== slug);
   // Tirou: não volta sozinho (nem sendo canal oficial do PokeIdle) e sai dos favoritos.
   config.seenDefaults = [...new Set([...(config.seenDefaults || []), slug])];
+  config.manualChannels = (config.manualChannels || []).filter((channel) => channel !== slug);
+  config.suppressedChannels = [...new Set([...(config.suppressedChannels || []), slug])];
   config.favorites = (config.favorites || []).filter((s) => s !== slug);
   stopWatcher(slug); status.delete(slug); saveConfig();
   return snapshot();
@@ -1467,12 +1513,14 @@ function syncOfficial(list) {
   if (!ids.length) return [];
   const seen = new Set(config.seenDefaults || []);
   const sairam = new Set(config.saiuDoJogo || []);
-  const fresh = ids.filter((x) => (!seen.has(x) || sairam.has(x)) && !config.channels.includes(x));
+  const fresh = ids.filter((x) => (!seen.has(x) || sairam.has(x)) && !config.channels.includes(x) && !config.suppressedChannels.includes(x));
   // Saiu: estava ativo na leitura anterior e não está mais. Trava contra leitura ruim do jogo (lista muito curta
   // ou metade sumindo de uma vez): aí não tira ninguém.
   const antes = (config.oficiaisAtivos || []).filter((x) => config.channels.includes(x));
   const saiu = ids.length >= 3 ? antes.filter((x) => !ids.includes(x)) : [];
-  const tirar = saiu.length && saiu.length <= Math.max(2, Math.floor(antes.length / 2)) ? saiu : [];
+  const managedPartners = new Set(config.partnerChannels || []);
+  const manual = new Set(config.manualChannels || []);
+  const tirar = saiu.length && saiu.length <= Math.max(2, Math.floor(antes.length / 2)) ? saiu.filter((x) => !managedPartners.has(x) && !manual.has(x)) : [];
   const mudou = fresh.length || tirar.length || (config.oficiaisAtivos || []).join() !== ids.join();
   config.oficiaisAtivos = ids;
   if (!mudou) return [];
