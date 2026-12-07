@@ -1,5 +1,21 @@
 # Validação do MVP de jogos
 
+## Twitch e Kick — issues #7 e #8 — implementação técnica de 7 de dezembro de 2026
+
+**Decisão de produto:** o proprietário aprovou reproduzir a experiência atual do Idleterino em suas contas pessoais e aceitou o risco de sanções das plataformas. A decisão não constitui autorização da Twitch ou Kick.
+
+**Implementação local:** os módulos Twitch e Kick do Idleterino foram incorporados a partir do commit `885fe7631d175d0ac1f22ada7cbe8995329e205c`, com a licença MIT preservada. O Idle Francis inicializa até quatro contas por plataforma, cada uma com configuração e partição de sessão próprias, e oferece uma janela de controle para login, canais, favoritos, lives simultâneas, qualidade baixa, rodízio, alvos e resgates automáticos. Os dados continuam locais por computador. O plano e a origem dos módulos estão em [TWITCH_KICK_IMPLEMENTATION.md](TWITCH_KICK_IMPLEMENTATION.md).
+
+**Validação técnica local:** `npm run typecheck`, `npm run build` e `npm test` passaram (33 testes existentes). A sintaxe dos módulos e da nova interface passou em `node --check`; `git diff --check` passou. `npm run package:windows -- --preview=channels-preview` gerou o pacote. O executável do pacote foi iniciado com perfil temporário e janela oculta; continuou ativo após oito segundos e criou `twitch.json` e `kick.json` nesse perfil, mostrando que ambos os módulos carregaram. Esse ensaio não usou logins ou dados reais e não verificou a interface visual, crédito de pontos ou reprodução de lives.
+
+**Quatro contas e pacote Windows:** um segundo perfil temporário, com quatro contas por plataforma e acompanhamento desligado, iniciou o pacote sem sair e criou oito arquivos de configuração separados (`twitch.json`, `twitch-2.json` até `twitch-4.json`, e os equivalentes Kick). O atalho **Idle Francis** da Área de Trabalho do Windows foi atualizado e verificado apontando para `release/channels-preview/Idle Francis-win32-x64/IdleFrancis.exe`. Nenhuma sessão ou login do perfil Windows em uso foi acessado nesse ensaio.
+
+**Interface com dados fictícios:** `npx electron scripts/check-channels-ui.cjs` passou. A janela oculta carregou a tela de canais, exibiu estado, controles e um canal fictício e alternou de Twitch para Kick. O ensaio não abriu páginas das plataformas nem utilizou contas reais.
+
+**Implantação Ubuntu — 7 de dezembro:** `channels-20261207-01` foi implantada pelo `scripts/ubuntu/deploy-release.sh` depois de `npm ci --ignore-scripts` e instalação do Electron da release. O script passou os 33 testes, typecheck, os três cenários reais de carregamento e os três de encerramento, trocou a release e confirmou health. Depois, `idle-francis.service` estava ativo e habilitado, `/health` retornou `ready`, e os arquivos locais `twitch.json` e `kick.json` existiam. Pelo HTTPS privado do painel, as sete sessões de jogos estavam `running` e a visualização estava fechada. Esses estados não confirmam login, reprodução de lives, pontos ou progresso dos jogos.
+
+**Pendente:** conferir a janela, login, pontos creditados, coleta de bônus, rodízio, qualidade e limites reais de simultaneidade em Windows e Ubuntu. Validar que as sessões de jogo continuam econômicas e íntegras com os canais ativos. As issues #7/#8 e a validação geral #11 seguem abertas; página aberta ou módulo iniciado não prova autenticação nem ganho de pontos.
+
 ## T4 — Integração do PokéIdle (#5)
 
 **Implementação:** modos Cena, Otimizado, Economia e Ultra são configuráveis por conta; cada conta usa armazenamento próprio; o app limita quatro contas locais entre grupos e lembra que os limites publicados também incluem contas e dispositivos externos. O estado mostrado é o da sessão/página, não uma confirmação automática de login ou progresso.

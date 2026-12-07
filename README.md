@@ -6,7 +6,7 @@ Aplicativo pessoal para Windows e Ubuntu que reúne jogos de navegador em uma ú
 
 O objetivo é facilitar o uso diário de vários jogos idle, com mais espaço para jogar, controle do consumo e acesso remoto a uma instalação Ubuntu que pode ficar ligada sem monitor.
 
-> 🚧 **Em desenvolvimento — MVP.** O aplicativo já roda no Windows e no Ubuntu. A validação de uso prolongado dos jogos continua; Twitch e Kick voltaram ao escopo desejado, com os métodos de integração ainda em análise.
+> 🚧 **Em desenvolvimento — MVP.** O aplicativo já roda no Windows e no Ubuntu. A integração técnica de Twitch e Kick foi implantada; login, pontos e recompensas ainda precisam de validação nas contas reais.
 
 ## O que ele faz
 
@@ -17,7 +17,8 @@ O objetivo é facilitar o uso diário de vários jogos idle, com mais espaço pa
 - **Interface compacta:** selecione a conta pelo próprio cartão, veja a conta em exibição e acompanhe quantas estão rodando em cada jogo.
 - **Restauração global opcional:** reabra todas as contas ao iniciar ou mantenha todas fechadas.
 - **Painel privado do Ubuntu:** acompanhe o estado das contas e abra a interface remota pelo navegador usando Tailscale.
-- **Consulta pelo celular (planejada para o MVP):** veja se as sessões do Ubuntu estão rodando, sem controles completos de jogo.
+- **Consulta pelo celular:** veja se as sessões do Ubuntu estão rodando, sem controles completos de jogo.
+- **Twitch e Kick:** o botão lateral abre os controles de canais, com contas separadas, reprodução econômica, rodízio e opções de recompensa.
 
 O app tem integrações para **PokéIdle** e **Grand Line IdleVerse**, além do cadastro de outros jogos por URL. As integrações respeitam os limites locais conhecidos; os limites de contas usados em outros aplicativos e computadores continuam sendo responsabilidade de quem joga. Consulte as [pesquisas dos jogos](docs/research/).
 
@@ -64,6 +65,7 @@ npm run build            # Compilação TypeScript
 npm run test:game-load   # Carregamento no Electron real
 npm run test:game-shutdown # Encerramento no Electron real
 npm run test:account-storage # Isolamento e persistência após reiniciar
+npx electron scripts/check-channels-ui.cjs # Tela de canais com dados fictícios
 ```
 
 No Ubuntu com Xvfb, `npm run test:ubuntu-startup` verifica a restauração com perfil temporário e páginas de teste locais. O [guia do Ubuntu](docs/UBUNTU.md) também descreve os testes de conexão remota e teclado.
@@ -85,6 +87,8 @@ Consulte o [guia de preparação, implantação e operação](docs/UBUNTU.md). O
 ```text
 src/main/       Processo principal, integrações, sessões e painel HTTP
 src/renderer/  Interface desktop
+src/channels/  Controles de Twitch e Kick
+src/vendor/    Módulos do Idleterino e licença MIT
 src/panel/     Interface web do painel Ubuntu
 scripts/       Empacotamento, implantação e verificações do Electron
 test/          Testes automatizados
@@ -98,7 +102,7 @@ docs/          Especificação, decisões, pesquisas e validações
 - Adicionar exportação/importação da estrutura de jogos e contas, mantendo os logins locais.
 - Explorar extensões por grupo de jogo e outras integrações em etapas futuras.
 
-Twitch e Kick fazem parte do objetivo do MVP, mas a implementação de automações e reprodução em segundo plano depende da revisão das regras e interfaces disponíveis. Veja o [roadmap](docs/ROADMAP.md) e acompanhe as tarefas nas [GitHub Issues](https://github.com/JonFrancis/idle-francis/issues).
+Twitch e Kick fazem parte do MVP; a implementação técnica está disponível e a validação de uso real continua nas issues #7 e #8. Veja o [roadmap](docs/ROADMAP.md) e acompanhe as tarefas nas [GitHub Issues](https://github.com/JonFrancis/idle-francis/issues).
 
 ## Documentação
 

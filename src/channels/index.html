@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:" />
+  <title>Twitch e Kick · Idle Francis</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="./channels.js" defer></script>
+</head>
+<body>
+  <header><h1>Twitch e Kick</h1><p>Canais acompanhados e recompensas das suas contas</p></header>
+  <nav id="platforms" aria-label="Plataformas"></nav>
+  <main>
+    <div id="error" role="alert" hidden></div>
+    <section id="platform-settings" class="panel"></section>
+    <nav id="accounts" aria-label="Contas da plataforma"></nav>
+    <section id="account" class="panel"></section>
+    <section class="panel"><h2>Canais</h2><form id="add-channel"><input id="new-channel" required placeholder="Nome do canal" pattern="[a-zA-Z0-9_-]{2,30}" /><button>Adicionar</button></form><div id="channel-list"></div></section>
+  </main>
+</body>
+</html>

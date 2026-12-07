@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Aplicativo pessoal para Windows e Ubuntu que organiza jogos idle em grupos, mantém contas isoladas em execução e oferece um modo econômico para sessões em segundo plano. O MVP inclui jogos, controle remoto do Ubuntu e a integração desejada de Twitch e Kick, sujeita à verificação dos métodos permitidos pelas plataformas.
+Aplicativo pessoal para Windows e Ubuntu que organiza jogos idle em grupos, mantém contas isoladas em execução e oferece um modo econômico para sessões em segundo plano. O MVP inclui jogos, controle remoto do Ubuntu e integrações de Twitch e Kick conforme a experiência atual do Idleterino aprovada pelo proprietário.
 
 ## MVP: jogos
 
@@ -29,11 +29,11 @@ Aplicativo pessoal para Windows e Ubuntu que organiza jogos idle em grupos, mant
 8. Consultar pelo celular se os jogos do Ubuntu estão rodando, sem depender de uma interface completa de controle.
 9. Deixar o Idle Francis do Windows ativo em segundo plano para preservar as sessões mesmo sem a janela visível.
 
-## MVP: Twitch e Kick — viabilidade pendente
+## MVP: Twitch e Kick — validação pendente
 
-O proprietário voltou a incluir Twitch e Kick no critério de uso do aplicativo em 4 de dezembro de 2026. Ele deseja contas pessoais logadas, reprodução econômica em segundo plano, acompanhamento de pontos, bônus, prioridade de canais assinados e rodízio automático, com comportamento semelhante ao Idleterino. Esta é a necessidade de produto, ainda não uma implementação aprovada.
+O proprietário voltou a incluir Twitch e Kick no critério de uso do aplicativo em 4 de dezembro de 2026. Ele deseja contas pessoais logadas, reprodução econômica em segundo plano, acompanhamento de pontos, bônus, prioridade de canais assinados e rodízio automático, com comportamento semelhante ao Idleterino. Em 7 de dezembro, aprovou a experiência atual do Idleterino em suas contas pessoais e aceitou o risco de sanções das plataformas.
 
-As [pesquisas da Twitch](research/twitch-regras-e-referencia.md) e da [Kick](research/kick-regras-e-referencia.md) mostram limites importantes: a Kick proíbe bots para acumular pontos e manipulação artificial de visualizações; não foi encontrada autorização oficial para copiar reprodução oculta, rodízio de coleta e resgate automático. A viabilidade e o desenho de cada recurso precisam ser resolvidos antes da implementação. Se o comportamento exigido não puder ser oferecido por meios permitidos, o requisito permanece aberto e o MVP completo não deve ser declarado pronto.
+As [pesquisas da Twitch](research/twitch-regras-e-referencia.md) e da [Kick](research/kick-regras-e-referencia.md) mostram limites importantes: a Kick proíbe bots para acumular pontos e manipulação artificial de visualizações; não foi encontrada autorização oficial para reprodução oculta, rodízio de coleta e resgate automático. A decisão do proprietário define o escopo do produto, sem conceder autorização das plataformas. A validação real de cada função permanece aberta.
 
 ## Pós-MVP: extensões
 
@@ -61,7 +61,7 @@ Instalação e gerenciamento de extensões ficam para depois do MVP.
 - Com restauração habilitada, a instalação retoma todas as contas cadastradas e mostra falhas em vez de reportar uma sessão inativa como ativa. Não há seleção de restauração por conta.
 - O painel remoto controla somente Ubuntu, fica acessível apenas pela rede Tailscale configurada e não sincroniza credenciais.
 - No celular, uma visualização privada e simples mostra o estado das sessões do Ubuntu; não exige controle completo dos jogos.
-- Twitch e Kick têm uma solução revisada e validada com o proprietário para reprodução, estado e recompensas dentro dos métodos permitidos pelas plataformas; os requisitos de automação ainda dependem dessa revisão.
+- Twitch e Kick reproduzem as funções aprovadas do Idleterino, com login, reprodução, pontos, bônus, rodízio e simultaneidade conferidos em contas reais. A decisão do proprietário não representa autorização das plataformas.
 
 ## Validação
 

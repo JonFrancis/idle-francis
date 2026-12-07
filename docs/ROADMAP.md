@@ -19,17 +19,17 @@
 - **Concluída — #6, T5: Integração do Grand Line IdleVerse.** Duas contas permanecem no limite local publicado; o isolamento e limite técnicos, a economia genérica e a amostra real de autenticação em segundo plano estão registrados em [MVP_VALIDATION.md](MVP_VALIDATION.md). A confirmação noturna de progresso é anterior e manual.
 - **Concluída — #17: Restauração do login do Grand Line.** O proprietário confirmou as duas contas logadas após reiniciar o serviço do aplicativo.
 - **Concluída — #10: Painel remoto do Ubuntu.** Em 7 de dezembro, acesso HTTPS privado, identidade e limite de rede passaram; `check-panel.py` validou manifesto, ícones, WebSocket/VNC e retorno ao segundo plano. O proprietário confirmou a abertura da janela e a entrada correta pelo teclado; as validações #5/#6 já registram alternância de contas pela instalação Ubuntu. O encerramento individual de sessões permanece fora do escopo aprovado. Evidências em [MVP_VALIDATION.md](MVP_VALIDATION.md).
-- **Próximas etapas — #7, #8 e #11.** Twitch e Kick (#7/#8) continuam dependências abertas: definir viabilidade e escopo antes de concluir a validação geral do MVP (#11). O reboot completo do Ubuntu (#9) continua para depois de #11.
+- **Próximas etapas — #7, #8 e #11.** O proprietário aprovou em 7 de dezembro a experiência atual do Idleterino para Twitch e Kick, aceitando o risco de sanções. A integração técnica foi empacotada no Windows e implantada no Ubuntu na release `channels-20261207-01`; compilação, 33 testes e verificações do serviço passaram. As issues #7/#8 seguem abertas até login, pontos, bônus, rodízio e simultaneidade serem confirmados nas contas reais. Depois vem a validação geral #11; o reboot completo do Ubuntu (#9) continua para depois de #11.
 - **Última tarefa operacional da sequência — #9: reboot completo do Ubuntu.** O reboot completo ainda falta confirmar e só deve ocorrer depois da validação geral #11. A restauração das duas contas Grand Line após reiniciar somente o aplicativo foi confirmada pelo proprietário. O boot completo continua condicionado à conclusão de #11.
 
-## Twitch e Kick no MVP: pesquisa e decisão pendentes
+## Twitch e Kick no MVP: integração e validação pendentes
 
 O proprietário voltou a considerar Twitch e Kick essenciais para começar a usar o aplicativo. O objetivo inclui reprodução econômica, pontos, bônus, prioridade de assinaturas e rodízio, tomando o Idleterino como referência de experiência. Veja as pesquisas com fontes oficiais:
 
 - [Regras e referência da Twitch](research/twitch-regras-e-referencia.md)
 - [Regras e referência da Kick](research/kick-regras-e-referencia.md)
 
-Antes de implementar, definir quais partes podem usar interfaces autorizadas e quais exigiriam recursos não permitidos ou não documentados. A Kick proíbe bots para acumular pontos e manipulação de visualizações; não prometer cópia da reprodução oculta, rotação ou coleta automática do Idleterino sem resolver esse impedimento. Não presumir limites de lives simultâneas ou acesso a saldo de espectador por APIs privadas. O MVP completo permanece aberto enquanto o requisito de produto e a viabilidade não estiverem conciliados.
+Em 7 de dezembro, o proprietário escolheu reproduzir o comportamento atual do Idleterino em suas contas pessoais e aceitou o risco de sanções das plataformas. Essa decisão define o escopo de produto, sem conceder autorização da Twitch ou Kick. Os módulos de referência foram integrados localmente; o resultado técnico e as validações ainda necessárias estão em [TWITCH_KICK_IMPLEMENTATION.md](TWITCH_KICK_IMPLEMENTATION.md) e [MVP_VALIDATION.md](MVP_VALIDATION.md). Não presumir limites de lives que creditam pontos: medir com as contas reais. O MVP completo permanece aberto até as integrações e a validação geral serem confirmadas.
 
 ## Depois do MVP: extensões
 

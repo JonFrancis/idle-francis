@@ -274,6 +274,7 @@ for (const button of document.querySelectorAll("[data-close-dialog]")) {
 }
 
 byId("new-group").addEventListener("click", () => openGroupDialog());
+byId("open-channels").addEventListener("click", () => runAction(() => window.idleFrancis.openChannels()));
 for (const [id, key] of [["launch-at-startup", "launchAtSystemStartup"], ["restore-sessions", "restoreGameSessions"]]) {
   byId(id).addEventListener("change", () => runAction(async () => {
     try {

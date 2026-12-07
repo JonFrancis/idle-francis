@@ -16,6 +16,7 @@ import { buildUbuntuUserService } from "./runtime/startup-manager.js";
 import { bindWindowsBackgroundBehavior } from "./runtime/windows-background.js";
 import { restoreGameSessions } from "./runtime/restore-game-sessions.js";
 import { startUbuntuPanel } from "./remote/ubuntu-panel.js";
+import { IdleterinoChannels } from "./channels/idleterino-adapter.js";
 
 const host = identifyHost();
 let runtime: RuntimeCoordinator;
@@ -27,10 +28,15 @@ let tray: Tray | undefined;
 let reportedGameBounds: GameViewBounds | undefined;
 let ubuntuPanel: Awaited<ReturnType<typeof startUbuntuPanel>> | undefined;
 let grandLineSessionVault: GrandLineSessionVault | undefined;
+let channels: IdleterinoChannels | undefined;
 let isQuitting = false;
 let showWindowWhenReady = false;
 const backgroundLaunch = process.env.IDLE_FRANCIS_BACKGROUND === "1";
 const execFileAsync = promisify(execFile);
+const originalUserAgent = app.userAgentFallback;
+app.userAgentFallback = originalUserAgent.replace(/ (Electron|idle-francis|IdleFrancis)\/\S+/g, "");
+app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
+app.commandLine.appendSwitch("disable-background-media-suspend");
 if (process.platform === "linux") app.commandLine.appendSwitch("password-store", "gnome-libsecret");
 app.setName("Idle Francis");
 if (process.env.IDLE_FRANCIS_DATA_DIR) app.setPath("userData", resolve(process.env.IDLE_FRANCIS_DATA_DIR));
@@ -150,6 +156,7 @@ ipcMain.handle("library:snapshot", () => ({
   selectedAccountId: gameSessions.selectedAccountId(),
 }));
 ipcMain.handle("preferences:snapshot", () => preferences.snapshot());
+ipcMain.handle("channels:open", () => channels?.open());
 ipcMain.handle("integration:for-url", (_event, url: string) => getGameIntegration(url) ?? null);
 ipcMain.handle("preferences:update", async (_event, changes: { launchAtSystemStartup?: boolean; restoreGameSessions?: boolean }) => {
   if (!changes || typeof changes !== "object"
@@ -300,6 +307,12 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
     } else console.warn("Grand Line session restoration is unavailable because the secure system key store is not ready.");
   }
   createWindowsTray();
+  channels = new IdleterinoChannels(originalUserAgent, () => preferences.snapshot().launchAtSystemStartup, () => {
+    const states = channels?.summary().states ?? {};
+    const active = Object.entries(states).filter(([, state]) => (state as { farming?: boolean }).farming).length;
+    tray?.setToolTip(`Idle Francis — ${active} conta(s) de canal acompanhadas`);
+  });
+  await channels.initialize();
   mainWindow = createWindow();
   gameSessions = new GameSessionManager(
     createGameViewFactory(mainWindow, gameViewBounds, grandLineSessionVault),
@@ -384,6 +397,7 @@ app.on("before-quit", () => {
   tray?.destroy();
   tray = undefined;
   gameSessions?.dispose();
+  channels?.dispose();
   void ubuntuPanel?.close().catch(() => {});
 });
 
