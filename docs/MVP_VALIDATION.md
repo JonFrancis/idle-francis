@@ -103,7 +103,7 @@ O resultado mostra redução de CPU durante a amostra em segundo plano. Não dem
 - O usuário confirmou que já testou o PokéIdle com sucesso; ainda falta verificar seus modos econômicos e o isolamento com várias contas reais, respeitando os limites entre todos os dispositivos.
 - Medir com a quantidade de contas realmente usada e comparar com o Windows.
 - Investigar uma forma autorizada de recuperar o login do Grand Line após reiniciar o aplicativo. A preferência estava desligada durante a medição de consumo; depois o usuário a habilitou.
-- **Última etapa operacional da sequência atual — issue #9:** testar o reboot completo do servidor depois das integrações e validações abertas (#6, #10 e #11). O proprietário adiou essa execução; nenhum reboot do sistema foi feito nesta atualização. A restauração após reiniciar apenas o serviço já foi confirmada acima.
+- **Última etapa operacional da sequência atual — issue #9:** testar o reboot completo do servidor depois das integrações e validações abertas (#6, #10 e #11). O proprietário adiou essa execução; nenhum reboot do sistema foi feito nesta atualização. Na #17, a restauração após reiniciar apenas o serviço foi confirmada para mAin, mas não para JaoFrango.
 
 ### Isolamento e persistência em Windows e Ubuntu
 
@@ -117,10 +117,12 @@ Após o usuário habilitar a restauração global, foi confirmado pelo painel qu
 
 O teste verifica o reinício do aplicativo, sem reiniciar o Ubuntu nem os outros serviços. O usuário confirmou que o Grand Line voltou **deslogado**. Em contraste, confirmou que Ctrl+R na conta aberta mantém o login. A análise do código público do jogo e dos nomes das chaves presentes na partição mostrou que ele guarda o token em `sessionStorage`, próprio da aba; a nova view após reinício não recebe esse token. O diagnóstico e os limites de uma possível correção estão em [grand-line-login-restoration.md](research/grand-line-login-restoration.md).
 
-### Preparação da restauração automática — ainda não validada no servidor
+### Preparação e implantação da restauração automática
 
 O proprietário confirmou que precisa de restauração automática após reiniciar o aplicativo. O código local usa `safeStorage` assíncrono do Electron com GNOME Secret Service, rejeita o backend `basic_text` e limita o token por conta e à origem HTTPS exata do jogo. O assistente administrativo `scripts/ubuntu/prepare-grand-line-keystore.sh` instala e configura o desbloqueio do keyring antes do serviço do app. Como o servidor não tem TPM, a chave host do systemd está no disco e acessível a root; a configuração automática não protege contra root ou leitura offline do disco.
 
 **Validação técnica e implantação — 7 de dezembro:** o proprietário executou o assistente pelo SSH. GNOME Keyring e `org.freedesktop.secrets` estão ativos; `idle-francis-keyring-unlock.service` está habilitado e ativo, e o drop-in ordena o Idle Francis depois do desbloqueio. A credencial cifrada está em modo 600. Implantei `/home/jonfrancis/idle-francis/releases/grand-line-keystore-76b913d`; os 33 testes, typecheck e os seis cenários do Electron real (três de carregamento e três de fechamento) passaram. O serviço ficou ativo, `/health` retornou `ready` e o painel exibiu 7/7 páginas sem falhas.
 
-**Estado de uso real:** a implantação reiniciou o serviço e encerrou as sessões abertas pela release anterior, que ainda não salvava tokens. Ainda não há logins capturados pelo vault novo. O proprietário precisa autenticar as duas contas pelo fluxo normal já na release nova; depois reinicio somente `idle-francis.service` e confirmo visualmente as duas contas autenticadas. O reboot completo do sistema permanece adiado até #10 e #11.
+**Validação real após novo login — 7 de dezembro:** o proprietário autenticou as duas contas pelo fluxo normal na release nova. Reiniciei somente `idle-francis.service`; o serviço voltou ativo, `/health` retornou `ready`, e o painel mostrou 7/7 páginas abertas sem falhas. Na visualização do jogo, mAin carregou o personagem no nível 97 após o reinício, confirmando a restauração dessa conta. JaoFrango abriu a página pública e, ao entrar no jogo, exibiu “FORA DE CAÇADA”, 0 XP e 0 berries; não foi possível confirmar a autenticação desta conta. Esses sinais são compatíveis com falha de restauração, mas precisam de confirmação após nova entrada. O estado de página aberta no painel não prova autenticação. Nenhum token foi lido ou registrado. O Ubuntu não foi reiniciado.
+
+**Próximo passo:** a issue #17 continua aberta para diagnosticar a diferença por conta e repetir a validação visual das duas contas após corrigir ou renovar a sessão de JaoFrango. O reboot completo do sistema permanece adiado até #10 e #11.
