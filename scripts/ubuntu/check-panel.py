@@ -8,6 +8,7 @@ import pathlib
 import re
 import socket
 import ssl
+import struct
 import subprocess
 import time
 from urllib.parse import parse_qs, urljoin, urlparse
@@ -20,17 +21,45 @@ context = ssl.create_default_context()
 def connect():
     return context.wrap_socket(socket.create_connection((address, 8443), timeout=10), server_hostname=host)
 
-def status():
+def get(path, headers=None):
     connection = http.client.HTTPSConnection(host, 8443, timeout=10, context=context)
     connection.sock = connect()
-    connection.request('GET', '/api/status')
+    connection.request('GET', path, headers=headers or {})
     response = connection.getresponse()
-    assert response.status == 200, response.status
-    result = json.loads(response.read())
+    result = response.status, response.headers, response.read()
     connection.close()
     return result
 
+def status():
+    code, _, payload = get('/api/status')
+    assert code == 200, code
+    return json.loads(payload)
+
 assert not status()['viewing'], 'Disconnect existing viewers before this test'
+page_code, _, page = get('/', {
+    'Sec-Fetch-Site': 'cross-site',
+    'Sec-Fetch-Mode': 'navigate',
+    'Sec-Fetch-Dest': 'document',
+})
+assert page_code == 200, page_code
+assert b'<link rel="manifest" href="/manifest.webmanifest"' in page
+manifest_code, manifest_headers, manifest_body = get('/manifest.webmanifest')
+assert manifest_code == 200, manifest_code
+assert manifest_headers.get_content_type() == 'application/manifest+json', manifest_headers.get('Content-Type')
+manifest = json.loads(manifest_body)
+assert manifest.get('id') == '/' and manifest.get('start_url') == '/', manifest
+assert manifest.get('display') == 'standalone', manifest
+assert manifest.get('prefer_related_applications') is False, manifest
+icons = {icon.get('sizes'): icon for icon in manifest.get('icons', [])}
+for size in (192, 512):
+    icon = icons.get(f'{size}x{size}')
+    assert icon and icon.get('type') == 'image/png' and icon.get('src', '').startswith('/'), icon
+    icon_code, icon_headers, image = get(icon['src'])
+    assert icon_code == 200, icon_code
+    assert icon_headers.get_content_type() == 'image/png', icon_headers.get('Content-Type')
+    assert image.startswith(b'\x89PNG\r\n\x1a\n'), f'Invalid PNG icon: {icon["src"]}'
+    assert struct.unpack('>II', image[16:24]) == (size, size), f'Unexpected icon dimensions: {icon["src"]}'
+assert 'maskable' in icons['512x512'].get('purpose', ''), icons['512x512']
 # Follow the viewer URL emitted by the panel instead of testing a separate hardcoded endpoint.
 panel_source = (pathlib.Path(__file__).resolve().parents[2] / 'src/panel/panel.js').read_text()
 viewer_path = re.search(r'byId\("desktop"\)\.src = "([^"]+)"', panel_source).group(1)
@@ -62,4 +91,4 @@ for _ in range(50):
     time.sleep(0.1)
 else:
     raise AssertionError('Disconnect did not return the app to background mode')
-print('PASS: private HTTPS authentication, WebSocket/VNC greeting and background after disconnect')
+print('PASS: private HTTPS, cross-site page navigation, install manifest/icons, WebSocket/VNC and background after disconnect')

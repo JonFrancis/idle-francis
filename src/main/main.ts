@@ -294,9 +294,12 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
     showMainWindow();
   }
   if (host === "ubuntu" && process.env.IDLE_FRANCIS_PANEL_ORIGIN) {
-    const assets = new Map<string, { contentType: string; body: string }>();
-    for (const [path, file, contentType] of [["/", "index.html", "text/html; charset=utf-8"], ["/panel.js", "panel.js", "text/javascript; charset=utf-8"], ["/panel.css", "panel.css", "text/css; charset=utf-8"]]) {
+    const assets = new Map<string, { contentType: string; body: string | Uint8Array }>();
+    for (const [path, file, contentType] of [["/", "index.html", "text/html; charset=utf-8"], ["/panel.js", "panel.js", "text/javascript; charset=utf-8"], ["/panel.css", "panel.css", "text/css; charset=utf-8"], ["/manifest.webmanifest", "manifest.webmanifest", "application/manifest+json; charset=utf-8"]]) {
       assets.set(path!, { contentType: contentType!, body: await readFile(join(app.getAppPath(), "src", "panel", file!), "utf8") });
+    }
+    for (const [path, file] of [["/icon-192.png", "icon-192.png"], ["/icon-512.png", "icon-512.png"]]) {
+      assets.set(path!, { contentType: "image/png", body: await readFile(join(app.getAppPath(), "src", "panel", file!)) });
     }
     ubuntuPanel = await startUbuntuPanel({
       port: Number(process.env.IDLE_FRANCIS_PANEL_PORT ?? "43178"),

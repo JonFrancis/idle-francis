@@ -1,5 +1,25 @@
 # Validação do MVP de jogos
 
+## T4 — Integração do PokéIdle (#5)
+
+**Implementação:** modos Cena, Otimizado, Economia e Ultra são configuráveis por conta; cada conta usa armazenamento próprio; o app limita quatro contas locais entre grupos e lembra que os limites publicados também incluem contas e dispositivos externos. O estado mostrado é o da sessão/página, não uma confirmação automática de login ou progresso.
+
+**Validação técnica já registrada:** `npm run test:account-storage` passou no Windows e no Ubuntu com contas fictícias, verificando isolamento e persistência. `npm run test:pokeidle-focus` passou no código atual e no pacote Windows atualizado. Os detalhes estão nas seções de isolamento e do pacote Windows abaixo; esses comandos não foram executados novamente nesta atualização.
+
+**Uso real confirmado:** no Ubuntu, alternar entre duas contas manteve Ultra Economia sem recarga visível, e o painel continuou mostrando 7/7 sessões abertas. O proprietário confirmou o resultado do pacote Windows e que o progresso continuou durante a observação noturna.
+
+**Resultado e pendências:** os critérios da integração foram atendidos. O limite de contas é imposto por instalação e não consegue somar automaticamente os usos no outro computador ou fora do Idle Francis; a interface informa essa limitação. A próxima issue aprovada na sequência é T5, Grand Line IdleVerse (#6).
+
+## Consulta móvel do Ubuntu — issue #15 — 6 de dezembro de 2026
+
+**Formato escolhido pelo proprietário:** C, “atenção primeiro”. O painel lista sessões paradas ou com falha no início, separa estados em transição e mostra as páginas abertas depois. Cada linha identifica conta e grupo. Uma nota explica que página aberta não confirma login nem progresso.
+
+**Implementação:** o painel mantém atualização automática a cada cinco segundos, mostra o horário da última atualização e mantém a conexão privada do Tailscale existente. Em largura de celular, esconde o botão de abrir o controle remoto para deixar a consulta de estado como fluxo principal. O Chrome Android recebe um manifesto instalável com nome, abertura em janela independente e ícones PNG 192×192 e 512×512; a identidade Tailscale continua obrigatória.
+
+**Validação técnica:** em 6 de dezembro, o deploy `mobile-install-20261206-05` passou por `npm test` (30 testes), typecheck e cenários Electron de carregamento e encerramento; os builds correspondentes também passaram. `check-panel.py` verificou pelo HTTPS privado a navegação inicial, o manifesto, os dois ícones e o WebSocket/VNC, além do retorno ao modo econômico. O serviço ficou ativo/habilitado e `/health` retornou `ready`.
+
+**Confirmação de uso real:** o proprietário abriu o painel no Chrome Android, instalou o atalho na tela inicial, confirmou que o ícone abre o painel e aprovou o resultado. A configuração Tailscale do celular estava correta; o bloqueio vinha da regra que recusava a navegação inicial vinda do link em outro app. Foi permitido apenas `GET /` como documento principal, mantendo a identidade exigida e os bloqueios para chamadas cross-site e iframes. Página aberta continua sem comprovar login ou progresso.
+
 ### Segundo plano e bandeja do Windows — implementação técnica de 4 de dezembro de 2026
 
 O Windows minimiza a janela normalmente e coloca as sessões em segundo plano. Fechar a janela a oculta na bandeja, sem destruir a view ou encerrar o processo. Clique no ícone ou escolha **Abrir Idle Francis** para voltar; **Sair** no menu encerra o app e as sessões. A interface explica esse comportamento junto às opções de inicialização. A saída por fechamento do Windows ou reinício do computador continua permitida.

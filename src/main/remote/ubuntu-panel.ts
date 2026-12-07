@@ -6,7 +6,7 @@ export interface UbuntuPanelOptions {
   origin: string;
   ownerLogin: string;
   desktopPort: number;
-  assets: ReadonlyMap<string, { contentType: string; body: string }>;
+  assets: ReadonlyMap<string, { contentType: string; body: string | Uint8Array }>;
   snapshot(): unknown;
   onViewingChanged(viewing: boolean): void;
 }
@@ -29,7 +29,10 @@ export async function startUbuntuPanel(options: UbuntuPanelOptions) {
       sendJson(response, 200, { status: "ready" });
       return;
     }
-    if (!authorized(request)) { sendJson(response, 403, { error: "Acesso restrito ao proprietário pelo Tailscale." }); return; }
+    const authorizationFailure = authorizationFailureReason(request);
+    if (authorizationFailure) {
+      sendJson(response, 403, { error: "Acesso restrito ao proprietário pelo Tailscale." }); return;
+    }
     if (request.method !== "GET" && request.method !== "HEAD") { sendJson(response, 405, { error: "Método não permitido." }); return; }
     const path = new URL(request.url ?? "/", publicOrigin).pathname;
     if (path === "/api/status") {
@@ -55,21 +58,34 @@ export async function startUbuntuPanel(options: UbuntuPanelOptions) {
     response.end(request.method === "HEAD" ? undefined : asset.body);
   });
 
-  function authorized(request: IncomingMessage): boolean {
-    if (stopping || !isLoopback(request.socket.remoteAddress)) return false;
+  function authorizationFailureReason(request: IncomingMessage): string | null {
+    if (stopping) return "server-stopping";
+    if (!isLoopback(request.socket.remoteAddress)) return "non-loopback";
     const host = request.headers.host;
     const localHost = `127.0.0.1:${request.socket.localPort}`;
-    if (host !== publicOrigin.host && host !== localHost) return false;
+    if (host !== publicOrigin.host && host !== localHost) return "host-mismatch";
     const login = request.headers["tailscale-user-login"];
-    if (typeof login !== "string" || login.toLowerCase() !== options.ownerLogin.trim().toLowerCase()) return false;
-    if (request.headers.origin && request.headers.origin !== publicOrigin.origin) return false;
-    if (request.headers["sec-fetch-site"] === "cross-site") return false;
-    return Boolean(request.url?.startsWith("/")) && !request.url?.startsWith("//");
+    if (typeof login !== "string") return "identity-missing";
+    if (login.toLowerCase() !== options.ownerLogin.trim().toLowerCase()) return "identity-mismatch";
+    if (request.headers.origin && request.headers.origin !== publicOrigin.origin) return "origin-mismatch";
+    const url = request.url;
+    if (!url || !url.startsWith("/") || url.startsWith("//")) return "invalid-path";
+    if (request.headers["sec-fetch-site"] === "cross-site") {
+      const topLevelPanelNavigation = request.method === "GET"
+        && request.headers["sec-fetch-mode"] === "navigate"
+        && request.headers["sec-fetch-dest"] === "document"
+        && new URL(url, publicOrigin).pathname === "/";
+      if (!topLevelPanelNavigation) return "cross-site-request";
+    }
+    return null;
   }
 
   server.on("upgrade", (request, socket, head) => {
-    if (!authorized(request) || request.headers.origin !== publicOrigin.origin
-      || new URL(request.url ?? "/", publicOrigin).pathname !== "/desktop/websockify") {
+    const authorizationFailure = authorizationFailureReason(request);
+    const websocketFailure = authorizationFailure
+      ?? (request.headers.origin !== publicOrigin.origin ? "websocket-origin-mismatch" : null)
+      ?? (new URL(request.url ?? "/", publicOrigin).pathname !== "/desktop/websockify" ? "websocket-path-mismatch" : null);
+    if (websocketFailure) {
       socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
       return;
     }

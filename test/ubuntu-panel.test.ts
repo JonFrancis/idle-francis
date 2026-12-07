@@ -27,13 +27,33 @@ test("opening the remote viewer resolves noVNC to the authorized WebSocket path"
   assert.equal(socket.host, viewer.host);
 });
 
-function get(port: number, path: string, headers: Record<string, string> = {}): Promise<{ status: number; body: string }> {
+test("the mobile panel includes a Chrome-installable manifest and correctly sized PNG icons", async () => {
+  const html = await readFile("src/panel/index.html", "utf8");
+  const manifest = JSON.parse(await readFile("src/panel/manifest.webmanifest", "utf8"));
+  assert.match(html, /<link rel="manifest" href="\/manifest\.webmanifest"/);
+  assert.equal(manifest.name, "Idle Francis · Painel Ubuntu");
+  assert.equal(manifest.short_name, "Idle Francis");
+  assert.equal(manifest.id, "/");
+  assert.equal(manifest.start_url, "/");
+  assert.equal(manifest.display, "standalone");
+  assert.equal(manifest.prefer_related_applications, false);
+  for (const size of [192, 512]) {
+    const icon = await readFile(`src/panel/icon-${size}.png`);
+    assert.equal(icon.readUInt32BE(16), size);
+    assert.equal(icon.readUInt32BE(20), size);
+    assert.ok(manifest.icons.some((entry: { src: string; sizes: string; type: string }) =>
+      entry.src === `/icon-${size}.png` && entry.sizes === `${size}x${size}` && entry.type === "image/png"));
+  }
+  assert.ok(manifest.icons.some((entry: { purpose?: string }) => entry.purpose?.includes("maskable")));
+});
+
+function get(port: number, path: string, headers: Record<string, string> = {}): Promise<{ status: number; body: string; contentType: string | undefined }> {
   return new Promise((resolve, reject) => {
     const req = request({ host: "127.0.0.1", port, path, headers }, response => {
       let body = "";
       response.setEncoding("utf8");
       response.on("data", chunk => { body += chunk; });
-      response.on("end", () => resolve({ status: response.statusCode ?? 0, body }));
+      response.on("end", () => resolve({ status: response.statusCode ?? 0, body, contentType: response.headers["content-type"] }));
     });
     req.on("error", reject);
     req.end();
@@ -41,8 +61,14 @@ function get(port: number, path: string, headers: Record<string, string> = {}): 
 }
 
 test("the Ubuntu panel only exposes local account status to the configured Tailscale owner", async () => {
+  const assets = new Map<string, { contentType: string; body: string | Uint8Array }>([
+    ["/", { contentType: "text/html", body: "<h1>Ubuntu</h1>" }],
+    ["/manifest.webmanifest", { contentType: "application/manifest+json; charset=utf-8", body: await readFile("src/panel/manifest.webmanifest", "utf8") }],
+    ["/icon-192.png", { contentType: "image/png", body: await readFile("src/panel/icon-192.png") }],
+    ["/icon-512.png", { contentType: "image/png", body: await readFile("src/panel/icon-512.png") }],
+  ]);
   const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: 6089,
-    assets: new Map([["/", { contentType: "text/html", body: "<h1>Ubuntu</h1>" }]]),
+    assets,
     snapshot: () => ({ host: "ubuntu", groups: [], sessions: [] }), onViewingChanged() {},
   });
   try {
@@ -53,6 +79,25 @@ test("the Ubuntu panel only exposes local account status to the configured Tails
     assert.equal((await get(address.port, "/api/status", { "tailscale-user-login": "someone@example.com" })).status, 403);
     assert.equal((await get(address.port, "/api/status", { ...ownerHeaders, origin: "https://untrusted.example" })).status, 403);
     assert.equal((await get(address.port, "/api/status", { ...ownerHeaders, host: "untrusted.example" })).status, 403);
+    const navigation = await get(address.port, "/", { ...ownerHeaders, "sec-fetch-site": "cross-site",
+      "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" });
+    assert.equal(navigation.status, 200);
+    assert.equal(navigation.body, "<h1>Ubuntu</h1>");
+    assert.equal((await get(address.port, "/api/status", { ...ownerHeaders, "sec-fetch-site": "cross-site",
+      "sec-fetch-mode": "cors", "sec-fetch-dest": "empty" })).status, 403);
+    assert.equal((await get(address.port, "/", { ...ownerHeaders, "sec-fetch-site": "cross-site",
+      "sec-fetch-mode": "navigate", "sec-fetch-dest": "iframe" })).status, 403);
+    assert.equal((await get(address.port, "/manifest.webmanifest")).status, 403);
+    const manifest = await get(address.port, "/manifest.webmanifest", ownerHeaders);
+    assert.equal(manifest.status, 200);
+    assert.equal(manifest.contentType, "application/manifest+json; charset=utf-8");
+    assert.equal(JSON.parse(manifest.body).display, "standalone");
+    for (const path of ["/icon-192.png", "/icon-512.png"]) {
+      const icon = await get(address.port, path, ownerHeaders);
+      assert.equal(icon.status, 200);
+      assert.equal(icon.contentType, "image/png");
+      assert.equal((await get(address.port, path)).status, 403);
+    }
     const status = await get(address.port, "/api/status", ownerHeaders);
     assert.equal(status.status, 200);
     assert.equal(JSON.parse(status.body).runtime.host, "ubuntu");

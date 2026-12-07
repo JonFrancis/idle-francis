@@ -3,15 +3,43 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#101319" />
+  <meta name="description" content="Painel privado do Idle Francis no Ubuntu." />
   <title>Idle Francis · Ubuntu</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="stylesheet" href="/panel.css" />
   <script src="/panel.js" defer></script>
 </head>
 <body>
   <header><div><p class="eyebrow">IDLE FRANCIS</p><h1>Seu Ubuntu</h1></div><span id="connection" class="badge">Conectando…</span></header>
   <main>
-    <section class="summary"><div><h2>Jogos em execução</h2><p id="summary">Buscando suas contas…</p></div><button id="connect" type="button">Abrir aplicativo</button></section>
-    <div id="groups" class="groups" aria-live="polite"></div>
+    <section class="summary">
+      <div class="summary-copy">
+        <p class="eyebrow">STATUS DO UBUNTU</p>
+        <h2>Visão das sessões</h2>
+        <p id="summary">Buscando suas contas…</p>
+        <p id="updated" class="updated">A atualização acontece a cada 5 segundos.</p>
+      </div>
+      <button id="connect" type="button">Abrir aplicativo</button>
+    </section>
+    <p class="status-note"><strong>Página aberta não confirma login ou progresso.</strong> O painel mostra somente o estado da sessão no Ubuntu.</p>
+    <section id="attention-section" class="status-section" hidden>
+      <div class="section-heading"><div><h2>Para conferir</h2><p id="attention-summary"></p></div><span id="attention-count" class="section-count"></span></div>
+      <div id="attention-list" class="session-list" aria-live="polite"></div>
+    </section>
+    <section id="transition-section" class="status-section" hidden>
+      <div class="section-heading"><div><h2>Em transição</h2><p>O estado da sessão está sendo atualizado.</p></div></div>
+      <div id="transition-list" class="session-list" aria-live="polite"></div>
+    </section>
+    <section id="running-section" class="status-section" hidden>
+      <div class="section-heading"><div><h2>Páginas abertas</h2><p>Essas páginas estão carregadas no aplicativo.</p></div><span id="running-count" class="section-count"></span></div>
+      <div id="running-list" class="session-list" aria-live="polite"></div>
+    </section>
+    <section id="empty-state" class="empty-state" hidden>
+      <h2>Nenhum grupo de jogo cadastrado</h2>
+      <p>Cadastre grupos e contas no aplicativo do Ubuntu para acompanhar as sessões aqui.</p>
+    </section>
     <section id="viewer" hidden>
       <div class="viewer-bar"><span>Idle Francis no Ubuntu</span><button id="disconnect" type="button">Fechar visualização</button></div>
       <iframe id="desktop" title="Controlar o Idle Francis no Ubuntu" allow="clipboard-read; clipboard-write; fullscreen" allowfullscreen></iframe>

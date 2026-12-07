@@ -5,19 +5,35 @@ header, main { max-width: 1500px; margin: auto; padding: 24px; }
 header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #2c3039; }
 .eyebrow { margin: 0; color: #c5a0f1; font-size: 11px; letter-spacing: .12em; }
 h1 { margin: 6px 0 0; font-size: 24px; }
-h2 { margin: 0 0 6px; font-size: 18px; }
+h2 { margin: 0; font-size: 18px; }
 p { color: #a6a6b5; margin: 0; line-height: 1.5; }
-.badge { font-size: 12px; padding: 7px 10px; border: 1px solid #435a49; border-radius: 20px; color: #a1e7bd; }
+.badge { font-size: 12px; padding: 7px 10px; border: 1px solid #435a49; border-radius: 20px; color: #a1e7bd; white-space: nowrap; }
 .summary, .viewer-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.summary { padding-bottom: 18px; border-bottom: 1px solid #2c3039; }
+.summary-copy { display: grid; gap: 5px; }
+.summary-copy h2 { font-size: 21px; }
+.updated { font-size: 11px; }
 button { cursor: pointer; border: 0; border-radius: 8px; padding: 10px 14px; font: inherit; font-size: 13px; color: #201629; background: #cba5fa; }
 button:disabled { cursor: wait; opacity: .55; }
-.groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 22px 0; }
-.group { padding: 16px; border: 1px solid #323640; border-radius: 12px; background: #171a21; }
-.group h3 { margin: 0 0 8px; font-size: 15px; }
-.count { color: #a1e7bd; font-size: 13px; }
-.accounts { display: grid; gap: 7px; margin-top: 12px; font-size: 12px; color: #b0adbd; }
-.account { display: flex; justify-content: space-between; gap: 10px; }
-.account span:last-child { color: #9494a4; }
+.status-note { margin: 16px 0 22px; padding: 13px 15px; border: 1px solid #4a4255; border-radius: 10px; background: #1e1b25; color: #c7c2d0; font-size: 13px; line-height: 1.5; }
+.status-note strong { color: #f0eafb; }
+.status-section { margin: 24px 0; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 10px; }
+.section-heading > div { display: grid; gap: 4px; }
+.section-heading p { font-size: 12px; }
+.section-count { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 999px; background: #2a2d38; color: #dad5e3; font-size: 12px; font-weight: 700; }
+.session-list { display: grid; gap: 8px; }
+.session-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 62px; padding: 11px 14px; border: 1px solid #323640; border-radius: 10px; background: #171a21; }
+.session-identity { display: grid; gap: 3px; min-width: 0; }
+.account-name { overflow: hidden; color: #f0edf5; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.group-name { overflow: hidden; color: #a6a6b5; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.status { flex: 0 0 auto; padding: 6px 9px; border-radius: 999px; background: #292d37; color: #cbc9d3; font-size: 11px; font-weight: 650; white-space: nowrap; }
+.status-running { background: #1d3027; color: #9be2b8; }
+.status-stopped { background: #352b21; color: #efc480; }
+.status-failed { background: #39242a; color: #f0a1a7; }
+.status-starting, .status-stopping { background: #252b3a; color: #b9c9f4; }
+.empty-state { margin: 20px 0; padding: 18px; border: 1px dashed #454451; border-radius: 12px; }
+.empty-state h2 { margin-bottom: 6px; }
 #viewer { overflow: hidden; border: 1px solid #323640; border-radius: 12px; background: #171a21; }
 .viewer-bar { padding: 10px 14px; font-size: 13px; }
 .viewer-bar button { background: #2a2d38; color: #d8d5e3; }
@@ -25,4 +41,17 @@ iframe { display: block; width: 100%; height: min(80vh, 930px); min-height: 480p
 .note { padding: 10px 14px; font-size: 12px; }
 #error { color: #ecacb3; margin-top: 15px; }
 [hidden] { display: none !important; }
-@media(max-width: 600px) { header, main { padding: 16px; } .summary { align-items: flex-start; flex-direction: column; } iframe { min-height: 400px; } }
+@media(max-width: 600px) {
+  header, main { padding: 16px; }
+  header { align-items: flex-start; }
+  h1 { font-size: 22px; }
+  .summary { align-items: flex-start; }
+  .summary-copy h2 { font-size: 19px; }
+  .status-note { margin: 14px 0 20px; font-size: 13px; }
+  .status-section { margin: 22px 0; }
+  .section-heading h2 { font-size: 16px; }
+  .session-row { gap: 8px; min-height: 58px; padding: 10px 11px; }
+  .status { padding: 6px 8px; font-size: 12px; }
+  #connect { display: none; }
+  iframe { min-height: 400px; }
+}
