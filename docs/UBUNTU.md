@@ -24,6 +24,8 @@ O modo de servidor não garante menor consumo por si só. Meça com os jogos rea
 
 Os assistentes `scripts/ubuntu/prepare-host.sh` e `connect-tailscale.sh` são executados pelo usuário, inclusive sudo e login. Instalados: Xvfb, xauth, x11vnc, noVNC, websockify e Tailscale. Linger habilitado para o serviço iniciar sem login interativo. Não fornecer senhas no chat.
 
+Para a restauração automática da autenticação do Grand Line, copie `scripts/ubuntu/prepare-grand-line-keystore.sh` para `~/idle-francis/admin/` e execute no servidor por `ssh -t eduterino-server bash ~/idle-francis/admin/prepare-grand-line-keystore.sh`. O assistente instala GNOME Keyring com sudo digitado diretamente no terminal SSH, cria uma credencial de desbloqueio aleatória protegida pelo systemd e ordena o serviço de desbloqueio antes de `idle-francis.service`. Ele não reinicia o aplicativo; implante a release que contém o suporte ao `safeStorage` depois de concluir a configuração. Como o servidor não tem TPM, a chave host do systemd fica no disco e é acessível a root: esse modo automático não protege contra root ou leitura offline do disco. A configuração e os limites estão registrados em [ADR 0003](adr/0003-restauracao-do-grand-line-com-keystore.md).
+
 `install-node.sh` instala Node com checksum oficial. Para esta CPU, o extrator nativo do instalador do Electron abortou com `Illegal instruction`. Use `install-electron.cjs`, que baixa o mesmo arquivo fixado, verifica os checksums do pacote Electron e extrai com `/usr/bin/unzip`.
 
 O sandbox do Electron é obrigatório. O auxiliar oficial 45.6.0 foi verificado e instalado pelo usuário em `/usr/local/lib/idle-francis/chrome-sandbox-45.6.0`, proprietário root, modo 4755. Cada release usa um link para esse arquivo. Não executar Electron como root nem usar `--no-sandbox`. Atualizar Electron pode exigir um novo auxiliar e autorização administrativa; não reutilizar silenciosamente outra versão. `prepare-sandbox.sh` é específico para a release/hash preparados nesta implantação.
@@ -40,7 +42,7 @@ O serviço usa `Restart=always`, porque deve retornar após uma saída inesperad
 
 ## Operação e validação
 
-Use `journalctl --user -u idle-francis.service` para logs. **Página aberta/Rodando** confirma carregamento, sem comprovar login, conexão contínua ou progresso. Falhas de carregamento ficam no estado local; não há reconexão periódica automática.
+Use `journalctl --user -u idle-francis.service` para logs. **Página aberta/Rodando** confirma carregamento, sem comprovar login, conexão contínua ou progresso. Falhas de carregamento ficam no estado local; não há reconexão periódica automática. O token Grand Line só é restaurado quando Electron `safeStorage` seleciona `gnome_libsecret` e confirma que a criptografia assíncrona funciona; sem isso, o app mantém o login manual.
 
 Verificado em 3 de dezembro de 2026 no servidor real:
 

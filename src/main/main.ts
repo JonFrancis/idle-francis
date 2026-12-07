@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, Tray } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, nativeImage, safeStorage, Tray } from "electron";
 import { execFile } from "node:child_process";
 import type { EventEmitter } from "node:events";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { hostLabel, identifyHost } from "./host-kind.js";
 import { bindGameViewLifetime, createGameViewFactory } from "./games/game-view-factory.js";
+import { GRAND_LINE_TOKEN_CHANNEL, GrandLineSessionVault } from "./games/grand-line-session-vault.js";
 import { GameLibrary } from "./games/game-library.js";
 import { GameSessionManager, type GameViewBounds } from "./games/game-session-manager.js";
 import { getGameIntegration, isPokeIdleMode } from "./games/integrations.js";
@@ -25,10 +26,12 @@ let mainWindow: BrowserWindow | undefined;
 let tray: Tray | undefined;
 let reportedGameBounds: GameViewBounds | undefined;
 let ubuntuPanel: Awaited<ReturnType<typeof startUbuntuPanel>> | undefined;
+let grandLineSessionVault: GrandLineSessionVault | undefined;
 let isQuitting = false;
 let showWindowWhenReady = false;
 const backgroundLaunch = process.env.IDLE_FRANCIS_BACKGROUND === "1";
 const execFileAsync = promisify(execFile);
+if (process.platform === "linux") app.commandLine.appendSwitch("password-store", "gnome-libsecret");
 app.setName("Idle Francis");
 if (process.env.IDLE_FRANCIS_DATA_DIR) app.setPath("userData", resolve(process.env.IDLE_FRANCIS_DATA_DIR));
 const ownsSingleInstance = app.requestSingleInstanceLock();
@@ -134,6 +137,12 @@ ipcMain.handle("runtime:snapshot", () => ({
   runtimeStatus: "ready",
 }));
 
+ipcMain.on(GRAND_LINE_TOKEN_CHANNEL, (event, accountId: unknown) => {
+  event.returnValue = typeof accountId === "string"
+    ? grandLineSessionVault?.tokenForDocument(event.sender.id, accountId, event.sender.getURL()) ?? null
+    : null;
+});
+
 ipcMain.handle("library:snapshot", () => ({
   groups: library.snapshot().map((group) => ({ ...group, integration: getGameIntegration(group.url) ?? null })),
   sessions: runtime.snapshot().sessions.map((session) => ({ ...session, accountId: session.id })),
@@ -177,6 +186,10 @@ ipcMain.handle("group:update", async (_event, id: string, name: string, url: str
     throw new Error("Feche as sessões deste grupo antes de mudar o endereço do jogo.");
   }
   const group = await library.updateGroup(id, name, url);
+  if (current && getGameIntegration(current.url)?.id === "grand-line-idleverse"
+    && getGameIntegration(group.url)?.id !== "grand-line-idleverse") {
+    for (const account of group.accounts) await grandLineSessionVault?.forgetToken(account.id);
+  }
   for (const account of group.accounts) {
     runtime.updateSession(definitionFor(group.name, account.name, account.id));
   }
@@ -188,6 +201,9 @@ ipcMain.handle("group:delete", async (_event, id: string) => {
   for (const account of group.accounts) {
     await runtime.stopSession(account.id);
     runtime.unregisterSession(account.id);
+    if (getGameIntegration(group.url)?.id === "grand-line-idleverse") {
+      await grandLineSessionVault?.forgetToken(account.id);
+    }
   }
   await library.deleteGroup(id);
 });
@@ -215,9 +231,13 @@ ipcMain.handle("account:set-background-mode", async (_event, groupId: string, ac
   return updated;
 });
 ipcMain.handle("account:delete", async (_event, groupId: string, accountId: string) => {
+  const { group } = findGameAccount(accountId);
   await runtime.stopSession(accountId);
   runtime.unregisterSession(accountId);
   await library.deleteAccount(groupId, accountId);
+  if (group.id === groupId && getGameIntegration(group.url)?.id === "grand-line-idleverse") {
+    await grandLineSessionVault?.forgetToken(accountId);
+  }
 });
 ipcMain.handle("account:start", (_event, groupId: string, accountId: string) => {
   const { group, account } = findGameAccount(accountId);
@@ -262,9 +282,27 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
   const appPreferences = await preferences.load();
   library = new GameLibrary(join(userData, "games.json"));
   await library.load();
+  if (host === "ubuntu") {
+    const grandLineAccountIds = library.snapshot()
+      .filter((group) => getGameIntegration(group.url)?.id === "grand-line-idleverse")
+      .flatMap((group) => group.accounts.map((account) => account.id));
+    const vault = new GrandLineSessionVault(join(userData, "secure-sessions", "grand-line"), safeStorage, process.platform);
+    let secretServiceReady = false;
+    try {
+      const { stdout } = await execFileAsync("busctl", ["--user", "list", "--no-pager"]);
+      secretServiceReady = stdout.split(/\r?\n/).some((line) => line.trimStart().startsWith("org.freedesktop.secrets "));
+    } catch {
+      // Manual login remains available if the user's Secret Service is not running.
+    }
+    if (secretServiceReady && await vault.initialize(grandLineAccountIds)) grandLineSessionVault = vault;
+    else console.warn("Grand Line session restoration is unavailable because the secure system key store is not ready.");
+  }
   createWindowsTray();
   mainWindow = createWindow();
-  gameSessions = new GameSessionManager(createGameViewFactory(mainWindow, gameViewBounds), (accountId) => runtime?.markStoppedExternally(accountId));
+  gameSessions = new GameSessionManager(
+    createGameViewFactory(mainWindow, gameViewBounds, grandLineSessionVault),
+    (accountId) => runtime?.markStoppedExternally(accountId),
+  );
   bindGameViewLifetime(mainWindow, gameSessions);
   gameSessions.setGlobalEconomy(backgroundLaunch || appPreferences.globalEconomy);
   gameSessions.setBackgrounded(backgroundLaunch || (host === "windows" && (!mainWindow.isVisible() || mainWindow.isMinimized())));

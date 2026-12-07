@@ -1,6 +1,8 @@
+import { join } from "node:path";
 import { BrowserWindow, WebContentsView, type WebContents } from "electron";
 import type { GameSessionManager, GameViewBounds, GameWindowFactory } from "./game-session-manager.js";
 import { getGameIntegration, isAllowedGameNavigation, isAllowedGamePopup, isPokeIdleMode } from "./integrations.js";
+import type { GrandLineSessionVault } from "./grand-line-session-vault.js";
 import { loadGamePage } from "./load-game-page.js";
 import { valorIdleAutoEnterScript } from "./valor-idle-auto-enter.js";
 
@@ -53,10 +55,15 @@ export function bindGameViewLifetime(owner: BrowserWindow, sessions: GameSession
   owner.once("closed", () => sessions.dispose());
 }
 
-export function createGameViewFactory(owner: BrowserWindow, getBounds: (window: BrowserWindow) => GameViewBounds): GameWindowFactory {
+export function createGameViewFactory(
+  owner: BrowserWindow,
+  getBounds: (window: BrowserWindow) => GameViewBounds,
+  grandLineSessionVault?: GrandLineSessionVault,
+): GameWindowFactory {
   return {
-    create({ partition, url, onClosed }) {
+    create({ accountId, partition, url, onClosed }) {
       if (owner.isDestroyed()) throw new Error("A janela do aplicativo já foi encerrada.");
+      const isGrandLine = getGameIntegration(url)?.id === "grand-line-idleverse";
       const view = new WebContentsView({
         webPreferences: {
           partition,
@@ -64,9 +71,14 @@ export function createGameViewFactory(owner: BrowserWindow, getBounds: (window: 
           nodeIntegration: false,
           sandbox: true,
           backgroundThrottling: true,
+          ...(isGrandLine && grandLineSessionVault ? {
+            preload: join(__dirname, "grand-line-session-preload.js"),
+            additionalArguments: [`--idle-francis-account-id=${accountId}`],
+          } : {}),
         },
       });
       const contents = view.webContents;
+      if (isGrandLine) grandLineSessionVault?.trackWebContents(contents, accountId);
       let attached = false;
       const isAlive = () => !owner.isDestroyed() && !contents.isDestroyed();
       const popups = new Set<BrowserWindow>();
