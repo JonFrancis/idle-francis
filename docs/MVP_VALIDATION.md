@@ -20,6 +20,16 @@
 
 **Confirmação de uso real:** o proprietário abriu o painel no Chrome Android, instalou o atalho na tela inicial, confirmou que o ícone abre o painel e aprovou o resultado. A configuração Tailscale do celular estava correta; o bloqueio vinha da regra que recusava a navegação inicial vinda do link em outro app. Foi permitido apenas `GET /` como documento principal, mantendo a identidade exigida e os bloqueios para chamadas cross-site e iframes. Página aberta continua sem comprovar login ou progresso.
 
+## T5 — Integração do Grand Line IdleVerse (#6) — 6 de dezembro de 2026
+
+**Reentrada:** depois da inicialização recente do serviço, a conta selecionada abriu a página inicial pública do Grand Line, sem autenticação. O proprietário fez o login pelo fluxo normal do jogo; nenhuma senha ou código foi lido ou registrado. A perda de autenticação ao recriar a sessão após reiniciar o aplicativo continua separada na issue #17.
+
+**Uso real no Ubuntu:** o painel mostrava as duas contas Grand Line abertas, economia global ligada, 7/7 páginas abertas e nenhuma sessão parada ou com falha. A tela do jogo confirmou uma conta autenticada no nível 96. Fechei a visualização remota para devolver as sessões ao segundo plano e à economia genérica. Após cerca de um minuto, o painel ainda mostrava 7/7 páginas e zero falhas; ao reabrir a visualização, a mesma conta continuava autenticada. O indicador `Abates/h` mudou de 646 para 647, mas é uma taxa, não um total acumulado; esta amostra curta não serve sozinha como prova de progresso acumulado. Fechei a visualização novamente ao terminar.
+
+**Resultado e limites:** a amostra confirma login real mantido enquanto a visualização do aplicativo fica fechada, com os outros grupos ainda abertos. Ela durou cerca de um minuto e não demonstra progresso acumulado por si só. A confirmação de progresso durante a noite feita pelo proprietário em 4–5 de dezembro permanece registrada na seção de observação noturna acima. Havia exatamente duas contas Grand Line configuradas nesta instalação, sem cadastrar conta nova. Os termos publicados limitam o uso a duas contas por pessoa e por IP e proíbem automação externa não autorizada ([regras consultadas](research/grand-line-idleverse.md)); a instalação aplica o limite local, e o uso externo continua sob contagem manual do proprietário. Não foi automatizada nenhuma ação do jogo nem aplicado modo específico: a economia do Idle Francis foi genérica.
+
+**Próximo passo:** #6 concluída. A recuperação da autenticação após reinício permanece pendente na #17; a validação geral do MVP continua na #11, com as dependências ainda abertas #7, #8 e #10.
+
 ### Segundo plano e bandeja do Windows — implementação técnica de 4 de dezembro de 2026
 
 O Windows minimiza a janela normalmente e coloca as sessões em segundo plano. Fechar a janela a oculta na bandeja, sem destruir a view ou encerrar o processo. Clique no ícone ou escolha **Abrir Idle Francis** para voltar; **Sair** no menu encerra o app e as sessões. A interface explica esse comportamento junto às opções de inicialização. A saída por fechamento do Windows ou reinício do computador continua permitida.
