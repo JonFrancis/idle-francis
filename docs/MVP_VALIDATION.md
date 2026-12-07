@@ -1,6 +1,6 @@
 # Validação do MVP de jogos
 
-## Twitch e Kick — issues #7 e #8 — implementação técnica de 7 de dezembro de 2026
+## Twitch e Kick — issues #7 e #8 — mínimo aceito para o MVP em 7 de dezembro de 2026
 
 **Decisão de produto:** o proprietário aprovou reproduzir a experiência atual do Idleterino em suas contas pessoais e aceitou o risco de sanções das plataformas. A decisão não constitui autorização da Twitch ou Kick.
 
@@ -16,7 +16,7 @@
 
 **Validação real em Windows — 7 de dezembro:** nos prints enviados pelo proprietário após a janela de 30 minutos, as contas da Twitch e da Kick apareciam conectadas e o painel indicava duas lives acompanhadas por plataforma. Na Twitch, os 17 saldos passaram de 197.622 para 198.118 (**+496 pontos**): Guaxilol1 +220 e FaturetoSL +276. Na Kick, 12 dos 17 canais aparecem nos prints; Biscoitao e dersin2k ganharam +70 cada, e o subtotal observado passou de 9.170 para 9.310 (**+140**). Os cinco canais Kick sem saldo final nos prints são clovaobengalalol, AxT, Yulla, FaturetoSL e cogu. O horário exato da captura final não aparece nas imagens. A comparação completa por canal e a leitura do código de prioridade estão em [TWITCH_KICK_GAINS_2026-12-07.md](TWITCH_KICK_GAINS_2026-12-07.md). Os prints confirmam login exibido e crédito de pontos durante o uso; não demonstram o instante simultâneo de cada crédito nem confirmam o limite máximo de lives.
 
-**Pendente:** fechar os saldos finais dos cinco canais Kick não mostrados e validar coleta de bônus, prioridade efetiva de assinaturas, rodízio, qualidade, limite de simultaneidade e uso real no Ubuntu. As issues #7/#8 e a validação geral #11 seguem abertas. Página aberta ou módulo iniciado não prova autenticação nem ganho de pontos; os prints de uso real confirmam apenas o que está descrito acima.
+**Aceite do proprietário — 7 de dezembro:** o proprietário confirmou que o mínimo necessário de Twitch e Kick está atendido e autorizou avançar. A amostra real do Windows registrou +496 na Twitch (17 canais) e +140 na Kick nos 12 canais visíveis. Os cinco saldos Kick sem leitura final continuam desconhecidos, portanto não há total final para os 17 canais; o proprietário aceitou essa lacuna para o mínimo atual. Ele pretende deixar as plataformas ligadas por uma semana e observar por conta própria. Esse período ainda não foi concluído nem validado aqui; é acompanhamento não bloqueante, e o proprietário avisará se surgir problema. As issues #7/#8 foram concluídas por aceite do proprietário. A próxima etapa do roadmap é a validação geral #11; o reboot do Ubuntu (#9) permanece depois dela.
 
 ### Atualização da lista de canais
 
@@ -50,7 +50,7 @@ Os módulos da Twitch e da Kick consultam a lista de parceiros no início e a ca
 
 **Confirmação de uso real:** o proprietário confirmou que o texto `aAAaa!@` apareceu corretamente no campo de nome do grupo pela visualização remota; o diálogo foi cancelado sem salvar grupo. As validações reais anteriores em #5/#6 também registram alternância entre contas PokéIdle e uso do painel para inspecionar contas Grand Line. O teste de teclado não acessou jogos, credenciais ou progresso.
 
-**Resultado:** #10 concluída. Status, acesso privado, abertura/alternância pela interface remota e entrada real pelo teclado foram confirmados. Encerrar sessões individuais permanece fora do escopo aprovado. As dependências Twitch/Kick (#7/#8) continuam abertas e precisam ser tratadas antes de liberar a validação geral #11. O reboot completo do Ubuntu (#9) segue como última etapa; o painel e o estado `running` não comprovam autenticação ou progresso dos jogos.
+**Resultado:** #10 concluída. Status, acesso privado, abertura/alternância pela interface remota e entrada real pelo teclado foram confirmados. Encerrar sessões individuais permanece fora do escopo aprovado. Twitch/Kick (#7/#8) foram aceitas pelo proprietário para o mínimo do MVP; a validação geral #11 pode avançar. O reboot completo do Ubuntu (#9) segue como última etapa; o painel e o estado `running` não comprovam autenticação ou progresso dos jogos.
 
 ## T5 — Integração do Grand Line IdleVerse (#6) — 6 de dezembro de 2026
 
@@ -62,7 +62,7 @@ Os módulos da Twitch e da Kick consultam a lista de parceiros no início e a ca
 
 **Resultado e limites:** a amostra confirma login real mantido enquanto a visualização do aplicativo fica fechada, com os outros grupos ainda abertos. Ela durou cerca de um minuto e não demonstra progresso acumulado por si só. A confirmação de progresso durante a noite feita pelo proprietário em 4–5 de dezembro permanece registrada na seção de observação noturna acima. Havia exatamente duas contas Grand Line configuradas nesta instalação, sem cadastrar conta nova. Os termos publicados limitam o uso a duas contas por pessoa e por IP e proíbem automação externa não autorizada ([regras consultadas](research/grand-line-idleverse.md)); a instalação aplica o limite local, e o uso externo continua sob contagem manual do proprietário. Não foi automatizada nenhuma ação do jogo nem aplicado modo específico: a economia do Idle Francis foi genérica.
 
-**Próximo passo:** #6 concluída. A recuperação da autenticação após reinício permanece pendente na #17; a validação geral do MVP continua na #11, com as dependências ainda abertas #7, #8 e #10.
+**Próximo passo:** #6 concluída. A recuperação da autenticação após reinício foi concluída separadamente na #17. Twitch/Kick (#7/#8) e painel (#10) estão aceitos; a próxima etapa é a validação geral #11, seguida do reboot completo #9.
 
 ### Segundo plano e bandeja do Windows — implementação técnica de 4 de dezembro de 2026
 

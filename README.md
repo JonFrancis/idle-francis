@@ -102,7 +102,7 @@ docs/          Especificação, decisões, pesquisas e validações
 - Adicionar exportação/importação da estrutura de jogos e contas, mantendo os logins locais.
 - Explorar extensões por grupo de jogo e outras integrações em etapas futuras.
 
-Twitch e Kick fazem parte do MVP; a implementação técnica está disponível e a validação de uso real continua nas issues #7 e #8. Veja o [roadmap](docs/ROADMAP.md) e acompanhe as tarefas nas [GitHub Issues](https://github.com/JonFrancis/idle-francis/issues).
+Twitch e Kick fazem parte do MVP; o proprietário aceitou o mínimo de uso real e as issues #7 e #8 foram concluídas. A validação geral do MVP continua na #11. Veja o [roadmap](docs/ROADMAP.md) e acompanhe as tarefas nas [GitHub Issues](https://github.com/JonFrancis/idle-francis/issues).
 
 ## Documentação
 
