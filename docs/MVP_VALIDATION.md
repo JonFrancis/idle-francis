@@ -91,7 +91,7 @@ O resultado mostra redução de CPU durante a amostra em segundo plano. Não dem
 - O usuário confirmou que já testou o PokéIdle com sucesso; ainda falta verificar seus modos econômicos e o isolamento com várias contas reais, respeitando os limites entre todos os dispositivos.
 - Medir com a quantidade de contas realmente usada e comparar com o Windows.
 - Investigar uma forma autorizada de recuperar o login do Grand Line após reiniciar o aplicativo. A preferência estava desligada durante a medição de consumo; depois o usuário a habilitou.
-- Testar o reboot completo do servidor em momento combinado; isso ainda não foi feito.
+- **Última etapa operacional da sequência atual — issue #9:** testar o reboot completo do servidor depois das integrações e validações abertas (#6, #10 e #11). O proprietário adiou essa execução; nenhum reboot do sistema foi feito nesta atualização. A restauração após reiniciar apenas o serviço já foi confirmada acima.
 
 ### Isolamento e persistência em Windows e Ubuntu
 

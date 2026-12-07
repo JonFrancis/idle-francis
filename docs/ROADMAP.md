@@ -10,14 +10,14 @@
 - PokéIdle no Windows: o proprietário confirmou que a recarga ao voltar para uma conta foi corrigida após atualizar o atalho (#14).
 - Restaurar todas as contas no Ubuntu quando a restauração global estiver ligada, nenhuma quando desligada, e controlá-las por um painel privado no Tailscale.
 - Oferecer no celular uma consulta simples do estado dos jogos no Ubuntu, usando acesso privado. **Concluído (#15):** formato C aprovado e legível no aparelho; painel instalado e aberto pelo atalho da tela inicial.
-- Conferir as sessões reais após uma noite de execução, testar o reboot completo do Ubuntu e decidir como tratar o login do Grand Line após reinício.
+- A observação de progresso durante a noite foi confirmada. A autenticação do Grand Line após reinício continua separada na issue #17; o reboot completo do Ubuntu (#9) fica para o fim da sequência atual de integração e validação.
 
 ## Progresso das issues do MVP de jogos
 
 - **Concluída — #5, T4: Integração do PokéIdle.** Modos por conta, limite local, sessões isoladas e validações técnicas e de uso real estão registrados em [MVP_VALIDATION.md](MVP_VALIDATION.md). O próximo ticket aprovado na sequência é **#6, T5: Integração do Grand Line IdleVerse**; a autenticação após reinício continua separada na issue #17 e depende de um keystore seguro no Ubuntu.
 - **Concluída — #15: Consulta móvel do estado no Ubuntu.** Formato C aprovado; instalação pelo Chrome Android e abertura do atalho confirmadas pelo proprietário. Testes técnicos e verificações HTTPS privadas passaram.
-- **Prioridade imediata — #9: validar reboot completo do Ubuntu.** A inicialização/restauração do app foi verificada; ainda falta confirmar que serviço, painel e sessões retornam após reiniciar o sistema.
-- **Próxima integração aprovada — #6, T5: Grand Line IdleVerse.** A validação geral do MVP (#11), o painel Ubuntu (#10) e a inicialização/restauração (#9) continuam como etapas do MVP; a restauração segura do login permanece separada na issue #17 e depende de um keystore do sistema.
+- **Próxima integração aprovada — #6, T5: Grand Line IdleVerse.** Depois dela, concluir o painel privado (#10) e a validação geral (#11).
+- **Última tarefa operacional da sequência — #9: reboot completo do Ubuntu.** O reinício do serviço do app já foi validado; ainda falta confirmar o boot do sistema e o retorno de serviço, painel e sessões. A pedido do proprietário, o reboot foi adiado e só deve acontecer depois de #6, #10 e #11. A restauração segura do login do Grand Line permanece separada na issue #17 e depende de um keystore do sistema.
 
 ## Twitch e Kick no MVP: pesquisa e decisão pendentes
 
