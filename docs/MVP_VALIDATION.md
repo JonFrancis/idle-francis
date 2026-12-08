@@ -1,5 +1,31 @@
 # Validação do MVP de jogos
 
+## Controle do computador ativo — issue #20 — implantado e exercitado em 7 de dezembro de 2026
+
+O serviço existente do Ubuntu mantém a autoridade única em `host-control.json`; Windows e painel privado consultam e atualizam o mesmo estado pelo Tailscale HTTPS. A troca passa por `stopping` e `starting`, e o destino só inicia depois da confirmação de parada da origem. Falta de conexão bloqueia novos inícios; se o destino estiver offline, a troca fica pendente. Uma troca explícita inicia todas as contas do destino, sem alterar a preferência aplicada em uma inicialização normal.
+
+Grupos, logins, cookies e dados de jogo continuam locais em cada computador. O Windows também usa cofre cifrado local do Grand Line. As instalações Windows atuais e novas iniciam ocultas no login por padrão; a configuração antiga é migrada uma vez e pode ser desligada pelo usuário.
+
+**Validação técnica local:** `npm test` passou (42/42), `npm run typecheck`, `node --check src/renderer/renderer.js`, `node --check src/panel/panel.js` e `git diff --check` passaram. `npm run package:windows -- --preview=host-control-20261207` gerou `release/host-control-20261207/Idle Francis-win32-x64`. O atalho da Área de Trabalho e a entrada de login do Windows apontam para esse pacote com `--background`.
+
+**Deploy Ubuntu:** `/home/jonfrancis/idle-francis/releases/host-control-20261207-01` foi aplicada pelo `scripts/ubuntu/deploy-release.sh`. O script passou os 42 testes, typecheck, três cenários `test:game-load` e três `test:game-shutdown`; o serviço permaneceu ativo e habilitado, `/health` retornou `ready` e `scripts/ubuntu/check-panel.py` passou, incluindo HTTPS privado, navegação entre origens, WebSocket/VNC e retorno ao segundo plano. O deploy encerrou com `Deployment healthy`.
+
+**Troca real de ida e volta:** antes da troca, o painel mostrava Ubuntu ativo e 6/6 sessões locais `running`. No perfil Windows instalado havia apenas `Conta Teste`, em `https://example.com/`, sem contas PokéIdle. A interface Windows solicitou Ubuntu → Windows; o painel confirmou `activeHost=windows`, as seis sessões Ubuntu paradas e sem falhas, e o app Windows exibiu a conta de teste. A volta Windows → Ubuntu foi solicitada pela mesma rota autenticada de controle do painel. Depois, o serviço confirmou `activeHost=ubuntu`, 6/6 sessões `running`, zero falhas e nenhum visualizador; a interface Windows atualizada mostrou Ubuntu ativo e `Conta Teste` parada. A execução foi uma troca real do protocolo, mas não usou credenciais Windows de jogos.
+
+**Confirmação de uso pelo proprietário — 7 de dezembro de 2026:** depois da implantação e do exercício real da troca, o proprietário confirmou que validou o funcionamento e que está tudo certo. Essa confirmação fecha a pendência de uso. O registro anterior da página de exemplo não era evidência de autenticação ou progresso por si só; este aceite vem da validação feita pelo proprietário.
+
+## Validação geral — issue #11 — concluída em 7 de dezembro de 2026
+
+O proprietário confirmou que validou todos os critérios da validação geral em Windows e Ubuntu e considera o MVP aprovado. A confirmação cobre a validação integrada descrita na issue #11; os registros técnicos e de uso real por componente permanecem nas seções abaixo. Não foram fornecidos números adicionais nesta confirmação. Se surgir algum bug durante o uso, ele será acompanhado como uma tarefa posterior e não impede o início de uso do MVP.
+
+## Reboot completo do Ubuntu — issue #9 — concluído em 7 de dezembro de 2026
+
+**Validação técnica do boot:** após o reboot feito pelo proprietário, a checagem por SSH encontrou `idle-francis.service` ativo e habilitado, `idle-francis-keyring-unlock.service` ativo e o endpoint local `/health` em `ready`. O painel foi aberto pelo proprietário.
+
+**Uso real confirmado pelo proprietário:** todas as sessões PokéIdle voltaram como estavam antes do reboot. A conta Grand Line continuou autenticada, sem exigir novo login, mas abriu na tela anterior à entrada no jogo. O proprietário clicou manualmente em **Jogar** para entrar.
+
+**Limite de escopo:** a inicialização do Ubuntu, o serviço e a restauração das sessões foram confirmados e a #9 está concluída. Clicar automaticamente em **Jogar** é uma ação dentro do Grand Line, separada da restauração da sessão. A solicitação ficou registrada na #19 para estudar as regras e a autorização aplicável e exigir ativação explícita por conta antes de qualquer implementação. Os termos oficiais proíbem automação externa não autorizada.
+
 ## Twitch e Kick — issues #7 e #8 — mínimo aceito para o MVP em 7 de dezembro de 2026
 
 **Decisão de produto:** o proprietário aprovou reproduzir a experiência atual do Idleterino em suas contas pessoais e aceitou o risco de sanções das plataformas. A decisão não constitui autorização da Twitch ou Kick.
@@ -16,11 +42,11 @@
 
 **Validação real em Windows — 7 de dezembro:** nos prints enviados pelo proprietário após a janela de 30 minutos, as contas da Twitch e da Kick apareciam conectadas e o painel indicava duas lives acompanhadas por plataforma. Na Twitch, os 17 saldos passaram de 197.622 para 198.118 (**+496 pontos**): Guaxilol1 +220 e FaturetoSL +276. Na Kick, 12 dos 17 canais aparecem nos prints; Biscoitao e dersin2k ganharam +70 cada, e o subtotal observado passou de 9.170 para 9.310 (**+140**). Os cinco canais Kick sem saldo final nos prints são clovaobengalalol, AxT, Yulla, FaturetoSL e cogu. O horário exato da captura final não aparece nas imagens. A comparação completa por canal e a leitura do código de prioridade estão em [TWITCH_KICK_GAINS_2026-12-07.md](TWITCH_KICK_GAINS_2026-12-07.md). Os prints confirmam login exibido e crédito de pontos durante o uso; não demonstram o instante simultâneo de cada crédito nem confirmam o limite máximo de lives.
 
-**Aceite do proprietário — 7 de dezembro:** o proprietário confirmou que o mínimo necessário de Twitch e Kick está atendido e autorizou avançar. A amostra real do Windows registrou +496 na Twitch (17 canais) e +140 na Kick nos 12 canais visíveis. Os cinco saldos Kick sem leitura final continuam desconhecidos, portanto não há total final para os 17 canais; o proprietário aceitou essa lacuna para o mínimo atual. Ele pretende deixar as plataformas ligadas por uma semana e observar por conta própria. Esse período ainda não foi concluído nem validado aqui; é acompanhamento não bloqueante, e o proprietário avisará se surgir problema. As issues #7/#8 foram concluídas por aceite do proprietário. A próxima etapa do roadmap é a validação geral #11; o reboot do Ubuntu (#9) permanece depois dela.
+**Aceite do proprietário — 7 de dezembro:** o proprietário confirmou que o mínimo necessário de Twitch e Kick está atendido. A amostra real do Windows registrou +496 na Twitch (17 canais) e +140 na Kick nos 12 canais visíveis. Os cinco saldos Kick sem leitura final continuam desconhecidos; o proprietário aceitou essa lacuna para o mínimo atual e confirmou que não há observação semanal pendente para fechar o MVP. As issues #7/#8 estão concluídas e não exigem acompanhamento adicional para o aceite atual.
 
 ### Atualização da lista de canais
 
-Os módulos da Twitch e da Kick consultam a lista de parceiros no início e a cada seis horas. A sincronização agora acompanha entradas e saídas, preserva canais adicionados manualmente e respeita canais removidos pelo usuário. Os canais oficiais de recompensas do PokéIdle continuam sendo reconciliados com a lista que o próprio jogo fornece durante a sessão. Uma revisão semanal foi agendada para segunda-feira às 9h (horário de Brasília), para conferir mudanças nas fontes públicas e registrar atualizações relevantes. O build e o pacote Windows separado `release/weekly-channel-list/Idle Francis-win32-x64` foram gerados com sucesso; o aplicativo que já estava aberto não foi substituído e a mudança ainda não foi validada com contas reais.
+Os módulos da Twitch e da Kick consultam a lista de parceiros no início e a cada seis horas. A sincronização agora acompanha entradas e saídas, preserva canais adicionados manualmente e respeita canais removidos pelo usuário. Os canais oficiais de recompensas do PokéIdle continuam sendo reconciliados com a lista que o próprio jogo fornece durante a sessão. Uma revisão semanal foi agendada para segunda-feira às 9h (horário de Brasília), para conferir mudanças nas fontes públicas e registrar atualizações relevantes. O build e o pacote Windows separado `release/weekly-channel-list/Idle Francis-win32-x64` foram gerados com sucesso. O aplicativo que já estava aberto não foi substituído e essa alteração ainda não foi validada com contas reais; ela é adicional ao mínimo aceito em #7/#8 e não reabre essas issues nem bloqueia o MVP.
 
 ## T4 — Integração do PokéIdle (#5)
 
@@ -50,7 +76,7 @@ Os módulos da Twitch e da Kick consultam a lista de parceiros no início e a ca
 
 **Confirmação de uso real:** o proprietário confirmou que o texto `aAAaa!@` apareceu corretamente no campo de nome do grupo pela visualização remota; o diálogo foi cancelado sem salvar grupo. As validações reais anteriores em #5/#6 também registram alternância entre contas PokéIdle e uso do painel para inspecionar contas Grand Line. O teste de teclado não acessou jogos, credenciais ou progresso.
 
-**Resultado:** #10 concluída. Status, acesso privado, abertura/alternância pela interface remota e entrada real pelo teclado foram confirmados. Encerrar sessões individuais permanece fora do escopo aprovado. Twitch/Kick (#7/#8) foram aceitas pelo proprietário para o mínimo do MVP; a validação geral #11 pode avançar. O reboot completo do Ubuntu (#9) segue como última etapa; o painel e o estado `running` não comprovam autenticação ou progresso dos jogos.
+**Resultado:** #10 concluída. Status, acesso privado, abertura/alternância pela interface remota e entrada real pelo teclado foram confirmados. Encerrar sessões individuais permanece fora do escopo aprovado. Twitch/Kick (#7/#8) e validação geral (#11) foram aceitas pelo proprietário. O reboot completo (#9) foi concluído depois desta validação; a entrada automática no Grand Line ficou separada para avaliação na #19. O painel e o estado `running` não comprovam autenticação ou progresso dos jogos.
 
 ## T5 — Integração do Grand Line IdleVerse (#6) — 6 de dezembro de 2026
 
@@ -129,13 +155,9 @@ Uma amostra intermediária com transição de visualização fechada para aberta
 
 O resultado mostra redução de CPU durante a amostra em segundo plano. Não demonstra progresso contínuo, estabilidade prolongada, comportamento com várias contas, consumo no Windows nem todos os modos econômicos. O estado `running` significa página carregada, sem verificar automaticamente o login ou o progresso. Não foram capturados campos, credenciais ou conteúdo da tela.
 
-### Próximas verificações
+### Estado das verificações — atualizado em 7 de dezembro
 
-- Observar conexão e progresso por um período prolongado; a primeira conferência manual de progresso foi aprovada.
-- O usuário confirmou que já testou o PokéIdle com sucesso; ainda falta verificar seus modos econômicos e o isolamento com várias contas reais, respeitando os limites entre todos os dispositivos.
-- Medir com a quantidade de contas realmente usada e comparar com o Windows.
-- Investigar uma forma autorizada de recuperar o login do Grand Line após reiniciar o aplicativo. A preferência estava desligada durante a medição de consumo; depois o usuário a habilitou.
-- **Última etapa operacional da sequência atual — issue #9:** testar o reboot completo do servidor depois das integrações e validações abertas (#6, #10 e #11). O proprietário adiou essa execução; nenhum reboot do sistema foi feito nesta atualização. Na #17, o proprietário confirmou manualmente as duas contas autenticadas após reiniciar apenas o serviço.
+A lista anterior registrava perguntas abertas em 3 de dezembro. As verificações por componente, a validação geral #11 e o reboot completo do Ubuntu #9 foram concluídos; o proprietário confirma que validou os critérios gerais em Windows e Ubuntu. A observação semanal de Twitch/Kick foi retirada do plano de fechamento. A entrada automática do Grand Line após a restauração permanece como estudo pós-MVP na #19.
 
 ### Isolamento e persistência em Windows e Ubuntu
 

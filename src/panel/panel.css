@@ -13,6 +13,13 @@ p { color: #a6a6b5; margin: 0; line-height: 1.5; }
 .summary-copy { display: grid; gap: 5px; }
 .summary-copy h2 { font-size: 21px; }
 .updated { font-size: 11px; }
+.host-control { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 18px 0; padding: 16px; border: 1px solid #353844; border-radius: 10px; background: #171a21; }
+.host-control-copy { display: grid; gap: 5px; min-width: 0; }
+.host-control-copy h2 { font-size: 17px; }
+.host-control-copy p { font-size: 12px; }
+.host-control-note { color: #c4b7d6; }
+.host-control-buttons { display: flex; flex: 0 0 auto; gap: 8px; }
+.host-control-buttons button[aria-pressed="true"] { color: #201629; background: #a6e2bd; }
 button { cursor: pointer; border: 0; border-radius: 8px; padding: 10px 14px; font: inherit; font-size: 13px; color: #201629; background: #cba5fa; }
 button:disabled { cursor: wait; opacity: .55; }
 .status-note { margin: 16px 0 22px; padding: 13px 15px; border: 1px solid #4a4255; border-radius: 10px; background: #1e1b25; color: #c7c2d0; font-size: 13px; line-height: 1.5; }
@@ -47,6 +54,8 @@ iframe { display: block; width: 100%; height: min(80vh, 930px); min-height: 480p
   h1 { font-size: 22px; }
   .summary { align-items: flex-start; }
   .summary-copy h2 { font-size: 19px; }
+  .host-control { align-items: stretch; flex-direction: column; }
+  .host-control-buttons button { flex: 1; }
   .status-note { margin: 14px 0 20px; font-size: 13px; }
   .status-section { margin: 22px 0; }
   .section-heading h2 { font-size: 16px; }

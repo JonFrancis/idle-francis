@@ -2,6 +2,8 @@ import { contextBridge, ipcRenderer } from "electron";
 
 contextBridge.exposeInMainWorld("idleFrancis", {
   getRuntimeSnapshot: () => ipcRenderer.invoke("runtime:snapshot"),
+  getHostControlSnapshot: () => ipcRenderer.invoke("host-control:snapshot"),
+  requestHostSwitch: (target: "windows" | "ubuntu") => ipcRenderer.invoke("host-control:switch", target),
   getLibrarySnapshot: () => ipcRenderer.invoke("library:snapshot"),
   getGameIntegration: (url: string) => ipcRenderer.invoke("integration:for-url", url),
   updateGameViewLayout: (bounds: { x: number; y: number; width: number; height: number }, occluded: boolean) =>

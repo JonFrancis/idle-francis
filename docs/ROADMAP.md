@@ -8,9 +8,9 @@
 - Rodar no Windows e Ubuntu, com configurações locais independentes.
 - Manter o processo do Idle Francis e as sessões ativos no Windows quando a janela estiver oculta. A falha de seleção após reabrir foi corrigida; a checagem técnica passou e o proprietário aprovou o resultado do pacote atualizado (#16, concluída).
 - PokéIdle no Windows: o proprietário confirmou que a recarga ao voltar para uma conta foi corrigida após atualizar o atalho (#14).
-- Restaurar todas as contas no Ubuntu quando a restauração global estiver ligada, nenhuma quando desligada, e controlá-las por um painel privado no Tailscale.
+- Restaurar as contas no Ubuntu quando a restauração global estiver ligada, nenhuma quando desligada, e controlá-las por um painel privado no Tailscale.
 - Oferecer no celular uma consulta simples do estado dos jogos no Ubuntu, usando acesso privado. **Concluído (#15):** formato C aprovado e legível no aparelho; painel instalado e aberto pelo atalho da tela inicial.
-- **Grand Line IdleVerse (#6):** a validação real foi concluída no Ubuntu em 6 de dezembro. Uma conta autenticada permaneceu conectada após cerca de um minuto em segundo plano; o painel continuou com 7/7 páginas abertas e nenhuma falha. O indicador `Abates/h` passou de 646 para 647, uma taxa e não um total acumulado; a confirmação de progresso noturno continua sendo a confirmação manual anterior do proprietário. Na issue #17, o keyring foi provisionado, a release do vault foi implantada e os testes técnicos passaram em 7 de dezembro. Após reiniciar o serviço, mAin apareceu no nível 97 e o proprietário confirmou manualmente as duas contas logadas. Evidência em [MVP_VALIDATION.md](MVP_VALIDATION.md). O reboot completo do Ubuntu (#9) segue para o fim da sequência.
+- **Grand Line IdleVerse (#6):** a validação real foi concluída no Ubuntu em 6 de dezembro. Uma conta autenticada permaneceu conectada após cerca de um minuto em segundo plano; o painel continuou com 7/7 páginas abertas e nenhuma falha. O indicador `Abates/h` passou de 646 para 647, uma taxa e não um total acumulado; a confirmação de progresso noturno continua sendo a confirmação manual anterior do proprietário. Na issue #17, o keyring foi provisionado, a release do vault foi implantada e os testes técnicos passaram em 7 de dezembro. Após reiniciar o serviço, mAin apareceu no nível 97 e o proprietário confirmou manualmente as duas contas logadas. No reboot completo de 7 de dezembro (#9), as sessões PokéIdle retornaram e o Grand Line permaneceu autenticado; foi necessário clicar manualmente em **Jogar**. Evidência em [MVP_VALIDATION.md](MVP_VALIDATION.md). A entrada automática após restauração está separada na #19, sujeita às regras do jogo.
 
 ## Progresso das issues do MVP de jogos
 
@@ -19,22 +19,70 @@
 - **Concluída — #6, T5: Integração do Grand Line IdleVerse.** Duas contas permanecem no limite local publicado; o isolamento e limite técnicos, a economia genérica e a amostra real de autenticação em segundo plano estão registrados em [MVP_VALIDATION.md](MVP_VALIDATION.md). A confirmação noturna de progresso é anterior e manual.
 - **Concluída — #17: Restauração do login do Grand Line.** O proprietário confirmou as duas contas logadas após reiniciar o serviço do aplicativo.
 - **Concluída — #10: Painel remoto do Ubuntu.** Em 7 de dezembro, acesso HTTPS privado, identidade e limite de rede passaram; `check-panel.py` validou manifesto, ícones, WebSocket/VNC e retorno ao segundo plano. O proprietário confirmou a abertura da janela e a entrada correta pelo teclado; as validações #5/#6 já registram alternância de contas pela instalação Ubuntu. O encerramento individual de sessões permanece fora do escopo aprovado. Evidências em [MVP_VALIDATION.md](MVP_VALIDATION.md).
-- **Concluídas — #7 e #8; próxima etapa — #11.** Em 7 de dezembro, o proprietário aceitou o mínimo atual de Twitch e Kick para o MVP. A amostra real no Windows registrou Twitch +496 em 17 canais e Kick +140 nos 12 canais visíveis; cinco saldos Kick finais não apareceram, e o proprietário aceitou essa lacuna. Ele fará por conta própria uma observação de uma semana; esse período ainda não aconteceu e não bloqueia o aceite atual. O app consulta parceiros a cada seis horas e canais oficiais conforme dados do PokéIdle; uma revisão semanal das fontes está agendada. O pacote local que reconcilia saídas de parceiros está pronto, mas a sessão já aberta continua na versão anterior e a nova versão ainda não foi validada em uso real. Evidência em [MVP_VALIDATION.md](MVP_VALIDATION.md). A validação geral #11 é agora o próximo passo; o reboot completo do Ubuntu (#9) continua para depois de #11.
-- **Última tarefa operacional da sequência — #9: reboot completo do Ubuntu.** O reboot completo ainda falta confirmar e só deve ocorrer depois da validação geral #11. A restauração das duas contas Grand Line após reiniciar somente o aplicativo foi confirmada pelo proprietário. O boot completo continua condicionado à conclusão de #11.
+- **Concluída — #11: Validação geral do MVP.** Em 7 de dezembro, o proprietário confirmou que validou os critérios previstos em Windows e Ubuntu e considera o conjunto aprovado. Se surgir algum bug durante o uso, ele será acompanhado depois da abertura do MVP. Registro em [MVP_VALIDATION.md](MVP_VALIDATION.md).
+- **Concluídas — #7 Twitch e #8 Kick.** O proprietário confirmou que não há observação semanal pendente para o MVP. Os saldos sem leitura final em cinco canais Kick foram aceitos para o mínimo atual. A revisão semanal das fontes de canais segue agendada. Uma atualização de reconciliação de parceiros foi gerada em pacote Windows separado e ainda não foi validada com contas reais; ela é adicional ao mínimo aceito e não reabre #7/#8.
+- **Concluída — #9: reboot completo do Ubuntu.** Em 7 de dezembro, o proprietário confirmou que todas as sessões PokéIdle voltaram como estavam e que a conta Grand Line permaneceu autenticada, embora tenha precisado clicar em **Jogar** para entrar. Após o boot, `idle-francis.service` estava ativo e habilitado, o serviço do keyring ativo e `/health` retornou `ready`; o proprietário abriu o painel. O clique automático é uma ação do jogo e segue para avaliação na #19, sem bloquear o fechamento do MVP. Evidência em [MVP_VALIDATION.md](MVP_VALIDATION.md).
 
-## Twitch e Kick no MVP: mínimo aceito; observação prolongada pelo proprietário
+## Twitch e Kick no MVP: mínimo concluído
 
-O proprietário voltou a considerar Twitch e Kick essenciais para começar a usar o aplicativo. O objetivo inclui reprodução econômica, pontos, bônus, prioridade de assinaturas e rodízio, tomando o Idleterino como referência de experiência. Veja as pesquisas com fontes oficiais:
+O proprietário confirmou que Twitch e Kick fazem parte do MVP e aceitou o mínimo atual para começar a usar o aplicativo. O escopo escolhido reproduz a experiência atual do Idleterino em suas contas pessoais; essa decisão define o escopo do produto. Veja as pesquisas com fontes oficiais:
 
 - [Regras e referência da Twitch](research/twitch-regras-e-referencia.md)
 - [Regras e referência da Kick](research/kick-regras-e-referencia.md)
 
-Em 7 de dezembro, o proprietário escolheu reproduzir o comportamento atual do Idleterino em suas contas pessoais e aceitou o risco de sanções das plataformas. Essa decisão define o escopo de produto, sem conceder autorização da Twitch ou Kick. Após os prints de uso real e o aceite explícito do mínimo necessário, as issues #7 e #8 foram concluídas. A observação de uma semana é uma verificação prolongada não bloqueante que o proprietário acompanhará; não há resultado dessa semana registrado ainda. O MVP completo permanece aberto para a validação geral #11, com o reboot do Ubuntu (#9) depois dela.
+Em 7 de dezembro, o proprietário aceitou o risco de sanções das plataformas. Essa decisão não constitui autorização da Twitch ou Kick. As issues #7 e #8 foram concluídas após os registros reais descritos em [MVP_VALIDATION.md](MVP_VALIDATION.md). Não há observação adicional de uma semana pendente para fechar o MVP.
 
-## Depois do MVP: extensões
+## Depois do MVP — prioridades por ordem
 
-Instalação e gerenciamento de extensões continuam no roadmap, após o fluxo principal de jogos e controle do Ubuntu.
+O reboot completo do Ubuntu (#9) e o controle do computador ativo (#20) estão concluídos. A próxima prioridade é a issue #21, sem bloqueio pendente.
 
-## Depois do MVP: copiar a estrutura dos jogos
+1. **Prioridade máxima — #21: modos econômicos por jogo.** Corrigir a seleção ineficaz dos modos do PokéIdle e configurar e validar modos para Grand Line IdleVerse e Valor Idle.
+2. **Mesma fase — extensões #12 e automações nativas #19.** Planejar e desenvolver as duas frentes em conjunto.
+3. **Melhorias de interface:** exibir o nível da conta PokéIdle abaixo do nome (#22) e estudar uma apresentação melhor para as abas Twitch (#23).
+4. **Exportar/importar estrutura — #13:** manter como melhoria separada das extensões e automações, sem transferir logins ou sessões.
 
-Exportar/importar grupos, URLs e nomes das contas para evitar recadastro. Cada instalação mantém suas preferências e seus logins independentes; a transferência não inclui cookies, tokens, senhas ou sessões autenticadas. Por enquanto, o login é feito separadamente em Windows e Ubuntu.
+### Concluída — #20: controle do computador ativo
+
+O serviço existente no Ubuntu é a autoridade única para escolher Windows ou Ubuntu. A origem confirma a parada antes de o destino iniciar; falha de rede bloqueia novos inícios e mantém a troca pendente quando o destino está offline. Grupos, logins e dados permanecem locais. Implementação, testes, deploy e troca de ida e volta foram concluídos. O proprietário confirmou que validou o uso e que está tudo certo. Evidências técnicas e de uso estão em [MVP_VALIDATION.md](MVP_VALIDATION.md).
+
+### #21 — modos econômicos por jogo
+
+- **PokéIdle:** investigar e corrigir a seleção dos modos econômicos, que hoje não produz o efeito esperado.
+- **Grand Line IdleVerse:** configurar e validar um modo econômico para o jogo; atualmente só há economia genérica.
+- **Valor Idle:** configurar e validar o modo econômico, que ainda não está configurado no app.
+
+### Extensões e automações nativas — mesma fase (#12 e #19)
+
+Instalar/gerenciar extensões por grupo e implementar automações dentro do Idle Francis na mesma fase pós-MVP. A automação nativa deve ter ativação própria por conta e não pode ser inferida apenas pela existência de uma integração.
+
+#### PokéIdle
+
+- **Resgate diário gratuito do Passe:** migrar para o Idle Francis o comportamento da extensão local já existente. A referência atual mantém ativação explícita por conta, agenda às 00:30 no horário local e resgata somente o Passe gratuito, sem VIP, compras ou gasto de gemas.
+- **Troca automática da Hunt:** usar a recomendação da extensão Barra Hunt para identificar a Hunt de melhor XP e trocar a Hunt da conta automaticamente quando ativada. Estudar como confirmar que a recomendação está atualizada e pertence à conta certa.
+- **Promoção semanal de Pokébolas:** avisar por conta se a compra de 1.000 Pokébolas da melhor qualidade por 5 diamantes azuis já foi feita naquela semana e mostrar quanto falta para a próxima elegibilidade. O escopo inicial é lembrete e contagem regressiva, sem compra automática; se o jogo não expuser a compra com segurança, permitir marcação manual.
+- **Atualizações do jogo:** verificar diariamente no fim do dia se há notas oficiais novas do PokéIdle e mostrar um resumo das mudanças e dos possíveis efeitos no Idle Francis. As atualizações costumam sair perto do meio-dia; horário exato e local do resumo ficam a definir.
+- **Abrir baús:** estudar a abertura automática dos baús que hoje exigem ação manual, identificando tipos, escolhas e condições antes de automatizar.
+
+#### Grand Line IdleVerse
+
+O proprietário solicitou retomar automaticamente o jogo após restaurar a sessão, clicando em **Jogar** quando essa tela aparecer. A ação está registrada na #19: os termos oficiais proíbem automação externa não autorizada; verificar a autorização para essa ação e prever ativação explícita por conta antes de implementar. A integração atual mantém sessões e usa economia genérica.
+
+#### Valor Idle
+
+Nenhuma automação nova definida. A entrada após restaurar uma sessão autenticada já foi tratada separadamente na #18.
+
+#### Outros jogos
+
+Adicionar uma seção para cada jogo identificado no catálogo do proprietário quando houver uma ideia para estudar.
+
+### #22 — Nível da conta PokéIdle
+
+Mostrar o nível abaixo do nome sem sair do Ultra Economia nem recarregar a sessão.
+
+### #23 — Abas Twitch
+
+Rever a apresentação visual das abas de Twitch. A direção visual fica para estudo e revisão do proprietário antes de implementar mudanças.
+
+### #13 — Exportar e importar a estrutura de jogos
+
+Exportar/importar grupos, URLs e nomes das contas sem copiar cookies, tokens, senhas ou sessões autenticadas. Cada instalação mantém suas preferências e seus logins independentes.

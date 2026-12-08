@@ -12,6 +12,8 @@ import { GameSessionManager, type GameViewBounds } from "./games/game-session-ma
 import { getGameIntegration, isPokeIdleMode } from "./games/integrations.js";
 import { AppPreferencesStore } from "./runtime/app-preferences.js";
 import { RuntimeCoordinator, type SessionDefinition } from "./runtime/runtime-coordinator.js";
+import { HostControlFileStore, UbuntuHostControlCoordinator, WindowsHostControlAgent, isHostKind, type HostControlActions, type HostControlStatus } from "./runtime/host-control.js";
+import { HttpHostControlClient } from "./runtime/remote-host-control.js";
 import { buildUbuntuUserService } from "./runtime/startup-manager.js";
 import { bindWindowsBackgroundBehavior } from "./runtime/windows-background.js";
 import { restoreGameSessions } from "./runtime/restore-game-sessions.js";
@@ -29,9 +31,11 @@ let reportedGameBounds: GameViewBounds | undefined;
 let ubuntuPanel: Awaited<ReturnType<typeof startUbuntuPanel>> | undefined;
 let grandLineSessionVault: GrandLineSessionVault | undefined;
 let channels: IdleterinoChannels | undefined;
+let ubuntuHostControl: UbuntuHostControlCoordinator | undefined;
+let windowsHostControl: WindowsHostControlAgent | undefined;
 let isQuitting = false;
 let showWindowWhenReady = false;
-const backgroundLaunch = process.env.IDLE_FRANCIS_BACKGROUND === "1";
+const backgroundLaunch = process.env.IDLE_FRANCIS_BACKGROUND === "1" || process.argv.includes("--background");
 const execFileAsync = promisify(execFile);
 const originalUserAgent = app.userAgentFallback;
 app.userAgentFallback = originalUserAgent.replace(/ (Electron|idle-francis|IdleFrancis)\/\S+/g, "");
@@ -53,6 +57,43 @@ function findGameAccount(accountId: string) {
     if (account) return { group, account };
   }
   throw new Error(`Game account ${accountId} not found`);
+}
+
+function currentHostControlStatus(): HostControlStatus {
+  if (host === "ubuntu") {
+    return ubuntuHostControl?.snapshot() ?? {
+      connected: false, activeHost: null, phase: "unknown", transition: null,
+      hosts: { ubuntu: true, windows: false }, error: "Carregando o controle do computador ativo…",
+    };
+  }
+  return windowsHostControl?.snapshot() ?? {
+    connected: false, activeHost: null, phase: "unknown", transition: null,
+    hosts: { ubuntu: false, windows: true }, error: "Conectando ao controle privado do Ubuntu…",
+  };
+}
+
+function canStartGameSessions(): boolean {
+  return host === "ubuntu"
+    ? ubuntuHostControl?.canStartSessions(host) === true
+    : windowsHostControl?.canStartSessions() === true;
+}
+
+function gameHostActions(): HostControlActions {
+  return {
+    async stopAllGameSessions() {
+      const accountIds = runtime.snapshot().sessions.map((session) => session.id);
+      const results = await Promise.allSettled(accountIds.map((id) => runtime.stopSession(id)));
+      const failed = results.flatMap((result, index) => result.status === "rejected" ? [accountIds[index]] : []);
+      const stillActive = runtime.snapshot().sessions.filter((session) => session.status !== "stopped");
+      if (failed.length > 0 || stillActive.length > 0) {
+        const names = [...new Set([...failed, ...stillActive.map((session) => session.id)])];
+        throw new Error(`Não foi possível confirmar a parada de ${names.length} conta(s).`);
+      }
+    },
+    async startAllGameSessions() {
+      await restoreGameSessions(true, library.snapshot(), (id) => runtime.startSession(id));
+    },
+  };
 }
 
 const GAME_VIEW_X = 286;
@@ -141,7 +182,19 @@ ipcMain.handle("runtime:snapshot", () => ({
   ...runtime.snapshot(),
   hostLabel: hostLabel(host),
   runtimeStatus: "ready",
+  hostControl: currentHostControlStatus(),
 }));
+
+ipcMain.handle("host-control:snapshot", () => currentHostControlStatus());
+ipcMain.handle("host-control:switch", async (_event, target: unknown) => {
+  if (!isHostKind(target)) throw new Error("Selecione Windows ou Ubuntu.");
+  if (host === "ubuntu") {
+    if (!ubuntuHostControl) throw new Error("O controle do computador ativo ainda não está pronto.");
+    return ubuntuHostControl.requestSwitch(target);
+  }
+  if (!windowsHostControl) throw new Error("O controle do computador ativo ainda não está pronto.");
+  return windowsHostControl.requestSwitch(target);
+});
 
 ipcMain.on(GRAND_LINE_TOKEN_CHANNEL, (event, accountId: unknown) => {
   event.returnValue = typeof accountId === "string"
@@ -249,6 +302,12 @@ ipcMain.handle("account:delete", async (_event, groupId: string, accountId: stri
 ipcMain.handle("account:start", (_event, groupId: string, accountId: string) => {
   const { group, account } = findGameAccount(accountId);
   if (group.id !== groupId) throw new Error("Account does not belong to this game group.");
+  if (gameSessions.status(accountId) !== "running" && !canStartGameSessions()) {
+    const status = currentHostControlStatus();
+    throw new Error(status.connected
+      ? "Este computador não é o computador ativo; as contas não serão abertas aqui."
+      : "Sem conexão com o controle privado do Ubuntu; as contas não serão abertas.");
+  }
   if (gameSessions.status(accountId) === "running") gameSessions.start(group.id, account, group.url);
   return runtime.startSession(accountId);
 });
@@ -258,7 +317,7 @@ async function setLaunchAtSystemStartup(enabled: boolean): Promise<void> {
     app.setLoginItemSettings({
       openAtLogin: enabled,
       path: process.execPath,
-      args: app.isPackaged ? [] : [`"${app.getAppPath()}"`],
+      args: enabled ? (app.isPackaged ? ["--background"] : [app.getAppPath(), "--background"]) : [],
     });
     return;
   }
@@ -285,26 +344,29 @@ async function setLaunchAtSystemStartup(enabled: boolean): Promise<void> {
 if (ownsSingleInstance) app.whenReady().then(async () => {
   const userData = app.getPath("userData");
   await mkdir(userData, { recursive: true });
-  preferences = new AppPreferencesStore(join(userData, "settings.json"));
+  preferences = new AppPreferencesStore(join(userData, "settings.json"), process.platform, host === "windows" && app.isPackaged);
   const appPreferences = await preferences.load();
+  if (host === "windows" && app.isPackaged) await setLaunchAtSystemStartup(appPreferences.launchAtSystemStartup);
   library = new GameLibrary(join(userData, "games.json"));
   await library.load();
-  if (host === "ubuntu") {
+  if (host === "ubuntu" || host === "windows") {
     const grandLineAccountIds = library.snapshot()
       .filter((group) => getGameIntegration(group.url)?.id === "grand-line-idleverse")
       .flatMap((group) => group.accounts.map((account) => account.id));
     const vault = new GrandLineSessionVault(join(userData, "secure-sessions", "grand-line"), safeStorage, process.platform);
-    let secretServiceReady = false;
-    try {
-      const { stdout } = await execFileAsync("busctl", ["--user", "list", "--no-pager"]);
-      secretServiceReady = stdout.split(/\r?\n/).some((line) => line.trimStart().startsWith("org.freedesktop.secrets "));
-    } catch {
-      // Manual login remains available if the user's Secret Service is not running.
+    let secureStorageReady = process.platform === "win32";
+    if (process.platform === "linux") {
+      try {
+        const { stdout } = await execFileAsync("busctl", ["--user", "list", "--no-pager"]);
+        secureStorageReady = stdout.split(/\r?\n/).some((line) => line.trimStart().startsWith("org.freedesktop.secrets "));
+      } catch {
+        // Manual login remains available if the user's Secret Service is not running.
+      }
     }
-    if (secretServiceReady && await vault.initialize(grandLineAccountIds)) {
+    if (secureStorageReady && await vault.initialize(grandLineAccountIds)) {
       grandLineSessionVault = vault;
       console.info("Grand Line secure session restoration is available.");
-    } else console.warn("Grand Line session restoration is unavailable because the secure system key store is not ready.");
+    } else console.warn("Grand Line session restoration is unavailable because secure storage is not ready.");
   }
   createWindowsTray();
   channels = new IdleterinoChannels(originalUserAgent, () => preferences.snapshot().launchAtSystemStartup, () => {
@@ -328,12 +390,12 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
       try {
         await gameSessions.waitUntilLoaded(account.id);
       } catch (error) {
-        gameSessions.stop(account.id);
+        await gameSessions.stop(account.id);
         throw error;
       }
     },
     async stop(session) {
-      gameSessions.stop(session.id);
+      await gameSessions.stop(session.id);
     },
   });
   for (const group of library.snapshot()) {
@@ -341,12 +403,23 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
       runtime.registerSession(definitionFor(group.name, account.name, account.id));
     }
   }
+  const hostActions = gameHostActions();
+  if (host === "ubuntu") {
+    ubuntuHostControl = new UbuntuHostControlCoordinator(
+      new HostControlFileStore(join(userData, "host-control.json")),
+      hostActions,
+    );
+  } else {
+    windowsHostControl = new WindowsHostControlAgent(new HttpHostControlClient(), hostActions, appPreferences.restoreGameSessions);
+  }
   await mainWindow.loadFile(join(app.getAppPath(), "src", "renderer", "index.html"));
   if (showWindowWhenReady) {
     showWindowWhenReady = false;
     showMainWindow();
   }
-  if (host === "ubuntu" && process.env.IDLE_FRANCIS_PANEL_ORIGIN) {
+  if (host === "ubuntu") {
+    if (!process.env.IDLE_FRANCIS_PANEL_ORIGIN) throw new Error("IDLE_FRANCIS_PANEL_ORIGIN é obrigatório no Ubuntu.");
+    await ubuntuHostControl!.initialize(appPreferences.restoreGameSessions);
     const assets = new Map<string, { contentType: string; body: string | Uint8Array }>();
     for (const [path, file, contentType] of [["/", "index.html", "text/html; charset=utf-8"], ["/panel.js", "panel.js", "text/javascript; charset=utf-8"], ["/panel.css", "panel.css", "text/css; charset=utf-8"], ["/manifest.webmanifest", "manifest.webmanifest", "application/manifest+json; charset=utf-8"]]) {
       assets.set(path!, { contentType: contentType!, body: await readFile(join(app.getAppPath(), "src", "panel", file!), "utf8") });
@@ -360,6 +433,7 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
       ownerLogin: process.env.IDLE_FRANCIS_PANEL_USER ?? "",
       desktopPort: Number(process.env.IDLE_FRANCIS_DESKTOP_PORT ?? "6089"),
       assets,
+      hostControl: ubuntuHostControl!,
       snapshot: () => ({ host, groups: library.snapshot(), sessions: runtime.snapshot().sessions, preferences: preferences.snapshot() }),
       onViewingChanged(viewing) {
         if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -370,8 +444,9 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
         } else mainWindow.hide();
       },
     });
+  } else {
+    void windowsHostControl!.start();
   }
-  await restoreGameSessions(appPreferences.restoreGameSessions, library.snapshot(), (id) => runtime.startSession(id));
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       mainWindow = createWindow();
@@ -397,6 +472,8 @@ app.on("before-quit", () => {
   tray?.destroy();
   tray = undefined;
   gameSessions?.dispose();
+  ubuntuHostControl?.stop();
+  windowsHostControl?.stop();
   channels?.dispose();
   void ubuntuPanel?.close().catch(() => {});
 });

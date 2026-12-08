@@ -15,6 +15,8 @@ let editingGroupId = null;
 let editingAccountId = null;
 let accountDialogGroupId = null;
 let globalEconomy = true;
+let localHost = null;
+let hostControlStatus = null;
 let lastViewLayout = "";
 let lastRenderedState = "";
 let latestRefresh = 0;
@@ -39,6 +41,46 @@ window.addEventListener("scroll", updateGameViewLayout, true);
 function showError(message) {
   byId("message-text").textContent = message instanceof Error ? message.message : String(message);
   messageDialog.showModal();
+}
+
+function hostLabel(host) {
+  return host === "windows" ? "Windows" : "Ubuntu";
+}
+
+function canOpenGameSessions() {
+  return Boolean(hostControlStatus?.connected && hostControlStatus.phase === "active"
+    && hostControlStatus.activeHost === localHost);
+}
+
+function renderHostControl() {
+  const summary = byId("host-control-summary");
+  const note = byId("host-control-note");
+  const status = hostControlStatus;
+  if (!status?.connected || !status.activeHost) {
+    summary.textContent = "Sem conexão com o controle privado do Ubuntu.";
+    note.textContent = status?.error || "As sessões não serão abertas até o controle responder.";
+  } else if (status.phase === "stopping" && status.transition) {
+    summary.textContent = `Parando as sessões no ${hostLabel(status.transition.fromHost)}…`;
+    note.textContent = status.hosts[status.transition.fromHost]
+      ? "O próximo computador só inicia depois da confirmação de parada."
+      : `Aguardando o ${hostLabel(status.transition.fromHost)} confirmar a parada; nenhum host novo iniciará.`;
+  } else if (status.phase === "starting" && status.transition) {
+    summary.textContent = `Computador selecionado: ${hostLabel(status.activeHost)}.`;
+    note.textContent = status.hosts[status.activeHost]
+      ? "As contas locais estão sendo abertas no computador selecionado."
+      : `Aguardando o Idle Francis no ${hostLabel(status.activeHost)} iniciar; nenhuma sessão está rodando.`;
+  } else {
+    summary.textContent = `Ativo: ${hostLabel(status.activeHost)}.`;
+    note.textContent = status.activeHost === localHost
+      ? "Este computador pode abrir as contas de jogo."
+      : "Este computador está inativo. As contas permanecem apenas nesta instalação.";
+  }
+
+  for (const button of document.querySelectorAll("[data-host-target]")) {
+    const target = button.dataset.hostTarget;
+    button.disabled = !status?.connected || status.phase !== "active" || target === status.activeHost;
+    button.setAttribute("aria-pressed", String(target === status?.activeHost));
+  }
 }
 
 function renderGroups() {
@@ -95,6 +137,7 @@ function renderAccounts(group) {
     identity.className = "account-identity";
     identity.setAttribute("aria-label", `${running ? "Selecionar" : "Abrir"} conta ${account.name}`);
     identity.setAttribute("aria-pressed", String(selected));
+    identity.disabled = !running && !canOpenGameSessions();
     identity.title = selected ? "Esta conta está em exibição" : running ? "Clique para selecionar esta conta" : "Clique para abrir esta conta";
     const icon = document.createElement("span");
     icon.className = "account-icon";
@@ -168,7 +211,7 @@ function renderAccounts(group) {
 
 function render() {
   requestAnimationFrame(updateGameViewLayout);
-  const state = JSON.stringify([groups, sessions, selectedGroupId, selectedAccountId, globalEconomy]);
+  const state = JSON.stringify([groups, sessions, selectedGroupId, selectedAccountId, globalEconomy, localHost, hostControlStatus]);
   if (state === lastRenderedState) return;
   lastRenderedState = state;
   const economyButton = byId("economy-toggle");
@@ -205,6 +248,9 @@ async function refresh() {
     ? "No Ubuntu Server, requer Xvfb e serviço do usuário com execução após o boot."
     : "No Windows, fechar oculta o app e mantém as sessões. Reabra pelo ícone da bandeja; use Sair ali para encerrar.";
   byId("host-name").textContent = runtime.hostLabel;
+  localHost = runtime.host;
+  hostControlStatus = runtime.hostControl ?? await window.idleFrancis.getHostControlSnapshot();
+  renderHostControl();
   groups = library.groups;
   sessions = library.sessions;
   selectedAccountId = library.selectedAccountId;
@@ -275,6 +321,19 @@ for (const button of document.querySelectorAll("[data-close-dialog]")) {
 
 byId("new-group").addEventListener("click", () => openGroupDialog());
 byId("open-channels").addEventListener("click", () => runAction(() => window.idleFrancis.openChannels()));
+for (const button of document.querySelectorAll("[data-host-target]")) {
+  button.addEventListener("click", () => runAction(async () => {
+    const target = button.dataset.hostTarget;
+    if (target !== "windows" && target !== "ubuntu") return;
+    if (target === hostControlStatus?.activeHost || !hostControlStatus?.connected) return;
+    const current = hostLabel(hostControlStatus.activeHost);
+    const next = hostLabel(target);
+    if (!window.confirm(`Trocar as sessões de ${current} para ${next}? O computador atual fechará as páginas de jogo antes de o destino abrir as contas. Se o destino estiver offline, as sessões aguardarão.`)) return;
+    hostControlStatus = await window.idleFrancis.requestHostSwitch(target);
+    renderHostControl();
+    await refresh();
+  }));
+}
 for (const [id, key] of [["launch-at-startup", "launchAtSystemStartup"], ["restore-sessions", "restoreGameSessions"]]) {
   byId(id).addEventListener("change", () => runAction(async () => {
     try {

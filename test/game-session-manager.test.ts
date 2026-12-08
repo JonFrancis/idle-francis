@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GameSessionManager, type GameWindowFactory, type GameWindowHandle } from "../src/main/games/game-session-manager.js";
 
-test("account sessions stay running while group focus hides them and global economy throttles inactive views", () => {
+test("account sessions stay running while group focus hides them and global economy throttles inactive views", async () => {
   const created: Array<{ accountId: string; groupId: string; partition: string; url: string }> = [];
   const handles = new Map<string, { visible: boolean; throttled: boolean; mode: string; handle: GameWindowHandle }>();
   const factory: GameWindowFactory = {
@@ -70,7 +70,7 @@ test("account sessions stay running while group focus hides them and global econ
   assert.equal(handles.get("account-2")?.throttled, false);
   assert.equal(handles.get("account-2")?.mode, "ultra");
 
-  sessions.stop("account-1");
+  await sessions.stop("account-1");
   assert.equal(sessions.selectedAccountId(), null);
   assert.equal(sessions.status("account-1"), "stopped");
   assert.equal(sessions.status("account-2"), "running");

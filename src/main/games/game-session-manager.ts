@@ -5,7 +5,7 @@ export interface GameWindowHandle {
   show(): void;
   hide(): void;
   focus(): void;
-  close(): void;
+  close(): void | Promise<void>;
   setBackgroundThrottling(enabled: boolean): void;
   setBounds(bounds: GameViewBounds): void;
   setGameMode(mode: string): void;
@@ -82,7 +82,7 @@ export class GameSessionManager {
     return { accountId: account.id, groupId, status: "running" };
   }
 
-  stop(accountId: string): GameSessionState {
+  async stop(accountId: string): Promise<GameSessionState> {
     const entry = this.#windows.get(accountId);
     this.#windows.delete(accountId);
     this.#backgroundModes.delete(accountId);
@@ -91,8 +91,9 @@ export class GameSessionManager {
       const fallback = [...this.#windows].find(([, candidate]) => candidate.groupId === entry.groupId)?.[0];
       if (fallback) this.#focusedByGroup.set(entry.groupId, fallback);
     }
-    entry?.handle.close();
+    const closed = entry?.handle.close();
     this.#applyVisibility();
+    await closed;
     return { accountId, groupId: entry?.groupId ?? "", status: "stopped" };
   }
 
@@ -105,7 +106,7 @@ export class GameSessionManager {
     this.#focusedByGroup.clear();
     this.#backgroundModes.clear();
     this.#selectedGroupId = null;
-    for (const entry of entries) entry.handle.close();
+    for (const entry of entries) void Promise.resolve(entry.handle.close()).catch(() => {});
   }
 
   status(accountId: string): GameSessionState["status"] {

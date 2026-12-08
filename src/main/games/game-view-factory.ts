@@ -111,6 +111,7 @@ export function createGameViewFactory(
       contents.on("did-finish-load", resumeValorIdle);
       const ready = loadGamePage(contents, url);
       void ready.catch(() => {});
+      let closePromise: Promise<void> | undefined;
 
       return {
         ready,
@@ -130,10 +131,20 @@ export function createGameViewFactory(
         },
         focus: () => { if (isAlive()) contents.focus(); },
         close: () => {
+          if (closePromise) return closePromise;
           for (const popup of popups) if (!popup.isDestroyed()) popup.destroy();
           if (attached && !owner.isDestroyed()) owner.contentView.removeChildView(view);
           attached = false;
-          if (!contents.isDestroyed()) contents.close({ waitForBeforeUnload: false });
+          if (contents.isDestroyed()) return Promise.resolve();
+          closePromise = new Promise<void>((resolve, reject) => {
+            contents.once("destroyed", resolve);
+            try { contents.close({ waitForBeforeUnload: false }); }
+            catch (error) {
+              contents.removeListener("destroyed", resolve);
+              reject(error);
+            }
+          });
+          return closePromise;
         },
         setBackgroundThrottling: (enabled) => { if (isAlive()) contents.setBackgroundThrottling(enabled); },
         setBounds: (bounds) => { if (isAlive()) view.setBounds(bounds); },

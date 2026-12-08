@@ -5,10 +5,28 @@ import { connect } from "node:net";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
-import { startUbuntuPanel } from "../src/main/remote/ubuntu-panel.js";
+import { startUbuntuPanel, type UbuntuPanelOptions } from "../src/main/remote/ubuntu-panel.js";
 
 const origin = "https://idle.example.ts.net";
 const ownerHeaders = { "tailscale-user-login": "owner@example.com" };
+
+function hostControlStub(): UbuntuPanelOptions["hostControl"] {
+  const status = {
+    connected: true,
+    activeHost: "ubuntu" as const,
+    phase: "active" as const,
+    transition: null,
+    hosts: { ubuntu: true, windows: false },
+    error: null,
+  };
+  return {
+    snapshot: () => status,
+    async requestSwitch() { return status; },
+    async pollWindows() { return status; },
+    async acknowledgeStopped() { return status; },
+    async acknowledgeStarted() { return status; },
+  };
+}
 
 test("opening the remote viewer resolves noVNC to the authorized WebSocket path", async () => {
   const elements = new Map<string, { click?: () => void; src?: string; hidden?: boolean; addEventListener(event: string, callback: () => void): void }>();
@@ -17,7 +35,7 @@ test("opening the remote viewer resolves noVNC to the authorized WebSocket path"
     return elements.get(id)!;
   }
   runInNewContext(await readFile("src/panel/panel.js", "utf8"), {
-    document: { getElementById: element }, fetch: () => new Promise(() => {}), setInterval() {},
+    document: { getElementById: element, querySelectorAll: () => [] }, fetch: () => new Promise(() => {}), setInterval() {},
   });
   element("connect").click!();
   const viewer = new URL(element("desktop").src!, `${origin}:8443`);
@@ -60,6 +78,22 @@ function get(port: number, path: string, headers: Record<string, string> = {}): 
   });
 }
 
+function postJson(port: number, path: string, body: unknown, headers: Record<string, string> = {}): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const req = request({
+      host: "127.0.0.1", port, path, method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+    }, response => {
+      let result = "";
+      response.setEncoding("utf8");
+      response.on("data", chunk => { result += chunk; });
+      response.on("end", () => resolve({ status: response.statusCode ?? 0, body: result }));
+    });
+    req.on("error", reject);
+    req.end(typeof body === "string" ? body : JSON.stringify(body));
+  });
+}
+
 test("the Ubuntu panel only exposes local account status to the configured Tailscale owner", async () => {
   const assets = new Map<string, { contentType: string; body: string | Uint8Array }>([
     ["/", { contentType: "text/html", body: "<h1>Ubuntu</h1>" }],
@@ -69,6 +103,7 @@ test("the Ubuntu panel only exposes local account status to the configured Tails
   ]);
   const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: 6089,
     assets,
+    hostControl: hostControlStub(),
     snapshot: () => ({ host: "ubuntu", groups: [], sessions: [] }), onViewingChanged() {},
   });
   try {
@@ -105,6 +140,55 @@ test("the Ubuntu panel only exposes local account status to the configured Tails
   } finally { await panel.close(); }
 });
 
+test("host-control routes require the panel owner and expose polling, switching and acknowledgements", async () => {
+  const calls: string[] = [];
+  const stub = hostControlStub();
+  const hostControl: UbuntuPanelOptions["hostControl"] = {
+    snapshot: stub.snapshot,
+    async requestSwitch(target) { calls.push(`switch:${target}`); return stub.snapshot(); },
+    async pollWindows() { calls.push("poll:windows"); return stub.snapshot(); },
+    async acknowledgeStopped(host, transitionId) { calls.push(`stopped:${host}:${transitionId}`); return stub.snapshot(); },
+    async acknowledgeStarted(host, transitionId) { calls.push(`started:${host}:${transitionId}`); return stub.snapshot(); },
+  };
+  const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: 6089,
+    assets: new Map(), hostControl, snapshot: () => ({}), onViewingChanged() {},
+  });
+  try {
+    const address = panel.address;
+    assert.ok(address && typeof address !== "string");
+    assert.equal((await get(address.port, "/api/host-control?host=windows")).status, 403);
+    assert.equal((await postJson(address.port, "/api/host-control/switch", { target: "windows" })).status, 403);
+    assert.equal((await postJson(address.port, "/api/host-control/switch", { target: "windows" }, {
+      ...ownerHeaders, "sec-fetch-site": "cross-site",
+    })).status, 403);
+
+    const invalidPoll = await get(address.port, "/api/host-control?host=ubuntu", ownerHeaders);
+    assert.equal(invalidPoll.status, 400);
+    const poll = await get(address.port, "/api/host-control?host=windows", ownerHeaders);
+    assert.equal(poll.status, 200);
+    assert.equal(JSON.parse(poll.body).activeHost, "ubuntu");
+
+    const switched = await postJson(address.port, "/api/host-control/switch", { target: "windows" }, ownerHeaders);
+    assert.equal(switched.status, 200);
+    assert.equal((await postJson(address.port, "/api/host-control/switch", { target: "mac" }, ownerHeaders)).status, 400);
+    assert.equal((await postJson(address.port, "/api/host-control/stopped", {
+      host: "ubuntu", transitionId: "transition-1",
+    }, ownerHeaders)).status, 400);
+    assert.equal((await postJson(address.port, "/api/host-control/stopped", {
+      host: "windows", transitionId: "transition-1",
+    }, ownerHeaders)).status, 200);
+    assert.equal((await postJson(address.port, "/api/host-control/started", {
+      host: "windows", transitionId: "transition-1",
+    }, ownerHeaders)).status, 200);
+    assert.equal((await postJson(address.port, "/api/host-control/switch", { target: "windows" }, {
+      ...ownerHeaders, "content-type": "text/plain",
+    })).status, 415);
+    assert.deepEqual(calls, [
+      "poll:windows", "switch:windows", "stopped:windows:transition-1", "started:windows:transition-1",
+    ]);
+  } finally { await panel.close(); }
+});
+
 test("desktop assets stay behind panel authorization and do not receive identity or cookies", async () => {
   let forwarded = 0;
   const desktop = createServer((req, res) => {
@@ -116,7 +200,7 @@ test("desktop assets stay behind panel authorization and do not receive identity
   const desktopAddress = desktop.address();
   assert.ok(desktopAddress && typeof desktopAddress !== "string");
   const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: desktopAddress.port,
-    assets: new Map(), snapshot: () => ({}), onViewingChanged() {},
+    assets: new Map(), hostControl: hostControlStub(), snapshot: () => ({}), onViewingChanged() {},
   });
   try {
     const address = panel.address;
@@ -146,7 +230,7 @@ test("an authorized desktop connection activates viewing and disconnect returns 
   const desktopAddress = desktop.address();
   assert.ok(desktopAddress && typeof desktopAddress !== "string");
   const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: desktopAddress.port,
-    assets: new Map(), snapshot: () => ({}), onViewingChanged(value) { changes.push(value); if (!value) disconnected(); },
+    assets: new Map(), hostControl: hostControlStub(), snapshot: () => ({}), onViewingChanged(value) { changes.push(value); if (!value) disconnected(); },
   });
   const address = panel.address;
   assert.ok(address && typeof address !== "string");

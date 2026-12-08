@@ -1,5 +1,6 @@
 import { createServer, request as proxyRequest, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
+import { isHostKind, type HostControlStatus, type UbuntuHostControlCoordinator } from "../runtime/host-control.js";
 
 export interface UbuntuPanelOptions {
   port: number;
@@ -7,6 +8,7 @@ export interface UbuntuPanelOptions {
   ownerLogin: string;
   desktopPort: number;
   assets: ReadonlyMap<string, { contentType: string; body: string | Uint8Array }>;
+  hostControl: Pick<UbuntuHostControlCoordinator, "snapshot" | "requestSwitch" | "pollWindows" | "acknowledgeStopped" | "acknowledgeStarted">;
   snapshot(): unknown;
   onViewingChanged(viewing: boolean): void;
 }
@@ -33,10 +35,23 @@ export async function startUbuntuPanel(options: UbuntuPanelOptions) {
     if (authorizationFailure) {
       sendJson(response, 403, { error: "Acesso restrito ao proprietário pelo Tailscale." }); return;
     }
+    const parsedUrl = new URL(request.url ?? "/", publicOrigin);
+    const path = parsedUrl.pathname;
+    if (path === "/api/host-control" && request.method === "GET") {
+      if (parsedUrl.searchParams.get("host") !== "windows") {
+        sendJson(response, 400, { error: "Computador inválido." }); return;
+      }
+      void options.hostControl.pollWindows().then((status) => sendJson(response, 200, status))
+        .catch(() => sendJson(response, 503, { error: "Controle do computador indisponível." }));
+      return;
+    }
+    if (path.startsWith("/api/host-control/") && request.method === "POST") {
+      void handleHostControlPost(request, response, path, options.hostControl);
+      return;
+    }
     if (request.method !== "GET" && request.method !== "HEAD") { sendJson(response, 405, { error: "Método não permitido." }); return; }
-    const path = new URL(request.url ?? "/", publicOrigin).pathname;
     if (path === "/api/status") {
-      sendJson(response, 200, { runtime: options.snapshot(), viewing: activeViewers.size > 0 });
+      sendJson(response, 200, { runtime: options.snapshot(), hostControl: options.hostControl.snapshot(), viewing: activeViewers.size > 0 });
       return;
     }
     if (path.startsWith("/desktop/")) {
@@ -144,6 +159,62 @@ export async function startUbuntuPanel(options: UbuntuPanelOptions) {
       await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     },
   };
+}
+
+async function handleHostControlPost(
+  request: IncomingMessage,
+  response: ServerResponse,
+  path: string,
+  hostControl: UbuntuPanelOptions["hostControl"],
+): Promise<void> {
+  if (!request.headers["content-type"]?.toLowerCase().startsWith("application/json")) {
+    sendJson(response, 415, { error: "Envie uma solicitação JSON." }); return;
+  }
+  try {
+    const body = await readJsonBody(request);
+    if (typeof body !== "object" || body === null) throw new Error("Corpo inválido.");
+    const values = body as Record<string, unknown>;
+    let status: HostControlStatus;
+    if (path === "/api/host-control/switch") {
+      if (!isHostKind(values.target)) { sendJson(response, 400, { error: "Computador inválido." }); return; }
+      status = await hostControl.requestSwitch(values.target);
+    } else if (path === "/api/host-control/stopped" || path === "/api/host-control/started") {
+      if (values.host !== "windows" || typeof values.transitionId !== "string" || values.transitionId.length > 80) {
+        sendJson(response, 400, { error: "Confirmação inválida." }); return;
+      }
+      status = path.endsWith("/stopped")
+        ? await hostControl.acknowledgeStopped("windows", values.transitionId)
+        : await hostControl.acknowledgeStarted("windows", values.transitionId);
+    } else {
+      sendJson(response, 404, { error: "Não encontrado." }); return;
+    }
+    sendJson(response, 200, status);
+  } catch (error) {
+    sendJson(response, 409, { error: error instanceof Error ? error.message : "A troca não foi concluída." });
+  }
+}
+
+function readJsonBody(request: IncomingMessage): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let tooLarge = false;
+    request.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > 4_096) {
+        tooLarge = true;
+        chunks.length = 0;
+        return;
+      }
+      if (!tooLarge) chunks.push(chunk);
+    });
+    request.once("end", () => {
+      if (tooLarge) { reject(new Error("Solicitação grande demais.")); return; }
+      try { resolve(JSON.parse(Buffer.concat(chunks).toString("utf8"))); }
+      catch { reject(new Error("JSON inválido.")); }
+    });
+    request.once("error", reject);
+  });
 }
 
 function isLoopback(address: string | undefined): boolean {

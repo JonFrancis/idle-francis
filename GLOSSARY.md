@@ -32,6 +32,14 @@ No Grand Line IdleVerse, a integração mantém grupos e sessões isoladas e apl
 O computador onde uma sessão está rodando: Windows ou Ubuntu.
 _Evitar_: servidor (ao falar do computador Windows)
 
+**Computador ativo**:
+O computador de execução escolhido para manter as sessões do Idle Francis em execução naquele momento. A escolha vale para a instalação inteira; desativar um computador não significa sair das contas nem remover a configuração local.
+_Evitar_: computador de execução (quando se refere ao host atualmente escolhido)
+
+**Troca de computador**:
+Operação confirmada que primeiro encerra e confirma as sessões no computador atual e só então permite que o destino abra as contas locais. Se um computador ou a autoridade Ubuntu estiver indisponível, a troca fica pendente e não inicia sessões no destino.
+_Evitar_: transferência de sessão (cookies e autenticação continuam locais)
+
 **Configuração local**:
 Os ajustes e grupos de jogo pertencentes a uma instalação do Idle Francis. As configurações do Windows e do Ubuntu são independentes.
 _Evitar_: configuração sincronizada
