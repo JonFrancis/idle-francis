@@ -134,12 +134,6 @@ export class GameSessionManager {
     return entry.handle.claimPokeIdlePass(accountId === this.selectedAccountId());
   }
 
-  setPokeIdleXpHuntAutomation(accountId: string, enabled: boolean): void {
-    const entry = this.#windows.get(accountId);
-    if (!entry?.isPokeIdle) return;
-    entry.handle.setPokeIdleXpHuntAutomation?.(enabled);
-  }
-
   selectGroup(groupId: string): void {
     this.#selectedGroupId = groupId;
     this.#applyVisibility();

@@ -496,7 +496,6 @@ ipcMain.handle("account:set-auto-xp-hunt", async (_event, groupId: unknown, acco
     throw new Error("A troca automática de Hunt só está disponível em contas PokéIdle.");
   }
   const updated = await library.setAutoXpHunt(groupId, accountId, enabled);
-  gameSessions.setPokeIdleXpHuntAutomation(accountId, enabled);
   return updated;
 });
 ipcMain.handle("account:delete", async (_event, groupId: string, accountId: string) => {

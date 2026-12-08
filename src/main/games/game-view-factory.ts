@@ -127,6 +127,7 @@ export function createGameViewFactory(
     create({ accountId, groupId, partition, url, onClosed }) {
       if (owner.isDestroyed()) throw new Error("A janela do aplicativo já foi encerrada.");
       const isGrandLine = getGameIntegration(url)?.id === "grand-line-idleverse";
+      const isPokeIdle = getGameIntegration(url)?.id === "pokeidle";
       const view = new WebContentsView({
         webPreferences: {
           partition,
@@ -134,6 +135,10 @@ export function createGameViewFactory(
           nodeIntegration: false,
           sandbox: true,
           backgroundThrottling: true,
+          ...(isPokeIdle ? {
+            preload: join(__dirname, "pokeidle-automation-preload.js"),
+            additionalArguments: [`--idle-francis-group-id=${groupId}`, `--idle-francis-account-id=${accountId}`],
+          } : {}),
           ...(isGrandLine && grandLineSessionVault ? {
             preload: join(__dirname, "grand-line-session-preload.js"),
             additionalArguments: [`--idle-francis-account-id=${accountId}`],
@@ -189,8 +194,8 @@ export function createGameViewFactory(
         const group = findGroup?.(groupId);
         const extensionEnabled = group?.extensionIds?.includes(POKEIDLE_HUNT_EXTENSION_ID) ?? false;
         const shouldRun = enabled && extensionEnabled;
-        if (!shouldRun && !pokeIdleXpHuntAutomationInjected) return;
-        pokeIdleXpHuntAutomationInjected = shouldRun;
+        if (!extensionEnabled && !pokeIdleXpHuntAutomationInjected) return;
+        pokeIdleXpHuntAutomationInjected = extensionEnabled;
         void contents.executeJavaScript(pokeIdleXpHuntAutomationScript(shouldRun)).catch(() => {});
       };
       view.setBackgroundColor("#101319");

@@ -2,15 +2,22 @@
 export function pokeIdleXpHuntAutomationScript(enabled: boolean): string {
   return `(() => {
     const key = "__idleFrancisPokeIdleXpHunt";
+    const preferenceKey = "idle-francis:auto-xp-hunt-enabled";
     const previous = window[key];
     previous?.dispose?.();
+    let storedEnabled = null;
+    try { storedEnabled = window.localStorage.getItem(preferenceKey); } catch { /* use the account default */ }
+    const initialEnabled = storedEnabled === "true" ? true
+      : storedEnabled === "false" ? false
+        : ${JSON.stringify(enabled)};
     const state = {
-      enabled: ${JSON.stringify(enabled)},
+      enabled: initialEnabled,
       subscriptions: [],
       evaluationTimer: 0,
       retryTimer: 0,
       periodicTimer: 0,
       evaluating: false,
+      bound: false,
       rerun: false,
       generation: 0,
       lastEvaluationAt: 0,
@@ -24,6 +31,14 @@ export function pokeIdleXpHuntAutomationScript(enabled: boolean): string {
       mapOpenedAt: 0,
       setupAttempts: 0,
       retryEvaluationAfter: 0,
+      domObserver: null,
+      resizeObserver: null,
+      resizeObserverTarget: null,
+      resizeHandler: null,
+      toggleObserverFrame: 0,
+      toggle: null,
+      toggleInput: null,
+      toggleStyle: null,
       disposed: false,
     };
     window[key] = state;
@@ -49,6 +64,8 @@ export function pokeIdleXpHuntAutomationScript(enabled: boolean): string {
       state.retryTimer = window.setTimeout(() => {
         state.retryTimer = 0;
         if (state.pending) void attemptSwitch();
+        else if (state.enabled && state.bound) scheduleEvaluation(0);
+        else if (state.enabled) bind();
       }, delay);
     };
     const closeOwnedMap = () => {
@@ -60,21 +77,37 @@ export function pokeIdleXpHuntAutomationScript(enabled: boolean): string {
       state.changedMapMode = false;
       state.previousMapMode = "";
     };
-    const dispose = () => {
-      if (state.disposed) return;
-      state.disposed = true;
+    const stopAutomation = () => {
       clearTimer("evaluationTimer");
       clearTimer("retryTimer");
       if (state.periodicTimer) window.clearInterval(state.periodicTimer);
       state.periodicTimer = 0;
+      state.generation += 1;
+      state.evaluating = false;
+      state.rerun = false;
+      state.bound = false;
+      state.pending = null;
       for (const unsubscribe of state.subscriptions) {
         try { unsubscribe?.(); } catch { /* the extension may already have unloaded */ }
       }
       state.subscriptions.length = 0;
       closeOwnedMap();
     };
+    const dispose = () => {
+      if (state.disposed) return;
+      state.disposed = true;
+      stopAutomation();
+      state.domObserver?.disconnect();
+      state.resizeObserver?.disconnect();
+      if (state.resizeHandler) window.removeEventListener("resize", state.resizeHandler);
+      if (state.toggleObserverFrame) window.cancelAnimationFrame(state.toggleObserverFrame);
+      document.querySelector(".pih-btn.pih-barra")?.classList.remove("idle-francis-xp-hunt-with-toggle");
+      state.toggle?.remove();
+      state.toggleStyle?.remove();
+      state.toggle = null;
+      state.toggleInput = null;
+    };
     state.dispose = dispose;
-    if (!state.enabled) return true;
 
     const snapshot = (eu, pokemon) => JSON.stringify([
       eu?.huntSlug ?? null,
@@ -188,6 +221,99 @@ export function pokeIdleXpHuntAutomationScript(enabled: boolean): string {
       listButton.click();
       scheduleRetry(500);
       return false;
+    };
+    const updateToggleTitle = () => {
+      if (!state.toggle || !state.toggleInput) return;
+      state.toggleInput.checked = state.enabled;
+      state.toggle.title = state.enabled
+        ? "Desativar a troca automática para a Hunt de melhor XP"
+        : "Ativar a troca automática para a Hunt de melhor XP";
+    };
+    const persistEnabled = (enabled) => {
+      state.enabled = enabled;
+      try { window.localStorage.setItem(preferenceKey, String(enabled)); } catch { /* keep the current session preference */ }
+      updateToggleTitle();
+      if (enabled) {
+        state.setupAttempts = 0;
+        bind();
+      } else {
+        stopAutomation();
+      }
+      const bridge = window.idleFrancisPokeIdleAutomation;
+      if (typeof bridge?.setEnabled === "function") {
+        Promise.resolve(bridge.setEnabled(enabled)).catch((error) => {
+          state.lastError = String(error?.message ?? error);
+        });
+      }
+    };
+    const installToggleStyle = () => {
+      if (state.toggleStyle?.isConnected) return;
+      const style = document.createElement("style");
+      style.id = "idle-francis-xp-hunt-toggle-style";
+      style.textContent = [
+        ".pih-btn.pih-barra.idle-francis-xp-hunt-with-toggle { display: inline-block !important; margin: 0 0 8px 0 !important; vertical-align: middle; }",
+        ".pih-btn.idle-francis-xp-hunt-toggle { display: inline-flex; box-sizing: border-box; width: 22px; height: 22px; align-items: center; justify-content: center; margin: 0 6px 8px 0; padding: 0; vertical-align: middle; }",
+        ".idle-francis-xp-hunt-toggle input { appearance: none; position: relative; box-sizing: border-box; width: 13px; height: 13px; margin: 0; padding: 0; border: 1px solid var(--mad-linha, #480e1e); border-radius: 3px; background: rgba(255,255,255,.45); cursor: pointer; }",
+        ".idle-francis-xp-hunt-toggle input::after { content: ''; position: absolute; top: 1px; left: 3px; width: 4px; height: 7px; border-right: 2px solid #000; border-bottom: 2px solid #000; opacity: 0; transform: rotate(45deg); }",
+        ".idle-francis-xp-hunt-toggle input:checked::after { opacity: 1; }",
+        ".idle-francis-xp-hunt-toggle input:focus-visible { outline: 2px solid var(--mad-luz, #f1d3b7); outline-offset: 2px; }",
+      ].join("\\n");
+      (document.head ?? document.documentElement).append(style);
+      state.toggleStyle = style;
+    };
+    const mountToggle = () => {
+      const button = document.querySelector("#p-ativo .pih-btn.pih-barra, .pih-btn.pih-barra");
+      if (!button?.parentElement) return false;
+      installToggleStyle();
+      if (!state.toggle) {
+        const label = document.createElement("label");
+        label.className = "pih-btn idle-francis-xp-hunt-toggle";
+        label.title = "Troca automática para a Hunt de melhor XP";
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.setAttribute("aria-label", "Troca automática para a Hunt de melhor XP");
+        input.addEventListener("click", (event) => event.stopPropagation());
+        input.addEventListener("change", () => persistEnabled(input.checked));
+        label.addEventListener("click", (event) => event.stopPropagation());
+        label.append(input);
+        state.toggle = label;
+        state.toggleInput = input;
+      }
+      const parent = button.parentElement;
+      if (state.toggle.parentElement !== parent || state.toggle.nextElementSibling !== button) {
+        parent.insertBefore(state.toggle, button);
+      }
+      button.classList.add("idle-francis-xp-hunt-with-toggle");
+      const buttonWidth = button.getBoundingClientRect().width || parent.clientWidth * 0.55;
+      const leftMargin = Math.max(0, Math.floor((parent.clientWidth - buttonWidth - 28) / 2));
+      state.toggle.style.marginLeft = String(leftMargin) + "px";
+      updateToggleTitle();
+      if (typeof ResizeObserver === "function") {
+        if (!state.resizeObserver) state.resizeObserver = new ResizeObserver(() => mountToggle());
+        if (state.resizeObserverTarget !== parent) {
+          state.resizeObserver.disconnect();
+          state.resizeObserver.observe(parent);
+          state.resizeObserver.observe(button);
+          state.resizeObserverTarget = parent;
+        }
+      }
+      return true;
+    };
+    const observeToggle = () => {
+      const root = document.body ?? document.documentElement;
+      if (root && typeof MutationObserver === "function") {
+        state.domObserver = new MutationObserver(() => {
+          if (state.toggleObserverFrame) return;
+          state.toggleObserverFrame = window.requestAnimationFrame(() => {
+            state.toggleObserverFrame = 0;
+            mountToggle();
+          });
+        });
+        state.domObserver.observe(root, { childList: true, subtree: true });
+      }
+      state.resizeHandler = () => mountToggle();
+      window.addEventListener("resize", state.resizeHandler);
+      mountToggle();
     };
     const attemptSwitch = async () => {
       if (!state.enabled || state.disposed || !state.pending) return;
@@ -323,13 +449,14 @@ export function pokeIdleXpHuntAutomationScript(enabled: boolean): string {
     };
 
     const bind = () => {
-      if (!state.enabled || state.disposed) return;
+      if (!state.enabled || state.disposed || state.bound) return;
       const api = extension();
       if (!api?.on || !api?.calculo || !api?.engine?.analisar) {
         state.setupAttempts += 1;
         if (state.setupAttempts < 60) state.retryTimer = window.setTimeout(() => { state.retryTimer = 0; bind(); }, 1200);
         return;
       }
+      state.bound = true;
       state.subscriptions.push(api.on("welcome", () => scheduleEvaluation()));
       state.subscriptions.push(api.on("estado", () => scheduleEvaluation()));
       state.periodicTimer = window.setInterval(() => {
@@ -338,7 +465,8 @@ export function pokeIdleXpHuntAutomationScript(enabled: boolean): string {
       }, 60000);
       scheduleEvaluation(0);
     };
-    bind();
+    observeToggle();
+    if (state.enabled) bind();
     return true;
   })()`;
 }
