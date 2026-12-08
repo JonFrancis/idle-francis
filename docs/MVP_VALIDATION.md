@@ -180,3 +180,13 @@ O proprietário confirmou que precisa de restauração automática após reinici
 **Validação real após novo login — 7 de dezembro:** o proprietário autenticou as duas contas pelo fluxo normal na release nova. Reiniciei somente `idle-francis.service`; o serviço voltou ativo, `/health` retornou `ready`, e o painel mostrou 7/7 páginas abertas sem falhas. Na visualização do jogo, mAin carregou o personagem no nível 97 após o reinício. A tela de JaoFrango abriu na página pública e depois mostrou “FORA DE CAÇADA”, 0 XP e 0 berries; essa observação isolada não confirmou a autenticação. Em seguida, o proprietário verificou manualmente e confirmou que **as duas contas estavam logadas após o reinício**. O estado de página aberta no painel não prova autenticação. Nenhum token foi lido ou registrado. O Ubuntu não foi reiniciado.
 
 **Resultado:** a restauração após reiniciar o aplicativo foi confirmada pelo proprietário para as duas contas; a issue #17 está concluída. O reboot completo do sistema permanece adiado até #10 e #11.
+
+## Issue #21 — modos econômicos e foco — 8 de dezembro de 2026
+
+**Implementação:** o gerenciador aplica modos do PokéIdle somente enquanto a sessão está sem foco; voltar à sessão não redefine as flags para `scene`. A aplicação das flags permite no máximo uma recarga por mudança e ignora a conclusão dessa recarga, evitando o ciclo infinito observado quando o jogo reescrevia as flags. Para Grand Line, a economia global seleciona a opção visível **Modo Light** ao perder foco e cancela a tentativa quando a sessão volta. O botão da economia global agora explica o throttling, os modos acionados por jogo e o que permanece após desligá-la.
+
+**Validação técnica e deploy Ubuntu:** `/home/jonfrancis/idle-francis/releases/issue21-focus-only-20261208`. Passaram 43 testes, typecheck, três cenários de carregamento e três de encerramento do Electron. `idle-francis.service` está ativo e habilitado, `/health` retornou `ready` e `check-panel.py` passou. A visualização Ubuntu foi fechada após o deploy. Esses resultados confirmam a execução técnica, sem provar login ou progresso do jogo.
+
+**Pacote Windows:** gerado em `release/focus-economy-20261208/Idle Francis-win32-x64/IdleFrancis.exe` e o atalho atualizado. Os processos que já estavam abertos ainda usam o pacote anterior; a validação visual real depende de fechar e reabrir o Idle Francis pelo atalho e conferir o comportamento no PokéIdle e no Grand Line.
+
+**Pendências:** a confirmação visual de uso real no Windows e de **Modo Light** dentro do Grand Line continua aberta. Valor Idle foi adiado porque está offline; nenhuma alteração foi feita para ele. Os termos do Grand Line não esclarecem especificamente a troca automática dessa configuração de desempenho.

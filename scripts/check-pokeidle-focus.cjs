@@ -44,13 +44,18 @@ const accountB = { id: 'pokeidle-b', name: 'Conta B' };
 const gameUrl = 'https://pokeidle.io/app';
 
 sessions.start(groupId, accountA, gameUrl);
+assert.equal(modeChanges.length, 0, 'a focused PokéIdle account must not receive a background mode');
 sessions.start(groupId, accountB, gameUrl);
+assert.equal(modes.get(accountA.id), 'ultra', 'the backgrounded account must receive its selected mode');
 const changesBeforeReturningToA = modeChanges.length;
 sessions.start(groupId, accountA, gameUrl);
 const accountAModeChanges = modeChanges.slice(changesBeforeReturningToA).filter(({ accountId }) => accountId === accountA.id);
 const returnedToScene = accountAModeChanges.some(({ to }) => to === 'scene');
+assert.deepEqual(accountAModeChanges, [],
+  `selecting a backgrounded account must not reapply its mode while focused: ${JSON.stringify(accountAModeChanges)}`);
+assert.equal(modes.get(accountA.id), 'ultra', 'returning to the account must preserve the mode applied in the background');
 sessions.dispose();
 
 assert.equal(returnedToScene, false,
   `selecting a backgrounded PokéIdle account resets its mode to scene: ${JSON.stringify(accountAModeChanges)}`);
-console.log('PASS: selecting a backgrounded PokéIdle account does not reset its mode to scene');
+console.log('PASS: PokéIdle economy is applied only in the background and stays set when focused again');

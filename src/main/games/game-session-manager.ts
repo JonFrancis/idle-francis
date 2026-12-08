@@ -1,4 +1,5 @@
 import type { GameAccount } from "./game-library.js";
+import { getGameIntegration } from "./integrations.js";
 
 export interface GameWindowHandle {
   ready?: Promise<void>;
@@ -73,8 +74,12 @@ export class GameSessionManager {
         if (this.#selectedGroupId === groupId) this.#applyVisibility();
       },
     });
+    const integrationId = getGameIntegration(url)?.id;
     this.#windows.set(account.id, { groupId, handle: window });
-    this.#backgroundModes.set(account.id, account.backgroundMode ?? "ultra");
+    const defaultBackgroundMode = integrationId === "grand-line-idleverse"
+      ? "light"
+      : account.backgroundMode ?? "ultra";
+    this.#backgroundModes.set(account.id, defaultBackgroundMode);
     this.#focusedByGroup.set(groupId, account.id);
     this.#selectedGroupId = groupId;
     this.#applyVisibility();
@@ -165,14 +170,13 @@ export class GameSessionManager {
     if (this.#disposed) return;
     const focusedAccount = this.#selectedGroupId ? this.#focusedByGroup.get(this.#selectedGroupId) : undefined;
     for (const [accountId, entry] of this.#windows) {
-      const visible = !this.#backgrounded && accountId === focusedAccount;
+      const visible = !this.#backgrounded && !this.#occluded && accountId === focusedAccount;
       entry.handle.setBackgroundThrottling(this.#globalEconomy && !visible);
-      // Apply game-specific economy only after a session leaves the foreground.
-      // Selecting it again must not force the game back to its normal scene mode.
+      // Game modes are applied only while a session is outside the foreground.
       if (this.#globalEconomy && !visible) {
         entry.handle.setGameMode(this.#backgroundModes.get(accountId) ?? "ultra");
       }
-      if (visible && !this.#occluded) entry.handle.show();
+      if (visible) entry.handle.show();
       else entry.handle.hide();
     }
   }

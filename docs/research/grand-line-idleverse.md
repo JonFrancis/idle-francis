@@ -7,6 +7,8 @@
 
 Os [termos oficiais](https://grandline.idleverse.online/termos.html), versão publicada em 4 de novembro de 2026, limitam cada pessoa a duas contas e limitam a duas contas por endereço IP. Os termos proíbem contornar isso com VPN, proxy, troca de IP ou outro recurso. Também proíbem automação externa não autorizada; as automações oferecidas pelo próprio jogo seguem as regras.
 
+O requisito de selecionar **Modo Light** foi informado pelo proprietário em 8 de dezembro de 2026. A documentação pública consultada não esclarece se a troca automática de uma configuração de desempenho é permitida; o modo solicitado não controla progressão nem executa ações de jogo, mas os termos acima continuam se aplicando.
+
 O [site oficial](https://grandline.idleverse.online/) informa que a tripulação continua caçando com o jogo fechado e que o ganho offline tem limite de horas. A integração do Idle Francis deve, portanto, ficar em gerenciamento de grupos e sessões, sem clicar, jogar ou executar ações automatizadas no jogo. Uma sessão aberta pode melhorar o ritmo segundo a página oficial, mas o app não promete esse ganho nem altera o comportamento do jogo.
 
 ## Decisões para o Idle Francis

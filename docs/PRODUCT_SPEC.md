@@ -15,7 +15,7 @@ Aplicativo pessoal para Windows e Ubuntu que organiza jogos idle em grupos, mant
 - A restauração é uma opção global da instalação: ligada, abre todas as contas cadastradas em todos os grupos; desligada, não abre nenhuma automaticamente. A inicialização com o sistema é uma opção separada.
 - Um painel remoto controla somente o Ubuntu, acessível pela rede privada gratuita Tailscale e sem serviço exposto publicamente. No MVP, o celular precisa oferecer ao menos uma tela de consulta do estado das sessões no servidor, sem controle completo; o formato final dessa tela será decidido com o proprietário.
 - PokéIdle: suportar os modos conhecidos do jogo e limitar quatro contas cadastradas localmente. Os termos contam todas as contas da pessoa e impõem limites por rede; a instalação não coordena contas externas nem os dados do Windows e Ubuntu.
-- Grand Line IdleVerse: limitar duas contas cadastradas localmente, agregado entre grupos. Os termos limitam duas contas por pessoa e por IP. O app gerencia grupos e sessões, sem automatizar ações do jogo; sessões escondidas usam apenas o modo econômico genérico.
+- Grand Line IdleVerse: limitar duas contas cadastradas localmente, agregado entre grupos. Os termos limitam duas contas por pessoa e por IP. Com a economia global ligada, sessões escondidas também selecionam **Modo Light**; o app não automatiza caça, combate, melhorias ou navegação.
 
 ## Histórias de usuário do MVP
 

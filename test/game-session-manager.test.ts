@@ -80,3 +80,40 @@ test("account sessions stay running while group focus hides them and global econ
   sessions.dispose();
   assert.equal(sessions.selectedAccountId(), null);
 });
+
+test("an occluded selected account receives its background economy mode", () => {
+  const state = { visible: false, throttled: false, mode: "" };
+  const modeChanges: string[] = [];
+  const sessions = new GameSessionManager({
+    create() {
+      return {
+        show() { state.visible = true; },
+        hide() { state.visible = false; },
+        focus() {},
+        close() {},
+        setBackgroundThrottling(enabled) { state.throttled = enabled; },
+        setBounds() {},
+        setGameMode(mode) { state.mode = mode; modeChanges.push(mode); },
+      };
+    },
+  });
+
+  sessions.start("pokeidle", { id: "pokeidle-account", name: "Principal", backgroundMode: "economy" }, "https://pokeidle.io/");
+  assert.equal(state.visible, true);
+  assert.equal(state.mode, "");
+  assert.deepEqual(modeChanges, []);
+
+  sessions.setOccluded(true);
+
+  assert.equal(state.visible, false);
+  assert.equal(state.throttled, true);
+  assert.equal(state.mode, "economy");
+  assert.deepEqual(modeChanges, ["economy"]);
+
+  sessions.setOccluded(false);
+  assert.equal(state.visible, true);
+  assert.equal(state.throttled, false);
+  assert.equal(state.mode, "economy");
+  assert.deepEqual(modeChanges, ["economy"]);
+  sessions.dispose();
+});

@@ -34,9 +34,9 @@ Em 7 de dezembro, o proprietário aceitou o risco de sanções das plataformas. 
 
 ## Depois do MVP — prioridades por ordem
 
-O reboot completo do Ubuntu (#9) e o controle do computador ativo (#20) estão concluídos. A próxima prioridade é a issue #21, sem bloqueio pendente.
+O reboot completo do Ubuntu (#9) e o controle do computador ativo (#20) estão concluídos. A #21 está em andamento, com validação real pendente no Windows e dentro do Grand Line. Valor Idle fica adiado até o jogo voltar a ficar online.
 
-1. **Prioridade máxima — #21: modos econômicos por jogo.** Corrigir a seleção ineficaz dos modos do PokéIdle e configurar e validar modos para Grand Line IdleVerse e Valor Idle.
+1. **Prioridade máxima — #21: modos econômicos por jogo.** Correção de foco implantada no Ubuntu e empacotada para Windows; falta confirmação de uso real.
 2. **Mesma fase — extensões #12 e automações nativas #19.** Planejar e desenvolver as duas frentes em conjunto.
 3. **Melhorias de interface:** exibir o nível da conta PokéIdle abaixo do nome (#22) e estudar uma apresentação melhor para as abas Twitch (#23).
 4. **Exportar/importar estrutura — #13:** manter como melhoria separada das extensões e automações, sem transferir logins ou sessões.
@@ -47,9 +47,9 @@ O serviço existente no Ubuntu é a autoridade única para escolher Windows ou U
 
 ### #21 — modos econômicos por jogo
 
-- **PokéIdle:** investigar e corrigir a seleção dos modos econômicos, que hoje não produz o efeito esperado.
-- **Grand Line IdleVerse:** configurar e validar um modo econômico para o jogo; atualmente só há economia genérica.
-- **Valor Idle:** configurar e validar o modo econômico, que ainda não está configurado no app.
+- **PokéIdle:** aplica o modo escolhido somente enquanto a sessão está sem foco e não o reaplica ao voltar. A proteção de recarga evita loops se o jogo reescrever as flags. A release Ubuntu passou 43 testes, typecheck, carregamento/fechamento Electron e health/painel; o pacote Windows foi gerado e o atalho atualizado. Falta reabrir o app no Windows e confirmar em uso real.
+- **Grand Line IdleVerse:** com economia global ligada, ao perder o foco a sessão seleciona a opção visível **Modo Light**. A release passou pelas verificações técnicas no Ubuntu; falta confirmar visualmente o estado dentro do jogo. Os termos proíbem automação externa não autorizada e não esclarecem especificamente essa alteração de desempenho.
+- **Valor Idle:** pendente. O proprietário adiou a validação porque o jogo está offline; retomar quando voltar.
 
 ### Extensões e automações nativas — mesma fase (#12 e #19)
 
@@ -65,7 +65,7 @@ Instalar/gerenciar extensões por grupo e implementar automações dentro do Idl
 
 #### Grand Line IdleVerse
 
-O proprietário solicitou retomar automaticamente o jogo após restaurar a sessão, clicando em **Jogar** quando essa tela aparecer. A ação está registrada na #19: os termos oficiais proíbem automação externa não autorizada; verificar a autorização para essa ação e prever ativação explícita por conta antes de implementar. A integração atual mantém sessões e usa economia genérica.
+O proprietário solicitou retomar automaticamente o jogo após restaurar a sessão, clicando em **Jogar** quando essa tela aparecer. A ação está registrada na #19: os termos oficiais proíbem automação externa não autorizada; verificar a autorização para essa ação e prever ativação explícita por conta antes de implementar. A economia global também seleciona **Modo Light** quando a sessão perde o foco; o app não executa ações de jogo.
 
 #### Valor Idle
 

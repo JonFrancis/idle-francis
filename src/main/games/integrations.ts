@@ -28,7 +28,7 @@ const integrations: Array<{ integration: GameIntegration; hosts: string[]; authH
       id: "grand-line-idleverse",
       name: "Grand Line IdleVerse",
       accountLimit: 2,
-      accountRuleNote: "Os termos limitam a duas contas por pessoa e por IP e proíbem automação externa não autorizada. O Idle Francis não automatiza ações do jogo.",
+      accountRuleNote: "Os termos limitam a duas contas por pessoa e por IP. Com a economia global ligada, o Idle Francis seleciona Modo Light quando esta sessão perde o foco; não automatiza ações de jogo.",
       supportsBackgroundModes: false,
     },
     hosts: ["grandline.idleverse.online"],

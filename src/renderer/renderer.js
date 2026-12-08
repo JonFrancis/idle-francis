@@ -218,7 +218,12 @@ function render() {
   economyButton.textContent = `Modo econômico global: ${globalEconomy ? "ligado" : "desligado"}`;
   economyButton.classList.toggle("enabled", globalEconomy);
   economyButton.setAttribute("aria-pressed", String(globalEconomy));
-  economyButton.title = "Reduz o trabalho genérico do navegador em sessões ocultas; jogos integrados também podem aplicar seus próprios modos.";
+  economyButton.title = globalEconomy
+    ? "Reduz o trabalho do navegador nas sessões sem foco. PokéIdle mantém o modo escolhido por conta e Grand Line seleciona Modo Light ao perder foco."
+    : "Para o throttling e novas seleções automáticas. Modos que já foram selecionados dentro de um jogo permanecem até serem alterados lá.";
+  byId("economy-help").textContent = globalEconomy
+    ? "Ligado: menos trabalho do navegador sem foco; modo por conta no PokéIdle e Modo Light no Grand Line quando ele perde foco."
+    : "Desligado: sem throttling nem novas seleções. Modos já aplicados no jogo permanecem.";
   renderGroups();
   const group = groups.find((item) => item.id === selectedGroupId);
   byId("group-actions").hidden = !group;

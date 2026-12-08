@@ -24,7 +24,7 @@ _Evitar_: aba (ao falar da conta em execução)
 O suporte específico que permite ao Idle Francis entender e aplicar os ajustes e limites confirmados de um jogo. Uma integração não implica autorização para automatizar ações dentro do jogo.
 _Evitar_: suporte genérico (quando houver ajuste específico do jogo)
 
-No Grand Line IdleVerse, a integração mantém grupos e sessões isoladas e aplica apenas o modo econômico genérico do navegador; ela não joga nem executa ações no site.
+No Grand Line IdleVerse, a integração mantém grupos e sessões isoladas e, com a economia global ligada, seleciona **Modo Light** quando a sessão perde o foco. Ela não executa ações de jogo.
 
 ## Execução das sessões
 
@@ -47,6 +47,10 @@ _Evitar_: configuração sincronizada
 **Modo econômico**:
 Uma forma de manter uma sessão em execução usando menos recursos. Pode reduzir o trabalho geral do navegador ou aplicar os ajustes próprios do jogo.
 _Evitar_: parada, congelada (quando a sessão continua conectada)
+
+**Economia global**:
+Ajuste que reduz o trabalho do navegador nas sessões sem foco e aciona os modos de segundo plano confirmados para cada jogo. Ao desligá-la, o app para de aplicar novos modos automaticamente; um modo já selecionado dentro do jogo permanece.
+_Evitar_: pausa geral dos jogos
 
 **Painel do Ubuntu**:
 A tela remota que mostra e controla as sessões em execução no Ubuntu.
