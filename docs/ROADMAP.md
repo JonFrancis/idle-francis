@@ -38,7 +38,7 @@ Com o reboot confirmado e a #9 concluída, estas são as prioridades pós-MVP.
 
 1. **Concluída — extensões por grupo #12:** um botão **Rotom Sniper** abre o Cockpit da sessão PokéIdle em foco. Os cartões se ajustam sem rolagem horizontal; o seletor individual de modo foi removido e a economia global permanece. O proprietário confirmou o resultado. A implementação e validação estão em [MVP_VALIDATION.md](MVP_VALIDATION.md).
 2. **Concluída — modos econômicos #21:** o ajuste de foco foi implantado no Ubuntu e no pacote Windows; PokéIdle recebe o modo salvo em segundo plano e Grand Line seleciona **Modo Light**. O proprietário confirmou visualmente o comportamento esperado. Valor Idle fica adiado até voltar a ficar online.
-3. **Fase atual — automações nativas #19 e extensões específicas #24:** desenvolver essas frentes em conjunto; ativação por conta e respeito às regras de cada jogo são requisitos.
+3. **Fase atual — automações nativas #19:** implementar cada automação dentro do Idle Francis, com controle próprio por conta e validação das regras do jogo. A antiga #24 foi incorporada à #19; não será criada uma extensão do Grand Line para isso.
 4. **Melhorias de interface:** exibir o nível da conta PokéIdle abaixo do nome (#22) e estudar uma apresentação melhor para as abas Twitch (#23).
 5. **Exportar/importar estrutura — #13:** manter como melhoria separada das extensões e automações, sem transferir logins ou sessões.
 
@@ -52,29 +52,35 @@ Concluída em 7 de dezembro. Implementação, testes, deploy e troca Ubuntu → 
 - **Grand Line IdleVerse:** com economia global ligada, a sessão oculta seleciona a opção visível **Modo Light**. O proprietário confirmou visualmente o comportamento esperado. Os termos proíbem automação externa não autorizada e não esclarecem especificamente essa alteração de desempenho.
 - **Valor Idle:** pendente. O proprietário adiou a validação porque o jogo está offline; retomar quando voltar.
 
-### Extensões e automações — mesma fase (#12, #19 e #24)
+### Automações nativas por jogo — issue #19
 
 **Concluída: #12 — extensões por grupo de jogo.** A tela Configurações oferece abas para opções gerais, computador ativo e extensões. As duas listagens escolhidas pelo proprietário são pré-selecionadas nos grupos PokéIdle; extensões importadas de pasta, ZIP ou CRX podem ser associadas a grupos. Um único botão **Rotom Sniper** na barra de contas abre o Cockpit na sessão em foco. O seletor manual de modo saiu dos cartões, que agora se ajustam em linhas sem rolagem horizontal; a economia global continua visível. O Cockpit abriu em teste isolado e o proprietário confirmou que está tudo certo após a entrega. A listagem de /hunt identifica o complemento como feito por fãs, não oficial.
 
-**Próxima fase: #19 e #24.** Desenvolver extensões específicas e automações dentro do Idle Francis na mesma fase pós-MVP. A automação nativa deve ter ativação própria por conta e não pode ser inferida apenas pela existência de uma integração.
+As extensões específicas do Grand Line que estavam na #24 foram incorporadas a esta lista como automações dentro do Idle Francis. A #24 foi encerrada como duplicata depois da consolidação. Nenhuma extensão do Grand Line será criada como parte dessas ideias.
 
 #### PokéIdle
 
 - **Resgate diário gratuito do Passe:** migrar para o Idle Francis o comportamento da extensão local já existente. A referência atual mantém ativação explícita por conta, agenda às 00:30 no horário local e resgata somente o Passe gratuito, sem VIP, compras ou gasto de gemas.
 - **Troca automática da Hunt:** usar a recomendação da extensão Barra Hunt para identificar a Hunt de melhor XP e trocar a Hunt da conta automaticamente quando ativada. Estudar como confirmar que a recomendação está atualizada e pertence à conta certa.
-- **Promoção semanal de Pokébolas:** avisar por conta se a compra de 1.000 Pokébolas da melhor qualidade por 5 diamantes azuis já foi feita naquela semana e mostrar quanto falta para a próxima elegibilidade. O escopo inicial é lembrete e contagem regressiva, sem compra automática; se o jogo não expuser a compra com segurança, permitir marcação manual.
+- **Promoção semanal de Pokébolas:** avisar por conta se a compra de 1.000 Pokébolas da melhor qualidade por 5 diamantes azuis já foi feita naquela semana e mostrar quanto falta para a próxima elegibilidade. **Primeiro recorte implantado:** marcação manual da compra e contagem regressiva estimada de sete dias no cartão da conta; não detecta a compra no jogo nem compra ou gasta diamantes. O prazo real ainda precisa ser conferido no jogo. O registro é local a cada instalação. O deploy Ubuntu e o pacote Windows passaram pelas verificações técnicas registradas em [MVP_VALIDATION.md](MVP_VALIDATION.md); a checagem visual com conta real ainda falta.
 - **Atualizações do jogo:** verificar diariamente no fim do dia se há notas oficiais novas do PokéIdle e mostrar um resumo das mudanças e dos possíveis efeitos no Idle Francis. As atualizações costumam sair perto do meio-dia; horário exato e local do resumo ficam a definir.
 - **Abrir baús:** estudar a abertura automática dos baús que hoje exigem ação manual, identificando tipos, escolhas e condições antes de automatizar.
 
 #### Grand Line IdleVerse
 
 - **Entrada após restaurar a sessão (#19):** o proprietário solicitou retomar automaticamente o jogo, clicando em **Jogar** quando essa tela aparecer. Os termos oficiais proíbem automação externa não autorizada; verificar a autorização para essa ação e prever ativação explícita por conta antes de implementar. A integração atual mantém sessões e usa economia genérica.
-- **Extensões específicas (#24):** ideias registradas em 8 de dezembro de 2026, ainda sem estudo, implementação ou validação:
-  - Abrir todos os bancos do Grand Line.
-  - Abrir o Passe do Grand Line.
-  - Renovar a expedição automaticamente: retirar o personagem que está na expedição e colocar esse mesmo personagem de volta.
+- **Abrir todos os bancos:** estudar a automação da interface e das condições de abertura.
+- **Abrir o Passe:** estudar o fluxo e confirmar se exige escolha, recurso ou gasto.
+- **Renovar a expedição:** retirar o personagem que está na expedição e colocar esse mesmo personagem de volta; definir gatilho e confirmar regras antes de qualquer ação.
 
-  Próximo passo: esclarecer o comportamento e os controles por conta, identificar extensões existentes ou necessárias e revisar as regras e interfaces do jogo. Coordenar com o suporte de extensões por grupo (#12) e, no caso da expedição, com o estudo de automações nativas (#19).
+As três ideias foram registradas em 8 de dezembro de 2026. Continuam sem estudo, implementação ou validação; todas serão feitas pelo próprio Idle Francis se forem autorizadas e especificadas.
+
+#### Ideias novas para avaliar
+
+- **Histórico de automações por conta:** mostrar a última execução, o resultado e a próxima execução, com opção clara de pausar. Isso ajuda a explicar falhas e evita repetição silenciosa.
+- **Aviso de expedição concluída no Grand Line:** notificar quando terminar, sem retirar nem reenviar personagens automaticamente. É um passo de menor impacto para validar antes da renovação automática.
+
+Estas ideias ainda não foram aprovadas nem adicionadas ao escopo de implementação.
 
 #### Valor Idle
 

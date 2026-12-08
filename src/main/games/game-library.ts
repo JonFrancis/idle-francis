@@ -8,6 +8,7 @@ export interface GameAccount {
   id: string;
   name: string;
   backgroundMode?: PokeIdleMode;
+  pokeBallsPromotionPurchasedAt?: string;
 }
 
 export interface GameGroup {
@@ -78,6 +79,7 @@ export class GameLibrary {
       const group = this.#requireGroup(draft, id);
       if (getGameIntegration(group.url)?.id === "pokeidle" && getGameIntegration(validUrl)?.id !== "pokeidle") {
         group.extensionIds = (group.extensionIds ?? []).filter((extensionId) => !isStoreExtensionForGame(extensionId, "pokeidle"));
+        for (const account of group.accounts) delete account.pokeBallsPromotionPurchasedAt;
       }
       group.name = validName;
       group.url = validUrl;
@@ -114,6 +116,22 @@ export class GameLibrary {
     return this.#change((draft) => {
       const account = this.#requireAccount(draft, groupId, accountId);
       account.backgroundMode = backgroundMode;
+      return { ...account };
+    });
+  }
+
+  async setPokeBallsPromotionPurchasedAt(groupId: string, accountId: string, purchasedAt: string | null): Promise<GameAccount> {
+    if (purchasedAt !== null && !isIsoTimestamp(purchasedAt)) {
+      throw new Error("A data da compra da promoção de Pokébolas é inválida.");
+    }
+    return this.#change((draft) => {
+      const group = this.#requireGroup(draft, groupId);
+      if (getGameIntegration(group.url)?.id !== "pokeidle") {
+        throw new Error("O lembrete de Pokébolas só está disponível para o PokéIdle.");
+      }
+      const account = this.#requireAccount(draft, groupId, accountId);
+      if (purchasedAt === null) delete account.pokeBallsPromotionPurchasedAt;
+      else account.pokeBallsPromotionPurchasedAt = purchasedAt;
       return { ...account };
     });
   }
@@ -216,7 +234,14 @@ function isGameGroups(value: unknown): value is GameGroup[] {
         const item = account as Record<string, unknown>;
         return typeof item.id === "string"
           && typeof item.name === "string"
-          && (item.backgroundMode === undefined || isPokeIdleMode(item.backgroundMode));
+          && (item.backgroundMode === undefined || isPokeIdleMode(item.backgroundMode))
+          && (item.pokeBallsPromotionPurchasedAt === undefined || isIsoTimestamp(item.pokeBallsPromotionPurchasedAt));
       });
   });
+}
+
+function isIsoTimestamp(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString() === value;
 }

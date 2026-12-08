@@ -413,6 +413,16 @@ ipcMain.handle("account:set-background-mode", async (_event, groupId: string, ac
   gameSessions.setBackgroundMode(accountId, mode);
   return updated;
 });
+ipcMain.handle("account:poke-balls-promotion", async (_event, groupId: unknown, accountId: unknown, purchased: unknown) => {
+  if (typeof groupId !== "string" || typeof accountId !== "string" || typeof purchased !== "boolean") {
+    throw new Error("Os dados do lembrete de Pokébolas são inválidos.");
+  }
+  const { group } = findGameAccount(accountId);
+  if (group.id !== groupId || getGameIntegration(group.url)?.id !== "pokeidle") {
+    throw new Error("Selecione uma conta do PokéIdle para atualizar o lembrete.");
+  }
+  return library.setPokeBallsPromotionPurchasedAt(groupId, accountId, purchased ? new Date().toISOString() : null);
+});
 ipcMain.handle("account:delete", async (_event, groupId: string, accountId: string) => {
   const { group } = findGameAccount(accountId);
   await runtime.stopSession(accountId);

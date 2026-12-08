@@ -1,5 +1,17 @@
 # Validação do MVP de jogos
 
+## Automação nativa — lembrete semanal de Pokébolas — issue #19 — 8 de dezembro de 2026
+
+**Implementação:** cada cartão de conta PokéIdle mostra o estado do lembrete. A pessoa marca manualmente uma compra que já ocorreu; o Idle Francis estima a próxima elegibilidade sete dias depois e oferece apagar o registro. A marcação pede confirmação, fica salva com os dados locais da conta e não é compartilhada entre Windows e Ubuntu.
+
+**Limites do recorte:** não detecta compras na página do jogo, não confirma a elegibilidade real e não compra Pokébolas nem gasta diamantes. A previsão deve ser conferida na loja do PokéIdle.
+
+**Validação técnica:** `npm run typecheck`, `node --check src/renderer/renderer.js` e `git diff --check` passaram localmente. No deploy Ubuntu, passaram 44/44 testes, typecheck e os três cenários de carregamento e três de encerramento do Electron. `idle-francis.service` ficou ativo/habilitado, `/health` retornou `ready` e `check-panel.py` passou. A release atual é `/home/jonfrancis/idle-francis/releases/automation-reminder-20261208`.
+
+O pacote Windows `release/automation-reminder-20261208/Idle Francis-win32-x64` foi gerado. Os atalhos da Área de Trabalho e do Menu Iniciar agora apontam para ele; o pacote anterior foi preservado. Nenhum processo Idle Francis estava aberto durante a troca dos atalhos, e os dados de usuário ficam fora do pacote.
+
+**Validação de uso real pendente:** ainda não foi conferido o cartão com uma conta real. A suíte e os checks técnicos não confirmam a elegibilidade real da promoção nem login ou progresso do jogo. O proprietário precisa conferir no jogo se a próxima compra fica disponível sete dias após a anterior.
+
 ## Extensões por grupo — issue #12 — ação do Cockpit Rotom em 8 de dezembro de 2026
 
 **Implementação:** o botão **Configurações** reúne opções gerais, computador ativo, inicialização e extensões. A extensão é configurada por grupo e carregada nas sessões persistentes isoladas de cada conta. Os grupos PokéIdle existentes e novos vêm com duas extensões da Chrome Web Store pré-selecionadas: [/hunt for PokeIdle](https://chromewebstore.google.com/detail/hunt-for-pokeidle/mhnplloljgchpfpcpbhmcokmnefodjnh) e [Rotom Sniper](https://chromewebstore.google.com/detail/rotom-sniper-assistente-p/olccbpdjdkbfgondiiaicmlifhbcggmk). Um único botão **Rotom Sniper** na barra de contas abre o Cockpit para a conta em foco, usando a sessão isolada dela. A lista de contas se ajusta em linhas, sem rolagem horizontal, e não exibe mais o seletor individual de modo PokéIdle; o botão de economia global permanece. A página de /hunt identifica o complemento como feito por fãs, não oficial. Pacotes da loja são baixados do serviço HTTPS da Google, têm o ID conferido e ficam no armazenamento local da instalação. Grupos de outros jogos não recebem esses dois complementos.

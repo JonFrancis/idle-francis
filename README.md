@@ -100,7 +100,7 @@ docs/          Especificação, decisões, pesquisas e validações
 - Validar mais contas, isolamento, consumo e uso prolongado nos dois sistemas.
 - Conferir a restauração após reiniciar o servidor completo.
 - Adicionar exportação/importação da estrutura de jogos e contas, mantendo os logins locais.
-- Explorar extensões por grupo de jogo e outras integrações em etapas futuras.
+- Desenvolver automações por jogo dentro do Idle Francis; acompanhe a issue [#19](https://github.com/JonFrancis/idle-francis/issues/19).
 
 Twitch e Kick fazem parte do MVP; o proprietário aceitou o mínimo de uso real e as issues #7 e #8 foram concluídas. A validação geral do MVP continua na #11. Veja o [roadmap](docs/ROADMAP.md) e acompanhe as tarefas nas [GitHub Issues](https://github.com/JonFrancis/idle-francis/issues).
 

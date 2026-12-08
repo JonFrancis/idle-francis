@@ -70,9 +70,10 @@ h1 { margin: 6px 0 0; font-size: 25px; letter-spacing: -.04em; }
 .header-actions, .account-actions { display: flex; align-items: center; gap: 5px; }
 .accounts-toolbar { display: grid; flex: 0 0 auto; grid-template-columns: auto auto minmax(0, 1fr); min-width: 0; align-items: start; gap: 8px; padding: 5px 0; }
 .accounts-label { color: #9698a6; font-size: 10px; }
-.account-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); min-width: 0; gap: 6px; }
+.account-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(245px, 1fr)); min-width: 0; gap: 6px; }
 .account-card { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 7px; border: 1px solid #2c3039; border-radius: 8px; background: #171a21; cursor: pointer; }
 .account-card:hover { border-color: #71657e; }
+.account-card-content { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; }
 .account-card.is-selected { border-color: #4d9c70; background: #1b3327; box-shadow: inset 0 0 0 1px #4d9c7026; }
 .account-card.is-selected .account-icon { color: #b3f2ca; border-color: #487658; background: #244432; }
 .account-identity { display: flex; flex: 1; min-width: 0; align-items: center; gap: 6px; padding: 0; border: 0; border-radius: 5px; color: inherit; background: transparent; text-align: left; }
@@ -81,6 +82,9 @@ h1 { margin: 6px 0 0; font-size: 25px; letter-spacing: -.04em; }
 .account-identity strong { display: block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 1px; font-size: 11px; }
 .account-status { color: #9b9da8; font-size: 10px; }
 .account-status.running { color: #9ce8c0; }
+.account-promotion-row { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 5px; }
+.account-promotion-status { overflow: hidden; color: #b8a9d1; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.promotion-button { flex: 0 0 auto; padding: 3px 5px; font-size: 9px; }
 .rotom-toolbar-button { padding: 4px 7px; font-size: 10px; white-space: nowrap; }
 .icon-button { display: grid; width: 25px; height: 25px; place-items: center; border: 1px solid #333640; border-radius: 6px; color: #c9c7d2; background: #1b1e27; font-size: 13px; }
 .icon-button:hover { background: #292c35; }

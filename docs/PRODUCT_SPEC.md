@@ -37,13 +37,13 @@ O proprietário aprovou o mínimo atual de Twitch e Kick para começar a usar o 
 
 O botão **Configurações** reúne as opções gerais e de inicialização, a escolha do computador ativo e o gerenciamento de extensões. A aba **Extensões** permite escolher complementos por grupo de jogo; cada conta mantém sua sessão e seus dados de extensão isolados. Os dois complementos do PokéIdle enviados pelo proprietário vêm selecionados nos grupos PokéIdle existentes e novos. Outros complementos podem ser importados de uma pasta, ZIP ou CRX e associados a grupos.
 
-## Pós-MVP: prioridades, extensões e automações
+## Pós-MVP: prioridades e automações nativas
 
 O MVP foi concluído após o reboot completo registrado na #9 em 7 de dezembro de 2026. As tarefas abaixo seguem no pós-MVP.
 
 1. **Concluída — extensões por grupo #12:** Configurações gerencia extensões por grupo, e um botão **Rotom Sniper** na barra de contas abre o Cockpit para a sessão PokéIdle em foco. A lista não rola horizontalmente, o seletor individual de modo foi removido e a economia global permanece. O proprietário confirmou o resultado em 8 de dezembro.
 2. **Concluída — modos econômicos #21:** PokéIdle e Grand Line foram atualizados; o proprietário confirmou visualmente o comportamento esperado. Valor Idle continua adiado enquanto o jogo estiver offline.
-3. **Fase atual — automações nativas #19 e extensões específicas #24:** estudar e implementar ações específicas por jogo, com ativação própria por conta e respeitando autorização e limites de cada jogo.
+3. **Fase atual — automações nativas #19:** estudar e implementar ações específicas por jogo dentro do Idle Francis, com ativação própria por conta e respeitando autorização e limites de cada jogo. As ideias da antiga #24 foram consolidadas aqui; não será criada uma extensão do Grand Line para elas.
 4. **Interface:** mostrar o nível da conta PokéIdle (#22) e estudar o visual das abas Twitch (#23).
 5. **Exportar/importar — #13:** transferir grupos, URLs e nomes sem transferir autenticação.
 
@@ -61,13 +61,15 @@ O MVP foi concluído após o reboot completo registrado na #9 em 7 de dezembro d
 
 - Migrar a extensão local do Passe para uma automação no app, mantendo ativação por conta e resgate somente gratuito.
 - Trocar automaticamente para a Hunt de melhor XP indicada pela Barra Hunt quando ativada.
-- Lembrar por conta a compra semanal de 1.000 Pokébolas da melhor qualidade por 5 diamantes azuis e mostrar o tempo para a próxima compra elegível. Começar com aviso, sem compra automática.
+- Lembrar por conta a compra semanal de 1.000 Pokébolas da melhor qualidade por 5 diamantes azuis e mostrar o tempo para a próxima compra elegível. O primeiro recorte tem marcação manual da compra e uma contagem estimada de sete dias; não detecta compra nem compra itens.
 - Verificar atualizações oficiais no fim de cada dia e mostrar um resumo; horário e local ficam a definir.
 - Estudar abrir os baús que hoje exigem ação manual.
 
 ### Grand Line IdleVerse
 
 O proprietário solicitou retomar automaticamente o jogo após restaurar a sessão, clicando em **Jogar** quando essa tela aparecer. A solicitação está na #19; estudar as regras e confirmar autorização para essa ação e prever ativação explícita por conta antes de implementar. A economia global também seleciona **Modo Light** quando a sessão perde o foco; o app não executa ações de jogo.
+
+Também estão na #19: abrir todos os bancos, abrir o Passe e renovar a expedição recolocando o mesmo personagem. Essas ideias ainda precisam de estudo, escopo e confirmação das regras do jogo. Uma notificação de expedição concluída, sem alterar a formação, é uma nova candidata ainda não aprovada.
 
 ### Valor Idle
 

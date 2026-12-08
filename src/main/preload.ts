@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld("idleFrancis", {
     ipcRenderer.invoke("account:rename", groupId, accountId, name),
   setAccountBackgroundMode: (groupId: string, accountId: string, mode: string) =>
     ipcRenderer.invoke("account:set-background-mode", groupId, accountId, mode),
+  setPokeBallsPromotionPurchased: (groupId: string, accountId: string, purchased: boolean) =>
+    ipcRenderer.invoke("account:poke-balls-promotion", groupId, accountId, purchased),
   deleteAccount: (groupId: string, accountId: string) => ipcRenderer.invoke("account:delete", groupId, accountId),
   startAccount: (groupId: string, accountId: string) => ipcRenderer.invoke("account:start", groupId, accountId),
   openChannels: () => ipcRenderer.invoke("channels:open"),
