@@ -6,7 +6,11 @@
 
 **Limite operacional:** a tentativa ocorre nas sessões PokéIdle que já estão abertas e carregadas no computador ativo; a automação não abre contas paradas nem inicia sessões em outro computador. Uma tentativa técnica não comprova autenticação nem o crédito do prêmio.
 
-**Validação técnica e primeiro uso real:** registrar após o pacote Windows, a implantação Ubuntu e a execução observada das 16h30.
+**Validação técnica:** `npm run typecheck`, `node --check src/renderer/renderer.js` e `git diff --check` passaram. O pacote Windows `release/pass-claim-20261208/Idle Francis-win32-x64` foi gerado; os atalhos da Área de Trabalho e do Menu Iniciar apontam para ele. O app não estava aberto durante a troca, e os dados locais ficam fora do pacote.
+
+No Ubuntu, a release `/home/jonfrancis/idle-francis/releases/pass-claim-20261208` foi implantada. Passaram 44/44 testes, typecheck, os três cenários de carregamento e três de encerramento do Electron. O serviço ficou ativo e habilitado, `/health` retornou `ready` e `check-panel.py` passou. A sessão ativa está no Ubuntu, cujo sistema usa UTC; o agendador converte explicitamente para 16h30 de Brasília.
+
+**Validação de uso real pendente:** observar a primeira execução às 16h30 de Brasília e confirmar no PokéIdle o crédito do prêmio. Os checks técnicos não comprovam autenticação nem o resgate real.
 
 ## Extensões por grupo — issue #12 — ação do Cockpit Rotom em 8 de dezembro de 2026
 
