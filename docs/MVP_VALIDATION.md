@@ -10,7 +10,15 @@
 
 No Ubuntu, a release `/home/jonfrancis/idle-francis/releases/pass-claim-20261208` foi implantada. Passaram 44/44 testes, typecheck, os três cenários de carregamento e três de encerramento do Electron. O serviço ficou ativo e habilitado, `/health` retornou `ready` e `check-panel.py` passou. A sessão ativa está no Ubuntu, cujo sistema usa UTC; o agendador converte explicitamente para 16h30 de Brasília.
 
-**Validação de uso real pendente:** observar a primeira execução às 16h30 de Brasília e confirmar no PokéIdle o crédito do prêmio. Os checks técnicos não comprovam autenticação nem o resgate real.
+**Uso real confirmado:** em 8 de dezembro, o proprietário confirmou que o Passe foi resgatado nas quatro contas. Isso confirma o crédito real; não altera o limite operacional de atuar somente nas sessões já abertas no computador ativo.
+
+## Automação nativa — Hunt de melhor XP — issue #19 — 8 de dezembro de 2026
+
+**Implementação:** cada conta PokéIdle começa com a troca automática ligada e tem um controle individual para pausá-la. A automação usa o cálculo atualizado da extensão `/hunt for PokeIdle` com a ordem **XP do Pokémon**, limitada às Hunts liberadas para o nível atual. Quando a Hunt atual não é a melhor, seleciona a região e a Hunt pela interface normal do mapa/lista. Age em cada sessão já aberta, com os dados da própria conta; exige que a Barra Hunt esteja ativa no grupo. Se outro modal estiver aberto, aguarda. Não troca durante atividades especiais nem enquanto o controle oficial de saída do combate estiver bloqueado. Após um clique, espera a confirmação; se não chegar, não repete a ação até que o estado da conta mude.
+
+**Validação técnica:** `npm run typecheck`, `node --check src/renderer/renderer.js`, `git diff --check` e a compilação sintática dos dois scripts injetados passaram. O pacote Windows `release/hunt-xp-20261208/Idle Francis-win32-x64` foi gerado, e os atalhos da Área de Trabalho e do Menu Iniciar foram atualizados; o processo Windows estava fechado e os dados locais ficam fora do pacote. No Ubuntu, `/home/jonfrancis/idle-francis/releases/hunt-xp-20261208` passou por 44/44 testes, typecheck, três cenários de carregamento e três de encerramento do Electron. `idle-francis.service` ficou ativo e habilitado, `/health` retornou `ready`, e `check-panel.py` passou. O `current` aponta para essa release.
+
+**Validação de uso real pendente:** confirmar no próprio jogo que uma conta mudou para a Hunt recomendada por XP e que desligar o controle individual impede uma troca posterior. A confirmação dos quatro passes não valida esta automação.
 
 ## Extensões por grupo — issue #12 — ação do Cockpit Rotom em 8 de dezembro de 2026
 

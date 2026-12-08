@@ -60,8 +60,8 @@ As extensões específicas do Grand Line que estavam na #24 foram incorporadas a
 
 #### PokéIdle
 
-- **Resgate diário gratuito do Passe:** automação nativa do Idle Francis, ligada por padrão para todas as contas PokéIdle, sem botão ou ajuste de ativação. Executa às **16h30 de Brasília (`America/Sao_Paulo`)** nas sessões do PokéIdle abertas no computador ativo e usa a interface normal para resgatar somente o prêmio grátis, sem VIP, compras ou gasto de gemas. A primeira confirmação real do resgate está pendente.
-- **Troca automática da Hunt:** usar a recomendação da extensão Barra Hunt para identificar a Hunt de melhor XP e trocar a Hunt da conta automaticamente quando ativada. Estudar como confirmar que a recomendação está atualizada e pertence à conta certa.
+- **Resgate diário gratuito do Passe:** automação nativa do Idle Francis, ligada para todas as contas PokéIdle, sem botão ou ajuste de ativação. Executa às **16h30 de Brasília (`America/Sao_Paulo`)** nas sessões abertas do computador ativo e resgata somente o prêmio grátis pela interface normal. Em 8 de dezembro de 2026, o proprietário confirmou o crédito nas quatro contas.
+- **Troca automática da Hunt:** implantada em 8 de dezembro de 2026. Começa ligada por conta PokéIdle e pode ser pausada individualmente; usa o cálculo de XP da Barra Hunt e a interface normal do mapa, respeitando o bloqueio do jogo durante combate. A primeira confirmação de uma troca real e do controle de pausa está pendente.
 - **Atualizações do jogo:** verificar diariamente no fim do dia se há notas oficiais novas do PokéIdle e mostrar um resumo das mudanças e dos possíveis efeitos no Idle Francis. As atualizações costumam sair perto do meio-dia; horário exato e local do resumo ficam a definir.
 - **Abrir baús:** estudar a abertura automática dos baús que hoje exigem ação manual, identificando tipos, escolhas e condições antes de automatizar.
 

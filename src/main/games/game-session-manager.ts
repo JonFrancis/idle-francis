@@ -11,6 +11,7 @@ export interface GameWindowHandle {
   setBackgroundThrottling(enabled: boolean): void;
   setBounds(bounds: GameViewBounds): void;
   setGameMode(mode: string): void;
+  setPokeIdleXpHuntAutomation?(enabled: boolean): void;
   claimPokeIdlePass?(keepPassOpen: boolean): Promise<PokeIdlePassClaimResult>;
 }
 
@@ -50,6 +51,7 @@ export class GameSessionManager {
     if (this.#disposed) throw new Error("O aplicativo está sendo encerrado.");
     const existing = this.#windows.get(account.id);
     if (existing) {
+      existing.handle.setPokeIdleXpHuntAutomation?.(account.autoXpHunt !== false);
       this.#focusedByGroup.set(groupId, account.id);
       this.#selectedGroupId = groupId;
       this.#applyVisibility();
@@ -78,6 +80,7 @@ export class GameSessionManager {
     });
     const integrationId = getGameIntegration(url)?.id;
     this.#windows.set(account.id, { groupId, isPokeIdle: integrationId === "pokeidle", handle: window });
+    if (integrationId === "pokeidle") window.setPokeIdleXpHuntAutomation?.(account.autoXpHunt !== false);
     const defaultBackgroundMode = integrationId === "grand-line-idleverse"
       ? "light"
       : account.backgroundMode ?? "ultra";
@@ -129,6 +132,12 @@ export class GameSessionManager {
     if (!entry || !entry.isPokeIdle) return "not-running";
     if (!entry.handle.claimPokeIdlePass) return "failed";
     return entry.handle.claimPokeIdlePass(accountId === this.selectedAccountId());
+  }
+
+  setPokeIdleXpHuntAutomation(accountId: string, enabled: boolean): void {
+    const entry = this.#windows.get(accountId);
+    if (!entry?.isPokeIdle) return;
+    entry.handle.setPokeIdleXpHuntAutomation?.(enabled);
   }
 
   selectGroup(groupId: string): void {

@@ -487,6 +487,18 @@ ipcMain.handle("account:set-background-mode", async (_event, groupId: string, ac
   gameSessions.setBackgroundMode(accountId, mode);
   return updated;
 });
+ipcMain.handle("account:set-auto-xp-hunt", async (_event, groupId: unknown, accountId: unknown, enabled: unknown) => {
+  if (typeof groupId !== "string" || typeof accountId !== "string" || typeof enabled !== "boolean") {
+    throw new Error("Selecione uma conta PokéIdle e o estado da automação de XP.");
+  }
+  const { group } = findGameAccount(accountId);
+  if (group.id !== groupId || getGameIntegration(group.url)?.id !== "pokeidle") {
+    throw new Error("A troca automática de Hunt só está disponível em contas PokéIdle.");
+  }
+  const updated = await library.setAutoXpHunt(groupId, accountId, enabled);
+  gameSessions.setPokeIdleXpHuntAutomation(accountId, enabled);
+  return updated;
+});
 ipcMain.handle("account:delete", async (_event, groupId: string, accountId: string) => {
   const { group } = findGameAccount(accountId);
   await runtime.stopSession(accountId);

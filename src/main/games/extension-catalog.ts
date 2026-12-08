@@ -6,10 +6,11 @@ export interface StoreGameExtension {
 }
 
 export const ROTOM_SNIPER_EXTENSION_ID = "olccbpdjdkbfgondiiaicmlifhbcggmk";
+export const POKEIDLE_HUNT_EXTENSION_ID = "mhnplloljgchpfpcpbhmcokmnefodjnh";
 
 export const POKEIDLE_EXTENSIONS: readonly StoreGameExtension[] = [
   {
-    id: "mhnplloljgchpfpcpbhmcokmnefodjnh",
+    id: POKEIDLE_HUNT_EXTENSION_ID,
     name: "/hunt for PokeIdle",
     storeUrl: "https://chromewebstore.google.com/detail/hunt-for-pokeidle/mhnplloljgchpfpcpbhmcokmnefodjnh",
     gameId: "pokeidle",

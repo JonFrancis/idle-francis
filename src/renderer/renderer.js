@@ -158,10 +158,29 @@ function renderAccounts(group) {
     status.title = session?.error || "Página aberta não confirma login ou conexão com o servidor do jogo.";
     copy.append(title, status);
     identity.append(icon, copy);
-
     const contents = document.createElement("div");
     contents.className = "account-card-content";
     contents.append(identity);
+    if (group.integration?.id === "pokeidle") {
+      const automation = document.createElement("label");
+      automation.className = "account-automation-toggle";
+      const toggle = document.createElement("input");
+      toggle.type = "checkbox";
+      toggle.checked = account.autoXpHunt !== false;
+      toggle.setAttribute("aria-label", `Trocar ${account.name} para a Hunt de melhor XP automaticamente`);
+      const hasHuntExtension = (group.extensionIds ?? []).includes("mhnplloljgchpfpcpbhmcokmnefodjnh");
+      automation.title = hasHuntExtension
+        ? "Troca para a melhor Hunt de XP recomendada pela Barra Hunt; espere o fim do combate."
+        : "Ative /hunt for PokeIdle em Configurações → Extensões para calcular a melhor Hunt de XP.";
+      const automationText = document.createElement("span");
+      automationText.textContent = "Hunt de melhor XP";
+      automation.append(toggle, automationText);
+      toggle.addEventListener("change", () => runAction(async () => {
+        await window.idleFrancis.setPokeIdleXpHuntAutomation(group.id, account.id, toggle.checked);
+        await refresh();
+      }));
+      contents.append(automation);
+    }
 
     const actions = document.createElement("div");
     actions.className = "account-actions";
