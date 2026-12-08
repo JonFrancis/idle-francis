@@ -18,11 +18,11 @@ Lista, arquivos, armazenamento e permissões continuam locais por instalação e
 
 **Validação técnica — 8 de dezembro de 2026:** `npm test` passou com 44/44 testes, `npm run typecheck` e build passaram localmente e na release Ubuntu preparada. `test:game-load` passou nos três cenários e `test:game-shutdown` nos três cenários no X virtual. A correção de ZIP DEFLATE com `/usr/bin/unzip` continua coberta pelo teste de regressão. A build Windows `release/rotom-cockpit-20261208/Idle Francis-win32-x64` foi gerada, e os atalhos da Área de Trabalho e do Menu Iniciar apontam para ela. O processo Windows que já estava aberto continua usando a build anterior; ele precisa ser fechado normalmente e reaberto para mostrar o novo botão.
 
-A release Ubuntu `/home/jonfrancis/idle-francis/releases/rotom-cockpit-20261208` está preparada, mas ainda não foi implantada. O preflight de `check-panel.py` encontrou uma visualização conectada, então não reiniciei `idle-francis.service` nem interrompi a tela remota. O serviço continua na release anterior.
+A release Ubuntu `/home/jonfrancis/idle-francis/releases/rotom-cockpit-20261208` foi implantada pelo fluxo documentado depois que o painel ficou desconectado. `idle-francis.service` está ativo e habilitado, `/health` respondeu `ready`, `current` aponta para a nova release, e `check-panel.py` passou antes e depois do deploy.
 
 **Smoke test do Cockpit:** em um perfil temporário Electron, o pacote Rotom v1.5.10 abriu `cockpit.html`; `chrome.tabs.query` também encontrou outra página de teste na mesma sessão. Isso valida a abertura da interface e o compartilhamento da sessão entre páginas, mas não a interação com uma página real do PokéIdle.
 
-**Uso real ainda pendente:** não houve confirmação de login, progresso ou funcionamento do Sniper numa conta PokéIdle real. Depois de reiniciar a build Windows atualizada e implantar a release Ubuntu quando o painel estiver desconectado, iniciar uma sessão PokéIdle e testar o botão **Rotom Sniper** na conta desejada. A issue #12 permanece aberta até essa confirmação.
+**Uso real ainda pendente:** não houve confirmação de login, progresso ou funcionamento do Sniper numa conta PokéIdle real. Depois de reiniciar a build Windows atualizada, iniciar uma sessão PokéIdle e testar o botão **Rotom Sniper** na conta desejada. A issue #12 permanece aberta até essa confirmação.
 
 ## Controle do computador ativo — issue #20 — implantado e exercitado em 7 de dezembro de 2026
 

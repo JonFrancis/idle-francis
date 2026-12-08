@@ -36,7 +36,7 @@ Em 7 de dezembro, o proprietário aceitou o risco de sanções das plataformas. 
 
 Com o reboot confirmado e a #9 concluída, estas são as prioridades pós-MVP.
 
-1. **Fase atual — extensões por grupo #12:** o botão **Rotom Sniper** foi adicionado a cada conta PokéIdle e abre o Cockpit na sessão isolada da conta. A build Windows está empacotada e os atalhos atualizados; a janela em execução ainda precisa ser reiniciada. A release Ubuntu está preparada, aguardando a desconexão do painel para o deploy seguro. Suíte, typecheck, build e cenários Electron passaram. Falta testar o Cockpit em uma conta real; evidência em [MVP_VALIDATION.md](MVP_VALIDATION.md).
+1. **Fase atual — extensões por grupo #12:** o botão **Rotom Sniper** foi adicionado a cada conta PokéIdle e abre o Cockpit na sessão isolada da conta. A build Windows está empacotada e os atalhos atualizados; a janela em execução ainda precisa ser reiniciada. A release Ubuntu está implantada, com serviço ativo e `/health` pronto. Suíte, typecheck, build e cenários Electron passaram. Falta testar o Cockpit em uma conta real; evidência em [MVP_VALIDATION.md](MVP_VALIDATION.md).
 2. **Validação em aberto — #21:** o ajuste de foco está implantado no Ubuntu e no pacote Windows: PokéIdle só recebe o modo em segundo plano e Grand Line seleciona **Modo Light** ao perder foco. Faltam confirmação visual de uso real no Windows e dentro do jogo. Valor Idle fica adiado até voltar a ficar online.
 3. **Mesma fase — automações nativas #19 e extensões específicas #24:** desenvolver as frentes em conjunto depois de validar o suporte geral de extensões por grupo.
 3. **Melhorias de interface:** exibir o nível da conta PokéIdle abaixo do nome (#22) e estudar uma apresentação melhor para as abas Twitch (#23).
@@ -54,7 +54,7 @@ Concluída em 7 de dezembro. Implementação, testes, deploy e troca Ubuntu → 
 
 ### Extensões e automações — mesma fase (#12, #19 e #24)
 
-**Fase atual: #12 — extensões por grupo de jogo.** A tela Configurações oferece abas para opções gerais, computador ativo e extensões. As duas listagens escolhidas pelo proprietário são pré-selecionadas nos grupos PokéIdle; extensões importadas de pasta, ZIP ou CRX podem ser associadas a grupos. Cada conta PokéIdle tem um botão **Rotom Sniper** que abre o Cockpit na sessão da própria conta. O Cockpit abriu em teste isolado e encontrou outra página na mesma sessão; falta confirmar as funções dentro de uma conta real. O deploy Ubuntu aguarda o painel remoto ficar desconectado. A listagem de /hunt identifica o complemento como feito por fãs, não oficial.
+**Fase atual: #12 — extensões por grupo de jogo.** A tela Configurações oferece abas para opções gerais, computador ativo e extensões. As duas listagens escolhidas pelo proprietário são pré-selecionadas nos grupos PokéIdle; extensões importadas de pasta, ZIP ou CRX podem ser associadas a grupos. Cada conta PokéIdle tem um botão **Rotom Sniper** que abre o Cockpit na sessão da própria conta. O Cockpit abriu em teste isolado e encontrou outra página na mesma sessão; falta confirmar as funções dentro de uma conta real. O deploy Ubuntu está ativo e saudável; a janela Windows aberta precisa ser reiniciada para carregar o botão. A listagem de /hunt identifica o complemento como feito por fãs, não oficial.
 
 Em seguida, desenvolver extensões específicas (#24) e automações dentro do Idle Francis (#19) na mesma fase pós-MVP. A automação nativa deve ter ativação própria por conta e não pode ser inferida apenas pela existência de uma integração.
 
