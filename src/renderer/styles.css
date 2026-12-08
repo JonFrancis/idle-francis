@@ -83,6 +83,7 @@ h1 { margin: 6px 0 0; font-size: 25px; letter-spacing: -.04em; }
 .account-status.running { color: #9ce8c0; }
 .mode-label { display: flex; align-items: center; color: #858793; font-size: 9px; }
 .mode-select { padding: 4px 6px; border: 1px solid #383b46; border-radius: 6px; color: #d6d1e0; background: #11141a; font-size: 9px; }
+.rotom-action-button { padding: 4px 7px; font-size: 10px; white-space: nowrap; }
 .icon-button { display: grid; width: 25px; height: 25px; place-items: center; border: 1px solid #333640; border-radius: 6px; color: #c9c7d2; background: #1b1e27; font-size: 13px; }
 .icon-button:hover { background: #292c35; }
 .danger-text { color: #e2a4ae; }

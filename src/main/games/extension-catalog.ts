@@ -5,6 +5,8 @@ export interface StoreGameExtension {
   gameId: string;
 }
 
+export const ROTOM_SNIPER_EXTENSION_ID = "olccbpdjdkbfgondiiaicmlifhbcggmk";
+
 export const POKEIDLE_EXTENSIONS: readonly StoreGameExtension[] = [
   {
     id: "mhnplloljgchpfpcpbhmcokmnefodjnh",
@@ -13,7 +15,7 @@ export const POKEIDLE_EXTENSIONS: readonly StoreGameExtension[] = [
     gameId: "pokeidle",
   },
   {
-    id: "olccbpdjdkbfgondiiaicmlifhbcggmk",
+    id: ROTOM_SNIPER_EXTENSION_ID,
     name: "Rotom Sniper - Assistente PokéIdle",
     storeUrl: "https://chromewebstore.google.com/detail/rotom-sniper-assistente-p/olccbpdjdkbfgondiiaicmlifhbcggmk",
     gameId: "pokeidle",

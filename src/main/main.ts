@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, safeStorage, shell, Tray } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, safeStorage, session, shell, Tray } from "electron";
 import { execFile } from "node:child_process";
 import type { EventEmitter } from "node:events";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
@@ -8,9 +8,9 @@ import { hostLabel, identifyHost } from "./host-kind.js";
 import { bindGameViewLifetime, createGameViewFactory } from "./games/game-view-factory.js";
 import { GRAND_LINE_TOKEN_CHANNEL, GrandLineSessionVault } from "./games/grand-line-session-vault.js";
 import { GameLibrary } from "./games/game-library.js";
-import { GameExtensionManager } from "./games/game-extension-manager.js";
-import { POKEIDLE_EXTENSIONS } from "./games/extension-catalog.js";
-import { GameSessionManager, type GameViewBounds } from "./games/game-session-manager.js";
+import { GameExtensionManager, type ExtensionSessionLike } from "./games/game-extension-manager.js";
+import { POKEIDLE_EXTENSIONS, ROTOM_SNIPER_EXTENSION_ID } from "./games/extension-catalog.js";
+import { GameSessionManager, partitionForAccount, type GameViewBounds } from "./games/game-session-manager.js";
 import { getGameIntegration, isPokeIdleMode } from "./games/integrations.js";
 import { AppPreferencesStore } from "./runtime/app-preferences.js";
 import { RuntimeCoordinator, type SessionDefinition } from "./runtime/runtime-coordinator.js";
@@ -36,6 +36,7 @@ let grandLineSessionVault: GrandLineSessionVault | undefined;
 let channels: IdleterinoChannels | undefined;
 let ubuntuHostControl: UbuntuHostControlCoordinator | undefined;
 let windowsHostControl: WindowsHostControlAgent | undefined;
+const rotomCockpitWindows = new Map<string, BrowserWindow>();
 let isQuitting = false;
 let showWindowWhenReady = false;
 const backgroundLaunch = process.env.IDLE_FRANCIS_BACKGROUND === "1" || process.argv.includes("--background");
@@ -269,6 +270,66 @@ ipcMain.handle("extensions:open-store", async (_event, extensionId: unknown) => 
   const extension = POKEIDLE_EXTENSIONS.find((candidate) => candidate.id === extensionId);
   if (!extension) throw new Error("A extensão selecionada não tem uma página da Chrome Web Store cadastrada.");
   await shell.openExternal(extension.storeUrl);
+});
+ipcMain.handle("extensions:open-rotom-cockpit", async (_event, groupId: unknown, accountId: unknown) => {
+  if (typeof groupId !== "string" || typeof accountId !== "string") {
+    throw new Error("Selecione uma conta PokéIdle para abrir o Rotom Sniper.");
+  }
+  const { group } = findGameAccount(accountId);
+  if (group.id !== groupId || getGameIntegration(group.url)?.id !== "pokeidle"
+    || !group.extensionIds?.includes(ROTOM_SNIPER_EXTENSION_ID)) {
+    throw new Error("Ative o Rotom Sniper nas extensões deste grupo PokéIdle.");
+  }
+  if (gameSessions.status(accountId) !== "running") {
+    throw new Error("Abra a sessão desta conta PokéIdle antes de abrir o Cockpit do Rotom.");
+  }
+
+  const accountSession = session.fromPartition(partitionForAccount(accountId));
+  await gameExtensions.applyToSession(group, accountId, accountSession as unknown as ExtensionSessionLike);
+  const extension = accountSession.extensions.getExtension(ROTOM_SNIPER_EXTENSION_ID);
+  if (!extension) throw new Error("O Rotom Sniper não carregou na sessão desta conta.");
+  const cockpitUrl = new URL("cockpit.html", extension.url).toString();
+
+  const existing = rotomCockpitWindows.get(accountId);
+  if (existing && !existing.isDestroyed()) {
+    existing.show();
+    existing.focus();
+    return;
+  }
+
+  const cockpitWindow = new BrowserWindow({
+    width: 1160,
+    height: 760,
+    minWidth: 900,
+    minHeight: 600,
+    autoHideMenuBar: true,
+    show: false,
+    backgroundColor: "#101319",
+    webPreferences: {
+      session: accountSession,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  rotomCockpitWindows.set(accountId, cockpitWindow);
+  cockpitWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  cockpitWindow.webContents.on("will-navigate", (event, url) => {
+    if (!url.startsWith(extension.url)) event.preventDefault();
+  });
+  cockpitWindow.once("closed", () => {
+    if (rotomCockpitWindows.get(accountId) === cockpitWindow) rotomCockpitWindows.delete(accountId);
+  });
+  try {
+    await cockpitWindow.loadURL(cockpitUrl);
+    if (!cockpitWindow.isDestroyed()) {
+      cockpitWindow.show();
+      cockpitWindow.focus();
+    }
+  } catch (error) {
+    if (!cockpitWindow.isDestroyed()) cockpitWindow.destroy();
+    throw new Error(`Não foi possível abrir o Cockpit do Rotom: ${error instanceof Error ? error.message : String(error)}`);
+  }
 });
 ipcMain.handle("preferences:snapshot", () => preferences.snapshot());
 ipcMain.handle("channels:open", () => channels?.open());

@@ -8,4 +8,6 @@ Os dois complementos enviados pelo proprietário são cadastrados pela Chrome We
 
 Electron só oferece um subconjunto das APIs de extensões do Chrome. O app sinaliza incompatibilidades conhecidas no manifesto e erros de carregamento, mas não bloqueia a sessão do jogo quando uma extensão falha; a compatibilidade funcional precisa ser confirmada no uso real.
 
+O app não tem a barra de extensões do Chrome. Ações da extensão que usam o ícone da barra precisam de um controle nativo no Idle Francis; o Cockpit do Rotom é aberto por conta em uma janela com a mesma sessão persistente do jogo. Isso mantém o armazenamento isolado e permite que `chrome.tabs` encontre a página correspondente.
+
 **Alternativas consideradas:** uma lista global de extensões foi rejeitada porque aplicaria permissões a jogos sem relação com o complemento. Compartilhar a mesma sessão por grupo foi rejeitado porque contas do mesmo grupo precisam manter autenticação e dados independentes.

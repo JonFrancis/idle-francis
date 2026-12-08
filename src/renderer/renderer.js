@@ -22,6 +22,7 @@ let extensionSessions = [];
 let settingsOpen = false;
 let settingsTab = "general";
 let extensionGroupId = null;
+const ROTOM_SNIPER_EXTENSION_ID = "olccbpdjdkbfgondiiaicmlifhbcggmk";
 let lastViewLayout = "";
 let lastRenderedState = "";
 let latestRefresh = 0;
@@ -182,6 +183,22 @@ function renderAccounts(group) {
     const actions = document.createElement("div");
     actions.className = "account-actions";
     if (modeLabel) actions.append(modeLabel);
+    if (group.integration?.id === "pokeidle") {
+      const rotomButton = document.createElement("button");
+      rotomButton.type = "button";
+      rotomButton.className = "secondary-button rotom-action-button";
+      rotomButton.textContent = "Rotom Sniper";
+      const rotomEnabled = (group.extensionIds ?? []).includes(ROTOM_SNIPER_EXTENSION_ID);
+      rotomButton.disabled = !rotomEnabled || !running;
+      rotomButton.title = !rotomEnabled
+        ? "Ative o Rotom Sniper em Configurações → Extensões para este grupo."
+        : running ? `Abrir o Cockpit do Rotom para ${account.name}` : "Abra esta conta PokéIdle para usar o Rotom Sniper.";
+      rotomButton.setAttribute("aria-label", `Abrir Rotom Sniper para ${account.name}`);
+      rotomButton.addEventListener("click", () => runAction(async () => {
+        await window.idleFrancis.openRotomCockpit(group.id, account.id);
+      }));
+      actions.append(rotomButton);
+    }
     const selectAccount = () => runAction(async () => {
       await window.idleFrancis.startAccount(group.id, account.id);
       await refresh();
