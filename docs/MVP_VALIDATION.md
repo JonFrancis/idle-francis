@@ -2,7 +2,7 @@
 
 ## Extensões por grupo — issue #12 — ação do Cockpit Rotom em 8 de dezembro de 2026
 
-**Implementação:** o botão **Configurações** reúne opções gerais, computador ativo, inicialização e extensões. A extensão é configurada por grupo e carregada nas sessões persistentes isoladas de cada conta. Os grupos PokéIdle existentes e novos vêm com duas extensões da Chrome Web Store pré-selecionadas: [/hunt for PokeIdle](https://chromewebstore.google.com/detail/hunt-for-pokeidle/mhnplloljgchpfpcpbhmcokmnefodjnh) e [Rotom Sniper](https://chromewebstore.google.com/detail/rotom-sniper-assistente-p/olccbpdjdkbfgondiiaicmlifhbcggmk). Em cada conta PokéIdle há um botão **Rotom Sniper** para abrir o Cockpit na mesma sessão isolada da conta. A página de /hunt identifica o complemento como feito por fãs, não oficial. Pacotes da loja são baixados do serviço HTTPS da Google, têm o ID conferido e ficam no armazenamento local da instalação. Grupos de outros jogos não recebem esses dois complementos.
+**Implementação:** o botão **Configurações** reúne opções gerais, computador ativo, inicialização e extensões. A extensão é configurada por grupo e carregada nas sessões persistentes isoladas de cada conta. Os grupos PokéIdle existentes e novos vêm com duas extensões da Chrome Web Store pré-selecionadas: [/hunt for PokeIdle](https://chromewebstore.google.com/detail/hunt-for-pokeidle/mhnplloljgchpfpcpbhmcokmnefodjnh) e [Rotom Sniper](https://chromewebstore.google.com/detail/rotom-sniper-assistente-p/olccbpdjdkbfgondiiaicmlifhbcggmk). Um único botão **Rotom Sniper** na barra de contas abre o Cockpit para a conta em foco, usando a sessão isolada dela. A lista de contas se ajusta em linhas, sem rolagem horizontal, e não exibe mais o seletor individual de modo PokéIdle; o botão de economia global permanece. A página de /hunt identifica o complemento como feito por fãs, não oficial. Pacotes da loja são baixados do serviço HTTPS da Google, têm o ID conferido e ficam no armazenamento local da instalação. Grupos de outros jogos não recebem esses dois complementos.
 
 **Formatos por plataforma:**
 
@@ -22,7 +22,15 @@ A release Ubuntu `/home/jonfrancis/idle-francis/releases/rotom-cockpit-20261208`
 
 **Smoke test do Cockpit:** em um perfil temporário Electron, o pacote Rotom v1.5.10 abriu `cockpit.html`; `chrome.tabs.query` também encontrou outra página de teste na mesma sessão. Isso valida a abertura da interface e o compartilhamento da sessão entre páginas, mas não a interação com uma página real do PokéIdle.
 
-**Uso real ainda pendente:** não houve confirmação de login, progresso ou funcionamento do Sniper numa conta PokéIdle real. Depois de reiniciar a build Windows atualizada, iniciar uma sessão PokéIdle e testar o botão **Rotom Sniper** na conta desejada. A issue #12 permanece aberta até essa confirmação.
+**Uso real ainda pendente:** não houve confirmação de login, progresso ou funcionamento do Sniper numa conta PokéIdle real. Depois de reiniciar a build Windows atualizada, iniciar e selecionar a sessão PokéIdle desejada e testar o botão único **Rotom Sniper** ao lado de **Contas**. A issue #12 permanece aberta até essa confirmação.
+
+### Ajustes da faixa de contas — 8 de dezembro de 2026
+
+A barra agora mostra um único botão **Rotom Sniper**, que abre o Cockpit para a sessão PokéIdle em foco. O seletor manual Ultra/Economia/Otimizado/Cena saiu dos cartões; a economia global continua no topo. Os cartões se ajustam em linhas, sem rolagem horizontal.
+
+`npm test` passou com 44/44 testes, `npm run typecheck`, `npm run build` e `npm run package:windows -- --preview=rotom-toolbar-20261208` passaram. Os atalhos da Área de Trabalho e do Menu Iniciar apontam para `release/rotom-toolbar-20261208/Idle Francis-win32-x64`. Os processos Windows que já estavam abertos continuam usando a release anterior.
+
+A release Ubuntu `/home/jonfrancis/idle-francis/releases/rotom-toolbar-20261208` está preparada, incluindo `npm ci --ignore-scripts` e a instalação verificada do Electron. Na release, `npm test` passou (44/44), o typecheck passou, e os três cenários `test:game-load` e os três `test:game-shutdown` passaram no X virtual. `check-panel.py` encontrou um visualizador conectado, então o serviço não foi reiniciado. A atualização Ubuntu permanece pendente até o painel desconectar; a release anterior continua ativa.
 
 ## Controle do computador ativo — issue #20 — implantado e exercitado em 7 de dezembro de 2026
 
@@ -223,7 +231,7 @@ O proprietário confirmou que precisa de restauração automática após reinici
 
 O primeiro pacote desta alteração reaplicava o modo do PokéIdle também no foco. Isso podia recarregar a página ao voltar ao jogo e foi substituído pelo ajuste descrito abaixo. O Grand Line seleciona a opção exata **Modo Light** quando a economia global está ligada e a sessão perde o foco. A seleção fica limitada ao modo de desempenho; o app não automatiza caça, combate, melhorias ou navegação.
 
-A interface explica que a economia global reduz o trabalho do navegador nas sessões sem foco, mantém o modo escolhido por conta no PokéIdle e seleciona **Modo Light** ao ocultar uma sessão Grand Line. Desligar o botão interrompe o throttling e novas seleções automáticas, sem reverter modos que já ficaram selecionados dentro do jogo.
+A interface explica que a economia global reduz o trabalho do navegador nas sessões sem foco, mantém o modo salvo de cada conta PokéIdle e seleciona **Modo Light** ao ocultar uma sessão Grand Line. Desligar o botão interrompe o throttling e novas seleções automáticas, sem reverter modos que já ficaram selecionados dentro do jogo.
 
 **Validação técnica:** `npm run typecheck` e a criação do pacote Windows `release/background-modes-20261208/Idle Francis-win32-x64/` passaram. O atalho da área de trabalho aponta para esse pacote. A release Ubuntu `/home/jonfrancis/idle-francis/releases/issue21-lightmode-20261208` passou 43 testes, typecheck e os cenários Electron reais de carregamento e fechamento. O serviço voltou ativo/habilitado, `/health` retornou `ready`, e `check-panel.py` confirmou HTTPS privado, VNC e retorno ao segundo plano depois da desconexão.
 

@@ -271,10 +271,10 @@ ipcMain.handle("extensions:open-store", async (_event, extensionId: unknown) => 
   if (!extension) throw new Error("A extensão selecionada não tem uma página da Chrome Web Store cadastrada.");
   await shell.openExternal(extension.storeUrl);
 });
-ipcMain.handle("extensions:open-rotom-cockpit", async (_event, groupId: unknown, accountId: unknown) => {
-  if (typeof groupId !== "string" || typeof accountId !== "string") {
-    throw new Error("Selecione uma conta PokéIdle para abrir o Rotom Sniper.");
-  }
+ipcMain.handle("extensions:open-rotom-cockpit", async (_event, groupId: unknown) => {
+  if (typeof groupId !== "string") throw new Error("Selecione um grupo PokéIdle para abrir o Rotom Sniper.");
+  const accountId = gameSessions.selectedAccountId();
+  if (!accountId) throw new Error("Abra e selecione uma conta PokéIdle para abrir o Rotom Sniper.");
   const { group } = findGameAccount(accountId);
   if (group.id !== groupId || getGameIntegration(group.url)?.id !== "pokeidle"
     || !group.extensionIds?.includes(ROTOM_SNIPER_EXTENSION_ID)) {

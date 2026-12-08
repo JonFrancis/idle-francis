@@ -63,7 +63,7 @@
               <p class="eyebrow">EXTENSÕES POR GRUPO DE JOGO</p>
               <h2>Escolha um grupo para gerenciar</h2>
               <label class="extension-group-picker">Grupo de jogo<select id="extensions-group-select" aria-label="Grupo de jogo para extensões"></select></label>
-              <p id="extensions-note" class="settings-note">Os grupos PokéIdle recebem /hunt for PokeIdle e Rotom Sniper por padrão. Depois de iniciar uma sessão, abra o botão Rotom Sniper na conta desejada. Os pacotes vêm da Chrome Web Store na primeira abertura; os dados ficam isolados por conta. Alterar a lista reinicia as contas abertas do grupo.</p>
+              <p id="extensions-note" class="settings-note">Os grupos PokéIdle recebem /hunt for PokeIdle e Rotom Sniper por padrão. Inicie e selecione uma conta e use o botão Rotom Sniper ao lado de Contas para abrir o Cockpit nessa sessão. Os pacotes vêm da Chrome Web Store na primeira abertura; os dados ficam isolados por conta. Alterar a lista reinicia as contas abertas do grupo.</p>
               <div id="extension-catalog" class="extension-catalog" aria-live="polite"></div>
               <div class="extension-import-actions">
                 <button id="extension-import-file" class="secondary-button" type="button">Importar .zip ou .crx</button>
@@ -87,6 +87,7 @@
         <section id="game-view" hidden>
           <div class="accounts-toolbar">
             <span class="accounts-label">Contas</span>
+            <button id="rotom-sniper-button" class="secondary-button rotom-toolbar-button" type="button" hidden>Rotom Sniper</button>
             <section id="account-list" class="account-list" aria-label="Contas deste jogo" aria-live="polite"></section>
           </div>
           <section class="game-viewport"><div class="game-placeholder" id="game-placeholder"><span class="empty-icon">◉</span><strong>Escolha uma conta para abrir</strong><p>A sessão de cada conta fica isolada e pode continuar ativa em segundo plano.</p></div></section>

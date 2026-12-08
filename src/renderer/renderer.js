@@ -157,48 +157,10 @@ function renderAccounts(group) {
     status.textContent = selected && running ? "Em exibição" : ({ running: "Página aberta", starting: "Abrindo…", stopping: "Fechando…", failed: "Falha ao abrir" })[session?.status] || "Sessão parada";
     status.title = session?.error || "Página aberta não confirma login ou conexão com o servidor do jogo.";
     copy.append(title, status);
-    let modeLabel;
-    if (group.integration?.id === "pokeidle") {
-      modeLabel = document.createElement("label");
-      modeLabel.className = "mode-label";
-      modeLabel.title = "Modo econômico em segundo plano";
-      const modeSelect = document.createElement("select");
-      modeSelect.className = "mode-select";
-      modeSelect.setAttribute("aria-label", `Modo econômico de ${account.name}`);
-      for (const [value, label] of [["ultra", "Ultra"], ["economy", "Economia"], ["optimized", "Otimizado"], ["scene", "Cena"]]) {
-        const option = document.createElement("option");
-        option.value = value;
-        option.textContent = label;
-        modeSelect.append(option);
-      }
-      modeSelect.value = account.backgroundMode || "ultra";
-      modeSelect.addEventListener("change", () => runAction(async () => {
-        await window.idleFrancis.setAccountBackgroundMode(group.id, account.id, modeSelect.value);
-        await refresh();
-      }));
-      modeLabel.append(modeSelect);
-    }
     identity.append(icon, copy);
 
     const actions = document.createElement("div");
     actions.className = "account-actions";
-    if (modeLabel) actions.append(modeLabel);
-    if (group.integration?.id === "pokeidle") {
-      const rotomButton = document.createElement("button");
-      rotomButton.type = "button";
-      rotomButton.className = "secondary-button rotom-action-button";
-      rotomButton.textContent = "Rotom Sniper";
-      const rotomEnabled = (group.extensionIds ?? []).includes(ROTOM_SNIPER_EXTENSION_ID);
-      rotomButton.disabled = !rotomEnabled || !running;
-      rotomButton.title = !rotomEnabled
-        ? "Ative o Rotom Sniper em Configurações → Extensões para este grupo."
-        : running ? `Abrir o Cockpit do Rotom para ${account.name}` : "Abra esta conta PokéIdle para usar o Rotom Sniper.";
-      rotomButton.setAttribute("aria-label", `Abrir Rotom Sniper para ${account.name}`);
-      rotomButton.addEventListener("click", () => runAction(async () => {
-        await window.idleFrancis.openRotomCockpit(group.id, account.id);
-      }));
-      actions.append(rotomButton);
-    }
     const selectAccount = () => runAction(async () => {
       await window.idleFrancis.startAccount(group.id, account.id);
       await refresh();
@@ -232,6 +194,24 @@ function renderAccounts(group) {
   }
 }
 
+function renderRotomButton(group) {
+  const button = byId("rotom-sniper-button");
+  const isPokeIdle = group?.integration?.id === "pokeidle";
+  button.hidden = !isPokeIdle;
+  if (!isPokeIdle) return;
+
+  const account = group.accounts.find((item) => item.id === selectedAccountId);
+  const running = account && sessions.some((session) => session.accountId === account.id && session.status === "running");
+  const enabled = (group.extensionIds ?? []).includes(ROTOM_SNIPER_EXTENSION_ID);
+  button.disabled = !enabled || !account || !running;
+  button.title = !enabled
+    ? "Ative o Rotom Sniper em Configurações → Extensões para este grupo."
+    : !account ? "Abra e selecione uma conta PokéIdle para usar o Rotom Sniper."
+      : running ? `Abrir o Cockpit do Rotom para ${account.name}`
+        : "Abra esta conta PokéIdle para usar o Rotom Sniper.";
+  button.setAttribute("aria-label", account ? `Abrir Rotom Sniper para ${account.name}` : "Abrir Rotom Sniper para a conta em foco");
+}
+
 function render() {
   requestAnimationFrame(updateGameViewLayout);
   const state = JSON.stringify([groups, sessions, selectedGroupId, selectedAccountId, globalEconomy, localHost, hostControlStatus, extensions, extensionSessions, settingsOpen, settingsTab, extensionGroupId]);
@@ -242,10 +222,10 @@ function render() {
   economyButton.classList.toggle("enabled", globalEconomy);
   economyButton.setAttribute("aria-pressed", String(globalEconomy));
   economyButton.title = globalEconomy
-    ? "Reduz o trabalho do navegador nas sessões sem foco. PokéIdle mantém o modo escolhido por conta e Grand Line seleciona Modo Light ao perder foco."
+    ? "Reduz o trabalho do navegador nas sessões sem foco. PokéIdle mantém o modo salvo de cada conta e Grand Line seleciona Modo Light ao perder foco."
     : "Para o throttling e novas seleções automáticas. Modos que já foram selecionados dentro de um jogo permanecem até serem alterados lá.";
   byId("economy-help").textContent = globalEconomy
-    ? "Ligado: menos trabalho do navegador sem foco; modo por conta no PokéIdle e Modo Light no Grand Line quando ele perde foco."
+    ? "Ligado: menos trabalho do navegador sem foco; modo salvo por conta no PokéIdle e Modo Light no Grand Line quando ele perde foco."
     : "Desligado: sem throttling nem novas seleções. Modos já aplicados no jogo permanecem.";
   renderGroups();
   byId("open-settings").setAttribute("aria-pressed", String(settingsOpen));
@@ -266,6 +246,7 @@ function render() {
   byId("new-account").disabled = group.integration?.accountLimit !== undefined && integrationCount >= group.integration.accountLimit;
   byId("new-account").textContent = byId("new-account").disabled ? "Limite de contas" : "＋ Conta";
   renderAccounts(group);
+  renderRotomButton(group);
 }
 
 async function refresh() {
@@ -539,6 +520,11 @@ byId("economy-toggle").addEventListener("click", () => runAction(async () => {
   await window.idleFrancis.setGlobalEconomy(enabled);
   globalEconomy = enabled;
   render();
+}));
+byId("rotom-sniper-button").addEventListener("click", () => runAction(async () => {
+  const group = groups.find((item) => item.id === selectedGroupId);
+  if (!group) return;
+  await window.idleFrancis.openRotomCockpit(group.id);
 }));
 byId("edit-group").addEventListener("click", () => openGroupDialog(groups.find((group) => group.id === selectedGroupId)));
 byId("new-account").addEventListener("click", () => {

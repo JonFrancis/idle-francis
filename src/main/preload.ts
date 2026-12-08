@@ -11,8 +11,7 @@ contextBridge.exposeInMainWorld("idleFrancis", {
   importGameExtension: (groupId: string, sourceKind: "folder" | "file") =>
     ipcRenderer.invoke("extensions:import", groupId, sourceKind),
   openExtensionStore: (extensionId: string) => ipcRenderer.invoke("extensions:open-store", extensionId),
-  openRotomCockpit: (groupId: string, accountId: string) =>
-    ipcRenderer.invoke("extensions:open-rotom-cockpit", groupId, accountId),
+  openRotomCockpit: (groupId: string) => ipcRenderer.invoke("extensions:open-rotom-cockpit", groupId),
   getGameIntegration: (url: string) => ipcRenderer.invoke("integration:for-url", url),
   updateGameViewLayout: (bounds: { x: number; y: number; width: number; height: number }, occluded: boolean) =>
     ipcRenderer.invoke("game-view:layout", bounds, occluded),
