@@ -22,7 +22,7 @@ A release Ubuntu `/home/jonfrancis/idle-francis/releases/rotom-cockpit-20261208`
 
 **Smoke test do Cockpit:** em um perfil temporário Electron, o pacote Rotom v1.5.10 abriu `cockpit.html`; `chrome.tabs.query` também encontrou outra página de teste na mesma sessão. Isso valida a abertura da interface e o compartilhamento da sessão entre páginas, mas não a interação com uma página real do PokéIdle.
 
-**Uso real ainda pendente:** não houve confirmação de login, progresso ou funcionamento do Sniper numa conta PokéIdle real. Inicie a build Windows atualizada pelo atalho, abra e selecione a sessão PokéIdle desejada e teste o botão único **Rotom Sniper** ao lado de **Contas**. A issue #12 permanece aberta até essa confirmação.
+**Confirmação do proprietário — 8 de dezembro de 2026:** depois da atualização e do uso do Rotom, o proprietário confirmou: “tudo certo e confirmado”. A issue #12 foi concluída com essa confirmação. Não foram registrados número de contas ou duração do teste.
 
 ### Ajustes da faixa de contas — 8 de dezembro de 2026
 
@@ -235,7 +235,7 @@ A interface explica que a economia global reduz o trabalho do navegador nas sess
 
 **Validação técnica:** `npm run typecheck` e a criação do pacote Windows `release/background-modes-20261208/Idle Francis-win32-x64/` passaram. O atalho da área de trabalho aponta para esse pacote. A release Ubuntu `/home/jonfrancis/idle-francis/releases/issue21-lightmode-20261208` passou 43 testes, typecheck e os cenários Electron reais de carregamento e fechamento. O serviço voltou ativo/habilitado, `/health` retornou `ready`, e `check-panel.py` confirmou HTTPS privado, VNC e retorno ao segundo plano depois da desconexão.
 
-**Confirmação de uso real:** pendente. Os processos Windows ainda usam a release anterior até o aplicativo ser fechado e reaberto. A verificação Ubuntu não abriu a tela do jogo; portanto, ainda falta confirmar visualmente o modo PokéIdle ao voltar à conta e o **Modo Light** dentro do Grand Line. O estado `running` não comprova esses ajustes.
+**Confirmação do proprietário:** em 8 de dezembro, o proprietário confirmou visualmente que o comportamento esperado da economia está correto. A confirmação não especifica plataforma ou conta e não comprova autenticação, progresso ou medição de desempenho. A issue #21 foi concluída com esse registro; Valor Idle continua adiado enquanto estiver offline.
 
 **Limite registrado:** os [termos do Grand Line](https://grandline.idleverse.online/termos.html) proíbem automação externa não autorizada e não esclarecem especificamente a troca automática dessa opção de desempenho. A implementação segue a solicitação do proprietário e não executa ações de jogo; uma autorização do operador do jogo não foi registrada. Valor Idle não foi alterado e continua adiado porque está offline.
 
@@ -247,4 +247,4 @@ O teste de foco atualizado confirma que uma conta visível não recebe modo auto
 
 O deploy Ubuntu ficou pendente enquanto a API mostrava um visualizador conectado. Depois que o proprietário fechou a visualização, implantei `/home/jonfrancis/idle-francis/releases/issue21-focus-only-20261208`. Passaram 43 testes, typecheck e os cenários Electron de carregamento e fechamento; o serviço ficou ativo/habilitado, `/health` retornou `ready`, e `check-panel.py` confirmou HTTPS privado, VNC e retorno ao segundo plano.
 
-**Confirmação de uso real:** ainda pendente. O deploy não abriu a tela de jogo; o comportamento precisa ser conferido no PokéIdle real. Os processos Windows que já estavam abertos continuam na release antiga. O atalho aponta para o pacote corrigido `release/focus-economy-20261208/Idle Francis-win32-x64/`, que será carregado na próxima abertura completa do Idle Francis.
+**Confirmação do proprietário:** em 8 de dezembro, o proprietário confirmou visualmente que o comportamento esperado da economia está correto. A confirmação não especifica plataforma ou conta e não comprova autenticação, progresso ou medição de desempenho. O pacote Windows e o deploy Ubuntu permanecem registrados acima.
