@@ -38,6 +38,7 @@ export function pokeIdleXpHuntAutomationScript(enabled: boolean): string {
       toggleObserverFrame: 0,
       toggle: null,
       toggleInput: null,
+      toggleMark: null,
       toggleStyle: null,
       disposed: false,
     };
@@ -106,6 +107,7 @@ export function pokeIdleXpHuntAutomationScript(enabled: boolean): string {
       state.toggleStyle?.remove();
       state.toggle = null;
       state.toggleInput = null;
+      state.toggleMark = null;
     };
     state.dispose = dispose;
 
@@ -225,6 +227,7 @@ export function pokeIdleXpHuntAutomationScript(enabled: boolean): string {
     const updateToggleTitle = () => {
       if (!state.toggle || !state.toggleInput) return;
       state.toggleInput.checked = state.enabled;
+      if (state.toggleMark) state.toggleMark.hidden = !state.enabled;
       state.toggle.title = state.enabled
         ? "Desativar a troca automática para a Hunt de melhor XP"
         : "Ativar a troca automática para a Hunt de melhor XP";
@@ -252,11 +255,10 @@ export function pokeIdleXpHuntAutomationScript(enabled: boolean): string {
       style.id = "idle-francis-xp-hunt-toggle-style";
       style.textContent = [
         ".pih-btn.pih-barra.idle-francis-xp-hunt-with-toggle { display: inline-block !important; margin: 0 0 8px 0 !important; vertical-align: middle; }",
-        ".pih-btn.idle-francis-xp-hunt-toggle { display: inline-flex; box-sizing: border-box; width: 22px; height: 22px; align-items: center; justify-content: center; margin: 0 6px 8px 0; padding: 0; vertical-align: middle; }",
-        ".idle-francis-xp-hunt-toggle input { appearance: none; position: relative; box-sizing: border-box; width: 13px; height: 13px; margin: 0; padding: 0; border: 1px solid var(--mad-linha, #480e1e); border-radius: 3px; background: rgba(255,255,255,.45); cursor: pointer; }",
-        ".idle-francis-xp-hunt-toggle input::after { content: ''; position: absolute; top: 1px; left: 3px; width: 4px; height: 7px; border-right: 2px solid #000; border-bottom: 2px solid #000; opacity: 0; transform: rotate(45deg); }",
-        ".idle-francis-xp-hunt-toggle input:checked::after { opacity: 1; }",
-        ".idle-francis-xp-hunt-toggle input:focus-visible { outline: 2px solid var(--mad-luz, #f1d3b7); outline-offset: 2px; }",
+        ".pih-btn.idle-francis-xp-hunt-toggle { position: relative; display: inline-flex; box-sizing: border-box; width: 22px; height: 22px; align-items: center; justify-content: center; margin: 0 6px 8px 0; padding: 0; vertical-align: middle; }",
+        ".idle-francis-xp-hunt-toggle input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }",
+        ".idle-francis-xp-hunt-toggle span { color: #000; font: 700 13px/1 Tahoma, Verdana, 'Segoe UI', sans-serif; pointer-events: none; }",
+        ".idle-francis-xp-hunt-toggle:focus-within { outline: 2px solid var(--mad-luz, #f1d3b7); outline-offset: 2px; }",
       ].join("\\n");
       (document.head ?? document.documentElement).append(style);
       state.toggleStyle = style;
@@ -272,12 +274,16 @@ export function pokeIdleXpHuntAutomationScript(enabled: boolean): string {
         const input = document.createElement("input");
         input.type = "checkbox";
         input.setAttribute("aria-label", "Troca automática para a Hunt de melhor XP");
+        const mark = document.createElement("span");
+        mark.textContent = "✓";
+        mark.setAttribute("aria-hidden", "true");
         input.addEventListener("click", (event) => event.stopPropagation());
         input.addEventListener("change", () => persistEnabled(input.checked));
         label.addEventListener("click", (event) => event.stopPropagation());
-        label.append(input);
+        label.append(input, mark);
         state.toggle = label;
         state.toggleInput = input;
+        state.toggleMark = mark;
       }
       const parent = button.parentElement;
       if (state.toggle.parentElement !== parent || state.toggle.nextElementSibling !== button) {
