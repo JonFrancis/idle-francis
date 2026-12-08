@@ -41,7 +41,7 @@ O botão **Configurações** reúne as opções gerais e de inicialização, a e
 
 O MVP foi concluído após o reboot completo registrado na #9 em 7 de dezembro de 2026. As tarefas abaixo seguem no pós-MVP.
 
-1. **Fase atual — extensões por grupo #12:** a tela Configurações gerencia extensões por grupo, e um botão **Rotom Sniper** na barra de contas abre o Cockpit para a sessão PokéIdle em foco. A lista de contas não rola horizontalmente e o seletor manual de modo por conta foi removido da interface; a economia global continua disponível. O pacote Windows atualizado está pronto; o deploy Ubuntu dessa interface aguarda a desconexão do painel. Falta confirmar o uso real numa conta PokéIdle.
+1. **Fase atual — extensões por grupo #12:** a tela Configurações gerencia extensões por grupo, e um botão **Rotom Sniper** na barra de contas abre o Cockpit para a sessão PokéIdle em foco. A lista de contas não rola horizontalmente e o seletor manual de modo por conta foi removido da interface; a economia global continua disponível. O pacote Windows e o deploy Ubuntu estão atualizados; falta confirmar o uso real numa conta PokéIdle.
 2. **Validação em aberto — #21:** confirmar em uso real os modos econômicos já implementados; Valor Idle continua adiado enquanto o jogo estiver offline.
 3. **Mesma fase — automações nativas #19:** estudar e implementar automações específicas por jogo, cada uma ativada por conta. Coordenar com as extensões sem presumir que a existência de um complemento autoriza ações no jogo.
 4. **Interface:** mostrar o nível da conta PokéIdle (#22) e estudar o visual das abas Twitch (#23).

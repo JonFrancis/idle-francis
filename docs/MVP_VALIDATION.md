@@ -22,15 +22,15 @@ A release Ubuntu `/home/jonfrancis/idle-francis/releases/rotom-cockpit-20261208`
 
 **Smoke test do Cockpit:** em um perfil temporário Electron, o pacote Rotom v1.5.10 abriu `cockpit.html`; `chrome.tabs.query` também encontrou outra página de teste na mesma sessão. Isso valida a abertura da interface e o compartilhamento da sessão entre páginas, mas não a interação com uma página real do PokéIdle.
 
-**Uso real ainda pendente:** não houve confirmação de login, progresso ou funcionamento do Sniper numa conta PokéIdle real. Depois de reiniciar a build Windows atualizada, iniciar e selecionar a sessão PokéIdle desejada e testar o botão único **Rotom Sniper** ao lado de **Contas**. A issue #12 permanece aberta até essa confirmação.
+**Uso real ainda pendente:** não houve confirmação de login, progresso ou funcionamento do Sniper numa conta PokéIdle real. Inicie a build Windows atualizada pelo atalho, abra e selecione a sessão PokéIdle desejada e teste o botão único **Rotom Sniper** ao lado de **Contas**. A issue #12 permanece aberta até essa confirmação.
 
 ### Ajustes da faixa de contas — 8 de dezembro de 2026
 
 A barra agora mostra um único botão **Rotom Sniper**, que abre o Cockpit para a sessão PokéIdle em foco. O seletor manual Ultra/Economia/Otimizado/Cena saiu dos cartões; a economia global continua no topo. Os cartões se ajustam em linhas, sem rolagem horizontal.
 
-`npm test` passou com 44/44 testes, `npm run typecheck`, `npm run build` e `npm run package:windows -- --preview=rotom-toolbar-20261208` passaram. Os atalhos da Área de Trabalho e do Menu Iniciar apontam para `release/rotom-toolbar-20261208/Idle Francis-win32-x64`. Os processos Windows que já estavam abertos continuam usando a release anterior.
+`npm test` passou com 44/44 testes, `npm run typecheck`, `npm run build` e `npm run package:windows -- --preview=rotom-toolbar-20261208` passaram. Os atalhos da Área de Trabalho e do Menu Iniciar apontam para `release/rotom-toolbar-20261208/Idle Francis-win32-x64`. Na verificação final não havia processo Idle Francis aberto; a próxima abertura carrega essa versão.
 
-A release Ubuntu `/home/jonfrancis/idle-francis/releases/rotom-toolbar-20261208` está preparada, incluindo `npm ci --ignore-scripts` e a instalação verificada do Electron. Na release, `npm test` passou (44/44), o typecheck passou, e os três cenários `test:game-load` e os três `test:game-shutdown` passaram no X virtual. `check-panel.py` encontrou um visualizador conectado, então o serviço não foi reiniciado. A atualização Ubuntu permanece pendente até o painel desconectar; a release anterior continua ativa.
+A release Ubuntu `/home/jonfrancis/idle-francis/releases/rotom-toolbar-20261208` foi implantada pelo fluxo documentado depois que o visualizador desconectou. Na release, `npm test` passou (44/44), o typecheck passou, e os três cenários `test:game-load` e os três `test:game-shutdown` passaram no X virtual. O serviço está ativo e habilitado, `/health` respondeu `ready`, `current` aponta para essa release, e `check-panel.py` passou antes e depois do deploy.
 
 ## Controle do computador ativo — issue #20 — implantado e exercitado em 7 de dezembro de 2026
 
