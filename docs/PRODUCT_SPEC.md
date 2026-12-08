@@ -59,9 +59,8 @@ O MVP foi concluído após o reboot completo registrado na #9 em 7 de dezembro d
 
 ### PokéIdle — automações previstas na #19
 
-- Migrar a extensão local do Passe para uma automação no app, mantendo ativação por conta e resgate somente gratuito.
+- Resgatar o Passe diário grátis automaticamente às 16h30 de Brasília (`America/Sao_Paulo`) em todas as contas PokéIdle, sem botão ou ajuste de ativação; usar a interface normal e não tocar em VIP, compras ou gemas.
 - Trocar automaticamente para a Hunt de melhor XP indicada pela Barra Hunt quando ativada.
-- Lembrar por conta a compra semanal de 1.000 Pokébolas da melhor qualidade por 5 diamantes azuis e mostrar o tempo para a próxima compra elegível. O primeiro recorte tem marcação manual da compra e uma contagem estimada de sete dias; não detecta compra nem compra itens.
 - Verificar atualizações oficiais no fim de cada dia e mostrar um resumo; horário e local ficam a definir.
 - Estudar abrir os baús que hoje exigem ação manual.
 

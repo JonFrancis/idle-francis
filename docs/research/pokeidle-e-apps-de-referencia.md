@@ -1,13 +1,14 @@
 # Pesquisa: PokéIdle, Idleterino e IdleDeck
 
-**Verificado em:** 3 de dezembro de 2026  
+**Dados gerais verificados em:** 3 de dezembro de 2026
+**Termos do PokéIdle rechecados em:** 8 de dezembro de 2026
 **Objetivo:** registrar regras atuais do PokéIdle e referências de implementação para o Idle Francis.
 
 ## PokéIdle
 
 O site oficial descreve o PokéIdle como um MMO de navegador que continua caçando enquanto a aba fica aberta. A página de dúvidas também diz que o progresso não roda com o jogo fechado. Portanto, uma sessão em segundo plano precisa manter a página e sua conexão ativas; descarregar ou fechar a sessão interrompe a caça. [Site oficial](https://pokeidle.io/)
 
-Os [termos oficiais, seção 5](https://pokeidle.io/terms) dizem que automação é permitida, inclusive a extensão de automação do próprio PokéIdle, desde que siga as regras do jogo, não explore falhas, não contorne limites e não sobrecarregue o servidor. Os mesmos termos estabelecem:
+Os [termos oficiais, seção 5](https://pokeidle.io/terms) foram rechecados em 8 de dezembro de 2026. Eles permitem automação, inclusive a extensão de automação do próprio PokéIdle, desde que siga as regras do jogo, não explore falhas, não contorne limites e não sobrecarregue o servidor. O resgate diário grátis do Passe usa a interface normal, clica uma vez por conta e não compra nada. Os mesmos termos estabelecem:
 
 - Até **4 contas por pessoa**, considerando todas as redes e dispositivos.
 - Até **4 contas criadas por rede** e até **4 contas conectadas simultaneamente por rede**.

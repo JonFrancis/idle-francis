@@ -31,7 +31,7 @@ _Evitar_: extensão global
 No Grand Line IdleVerse, a integração mantém grupos e sessões isoladas e, com a economia global ligada, seleciona **Modo Light** quando a sessão perde o foco. Ela não executa ações de jogo.
 
 **Automação de jogo**:
-Uma ação dentro de um jogo executada pelo Idle Francis para uma conta de jogo após ativação explícita. Cada automação precisa ser estudada para o jogo correspondente; uma integração não implica autorização para executar ações.
+Uma ação dentro de um jogo executada pelo Idle Francis para uma conta de jogo. Cada automação precisa ser estudada para o jogo correspondente e define as contas, o gatilho e o controle próprios; uma integração não implica autorização para executar ações.
 _Evitar_: modo econômico (quando se trata de uma ação no jogo), integração (quando se trata de automação)
 
 ## Execução das sessões

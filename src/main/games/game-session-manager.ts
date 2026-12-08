@@ -1,4 +1,5 @@
 import type { GameAccount } from "./game-library.js";
+import type { PokeIdlePassClaimResult } from "./pokeidle-pass-automation.js";
 import { getGameIntegration } from "./integrations.js";
 
 export interface GameWindowHandle {
@@ -10,6 +11,7 @@ export interface GameWindowHandle {
   setBackgroundThrottling(enabled: boolean): void;
   setBounds(bounds: GameViewBounds): void;
   setGameMode(mode: string): void;
+  claimPokeIdlePass?(keepPassOpen: boolean): Promise<PokeIdlePassClaimResult>;
 }
 
 export interface GameViewBounds {
@@ -30,7 +32,7 @@ export interface GameSessionState {
 }
 
 export class GameSessionManager {
-  readonly #windows = new Map<string, { groupId: string; handle: GameWindowHandle }>();
+  readonly #windows = new Map<string, { groupId: string; isPokeIdle: boolean; handle: GameWindowHandle }>();
   readonly #focusedByGroup = new Map<string, string>();
   readonly #backgroundModes = new Map<string, string>();
   #selectedGroupId: string | null = null;
@@ -75,7 +77,7 @@ export class GameSessionManager {
       },
     });
     const integrationId = getGameIntegration(url)?.id;
-    this.#windows.set(account.id, { groupId, handle: window });
+    this.#windows.set(account.id, { groupId, isPokeIdle: integrationId === "pokeidle", handle: window });
     const defaultBackgroundMode = integrationId === "grand-line-idleverse"
       ? "light"
       : account.backgroundMode ?? "ultra";
@@ -120,6 +122,13 @@ export class GameSessionManager {
 
   async waitUntilLoaded(accountId: string): Promise<void> {
     await this.#windows.get(accountId)?.handle.ready;
+  }
+
+  async claimPokeIdlePass(accountId: string): Promise<PokeIdlePassClaimResult> {
+    const entry = this.#windows.get(accountId);
+    if (!entry || !entry.isPokeIdle) return "not-running";
+    if (!entry.handle.claimPokeIdlePass) return "failed";
+    return entry.handle.claimPokeIdlePass(accountId === this.selectedAccountId());
   }
 
   selectGroup(groupId: string): void {

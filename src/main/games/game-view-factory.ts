@@ -7,6 +7,7 @@ import type { GameGroup } from "./game-library.js";
 import { GameExtensionManager, type ExtensionSessionLike } from "./game-extension-manager.js";
 import { loadGamePage } from "./load-game-page.js";
 import { valorIdleAutoEnterScript } from "./valor-idle-auto-enter.js";
+import { pokeIdlePassClaimScript } from "./pokeidle-pass-automation.js";
 
 function isPokeIdleUrl(url: string): boolean {
   return getGameIntegration(url)?.id === "pokeidle";
@@ -148,6 +149,7 @@ export function createGameViewFactory(
       contents.session.setPermissionCheckHandler((_contents, permission) => ["fullscreen", "clipboard-sanitized-write"].includes(permission));
       contents.session.setDevicePermissionHandler(() => false);
       let gameMode: string | undefined;
+      let backgroundThrottlingEnabled = true;
       let pokeIdleBackgroundModeEnabled = false;
       let pokeIdleModeReloadPending = false;
       let grandLineLightModeEnabled = false;
@@ -218,6 +220,15 @@ export function createGameViewFactory(
           attached = false;
         },
         focus: () => { if (isAlive()) contents.focus(); },
+        claimPokeIdlePass: async (keepPassOpen) => {
+          if (!isAlive() || !isPokeIdleUrl(contents.getURL())) return "not-ready";
+          contents.setBackgroundThrottling(false);
+          try {
+            return await contents.executeJavaScript(pokeIdlePassClaimScript(keepPassOpen));
+          } finally {
+            if (isAlive()) contents.setBackgroundThrottling(backgroundThrottlingEnabled);
+          }
+        },
         close: () => {
           if (closePromise) return closePromise;
           for (const popup of popups) if (!popup.isDestroyed()) popup.destroy();
@@ -236,6 +247,7 @@ export function createGameViewFactory(
         },
         setBackgroundThrottling: (enabled) => {
           if (!isAlive()) return;
+          backgroundThrottlingEnabled = enabled;
           contents.setBackgroundThrottling(enabled);
           if (isPokeIdleUrl(url)) pokeIdleBackgroundModeEnabled = enabled;
           if (isGrandLine && !enabled) applyGrandLineLightMode(false);

@@ -122,55 +122,6 @@ function renderGroups() {
   }
 }
 
-const POKEBALLS_PROMOTION_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
-
-function renderPokeballsPromotion(group, account) {
-  if (group.integration?.id !== "pokeidle") return null;
-
-  const row = document.createElement("div");
-  row.className = "account-promotion-row";
-  const status = document.createElement("span");
-  status.className = "account-promotion-status";
-  const purchasedAt = Date.parse(account.pokeBallsPromotionPurchasedAt ?? "");
-  const hasPurchase = Number.isFinite(purchasedAt);
-  const eligibleAt = hasPurchase ? purchasedAt + POKEBALLS_PROMOTION_COOLDOWN_MS : null;
-  const remaining = eligibleAt === null ? 0 : eligibleAt - Date.now();
-  const coolingDown = remaining > 0;
-
-  if (coolingDown) {
-    const days = Math.floor(remaining / (24 * 60 * 60 * 1000));
-    const hours = Math.floor((remaining % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
-    status.textContent = `Próxima promoção em ${days}d ${hours}h`;
-  } else if (hasPurchase) {
-    status.textContent = `Prazo estimado passou; confira no jogo`;
-  } else {
-    status.textContent = "Sem compra registrada; confira no jogo";
-  }
-  status.title = "Lembrete manual por conta. A previsão usa 7 dias desde a data registrada, fica nesta instalação e não compra Pokébolas.";
-
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = `promotion-button ${coolingDown ? "secondary-button" : "primary-button"}`;
-  button.textContent = coolingDown ? "Limpar data" : "Marcar compra";
-  button.title = coolingDown
-    ? "Apagar a data registrada se ela estiver incorreta."
-    : "Registrar manualmente uma compra já feita nesta conta; o app não compra itens.";
-  button.setAttribute("aria-label", `${coolingDown ? "Limpar data da compra semanal de Pokébolas para" : "Marcar compra semanal de Pokébolas para"} ${account.name}`);
-  button.addEventListener("click", () => runAction(async () => {
-    if (coolingDown) {
-      if (!window.confirm(`Apagar a data registrada para ${account.name}? O lembrete deixará de mostrar a contagem regressiva.`)) return;
-      await window.idleFrancis.setPokeBallsPromotionPurchased(group.id, account.id, false);
-    } else {
-      if (!window.confirm(`Você já comprou a promoção semanal de Pokébolas nesta conta? O Idle Francis só registrará a data; não fará a compra no jogo.`)) return;
-      await window.idleFrancis.setPokeBallsPromotionPurchased(group.id, account.id, true);
-    }
-    await refresh();
-  }));
-
-  row.append(status, button);
-  return row;
-}
-
 function renderAccounts(group) {
   const list = byId("account-list");
   list.replaceChildren();
@@ -211,8 +162,6 @@ function renderAccounts(group) {
     const contents = document.createElement("div");
     contents.className = "account-card-content";
     contents.append(identity);
-    const promotion = renderPokeballsPromotion(group, account);
-    if (promotion) contents.append(promotion);
 
     const actions = document.createElement("div");
     actions.className = "account-actions";

@@ -60,9 +60,8 @@ As extensões específicas do Grand Line que estavam na #24 foram incorporadas a
 
 #### PokéIdle
 
-- **Resgate diário gratuito do Passe:** migrar para o Idle Francis o comportamento da extensão local já existente. A referência atual mantém ativação explícita por conta, agenda às 00:30 no horário local e resgata somente o Passe gratuito, sem VIP, compras ou gasto de gemas.
+- **Resgate diário gratuito do Passe:** automação nativa do Idle Francis, ligada por padrão para todas as contas PokéIdle, sem botão ou ajuste de ativação. Executa às **16h30 de Brasília (`America/Sao_Paulo`)** nas sessões do PokéIdle abertas no computador ativo e usa a interface normal para resgatar somente o prêmio grátis, sem VIP, compras ou gasto de gemas. A primeira confirmação real do resgate está pendente.
 - **Troca automática da Hunt:** usar a recomendação da extensão Barra Hunt para identificar a Hunt de melhor XP e trocar a Hunt da conta automaticamente quando ativada. Estudar como confirmar que a recomendação está atualizada e pertence à conta certa.
-- **Promoção semanal de Pokébolas:** avisar por conta se a compra de 1.000 Pokébolas da melhor qualidade por 5 diamantes azuis já foi feita naquela semana e mostrar quanto falta para a próxima elegibilidade. **Primeiro recorte implantado:** marcação manual da compra e contagem regressiva estimada de sete dias no cartão da conta; não detecta a compra no jogo nem compra ou gasta diamantes. O prazo real ainda precisa ser conferido no jogo. O registro é local a cada instalação. O deploy Ubuntu e o pacote Windows passaram pelas verificações técnicas registradas em [MVP_VALIDATION.md](MVP_VALIDATION.md); a checagem visual com conta real ainda falta.
 - **Atualizações do jogo:** verificar diariamente no fim do dia se há notas oficiais novas do PokéIdle e mostrar um resumo das mudanças e dos possíveis efeitos no Idle Francis. As atualizações costumam sair perto do meio-dia; horário exato e local do resumo ficam a definir.
 - **Abrir baús:** estudar a abertura automática dos baús que hoje exigem ação manual, identificando tipos, escolhas e condições antes de automatizar.
 

@@ -1,16 +1,12 @@
 # Validação do MVP de jogos
 
-## Automação nativa — lembrete semanal de Pokébolas — issue #19 — 8 de dezembro de 2026
+## Automação nativa — resgate diário do Passe grátis — issue #19 — 8 de dezembro de 2026
 
-**Implementação:** cada cartão de conta PokéIdle mostra o estado do lembrete. A pessoa marca manualmente uma compra que já ocorreu; o Idle Francis estima a próxima elegibilidade sete dias depois e oferece apagar o registro. A marcação pede confirmação, fica salva com os dados locais da conta e não é compartilhada entre Windows e Ubuntu.
+**Implementação:** o Idle Francis agenda a execução diária para 16h30 de Brasília (`America/Sao_Paulo`), inclusive no Ubuntu que está configurado em UTC. Não há botão nem preferência por conta: todas as contas PokéIdle são incluídas automaticamente. No computador ativo, a automação usa a interface normal do jogo e clica somente em `#ps-resgatar` quando o botão está disponível e não é VIP. Ela não usa endpoints, não compra, não gasta gemas e deixa intacta uma janela de outro painel aberta pela pessoa. Se abrir o Passe na conta que está em exibição, mantém o painel aberto para que o primeiro teste possa ser observado. Um marcador local por sessão impede nova tentativa no mesmo dia.
 
-**Limites do recorte:** não detecta compras na página do jogo, não confirma a elegibilidade real e não compra Pokébolas nem gasta diamantes. A previsão deve ser conferida na loja do PokéIdle.
+**Limite operacional:** a tentativa ocorre nas sessões PokéIdle que já estão abertas e carregadas no computador ativo; a automação não abre contas paradas nem inicia sessões em outro computador. Uma tentativa técnica não comprova autenticação nem o crédito do prêmio.
 
-**Validação técnica:** `npm run typecheck`, `node --check src/renderer/renderer.js` e `git diff --check` passaram localmente. No deploy Ubuntu, passaram 44/44 testes, typecheck e os três cenários de carregamento e três de encerramento do Electron. `idle-francis.service` ficou ativo/habilitado, `/health` retornou `ready` e `check-panel.py` passou. A release atual é `/home/jonfrancis/idle-francis/releases/automation-reminder-20261208`.
-
-O pacote Windows `release/automation-reminder-20261208/Idle Francis-win32-x64` foi gerado. Os atalhos da Área de Trabalho e do Menu Iniciar agora apontam para ele; o pacote anterior foi preservado. Nenhum processo Idle Francis estava aberto durante a troca dos atalhos, e os dados de usuário ficam fora do pacote.
-
-**Validação de uso real pendente:** ainda não foi conferido o cartão com uma conta real. A suíte e os checks técnicos não confirmam a elegibilidade real da promoção nem login ou progresso do jogo. O proprietário precisa conferir no jogo se a próxima compra fica disponível sete dias após a anterior.
+**Validação técnica e primeiro uso real:** registrar após o pacote Windows, a implantação Ubuntu e a execução observada das 16h30.
 
 ## Extensões por grupo — issue #12 — ação do Cockpit Rotom em 8 de dezembro de 2026
 
