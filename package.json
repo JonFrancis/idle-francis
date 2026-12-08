@@ -24,5 +24,8 @@
     "electron": "45.6.0",
     "tsx": "4.23.15",
     "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "@electron-internal/extract-zip": "^1.0.11"
   }
 }

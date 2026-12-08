@@ -24,7 +24,15 @@ _Evitar_: aba (ao falar da conta em execução)
 O suporte específico que permite ao Idle Francis entender e aplicar os ajustes e limites confirmados de um jogo. Uma integração não implica autorização para automatizar ações dentro do jogo.
 _Evitar_: suporte genérico (quando houver ajuste específico do jogo)
 
+**Extensão de jogo**:
+Um complemento de navegador vinculado a um grupo de jogo e disponível nas sessões das contas desse grupo.
+_Evitar_: extensão global
+
 No Grand Line IdleVerse, a integração mantém grupos e sessões isoladas e, com a economia global ligada, seleciona **Modo Light** quando a sessão perde o foco. Ela não executa ações de jogo.
+
+**Automação de jogo**:
+Uma ação dentro de um jogo executada pelo Idle Francis para uma conta de jogo após ativação explícita. Cada automação precisa ser estudada para o jogo correspondente; uma integração não implica autorização para executar ações.
+_Evitar_: modo econômico (quando se trata de uma ação no jogo), integração (quando se trata de automação)
 
 ## Execução das sessões
 

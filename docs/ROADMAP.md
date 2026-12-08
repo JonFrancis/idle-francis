@@ -34,25 +34,29 @@ Em 7 de dezembro, o proprietário aceitou o risco de sanções das plataformas. 
 
 ## Depois do MVP — prioridades por ordem
 
-O reboot completo do Ubuntu (#9), o controle do computador ativo (#20) e os modos econômicos da #21 estão concluídos. A confirmação visual da #21 foi registrada em [MVP_VALIDATION.md](MVP_VALIDATION.md). Valor Idle foi adiado enquanto o jogo estiver offline.
+Com o reboot confirmado e a #9 concluída, estas são as prioridades pós-MVP.
 
-1. **Mesma fase — extensões #12 e automações nativas #19.** Planejar e desenvolver as duas frentes em conjunto.
-2. **Melhorias de interface:** exibir o nível da conta PokéIdle abaixo do nome (#22) e estudar uma apresentação melhor para as abas Twitch (#23).
-3. **Exportar/importar estrutura — #13:** manter como melhoria separada das extensões e automações, sem transferir logins ou sessões.
+1. **Fase atual — extensões por grupo #12:** implementação implantada no Ubuntu e empacotada no Windows. Configurações reúne extensões, computador ativo e opções gerais/de inicialização. Os dois complementos escolhidos para PokéIdle carregaram em teste isolado com partição persistente; falta confirmar o funcionamento dentro de uma conta real. Suíte, typecheck, cenários Electron e health do serviço passaram; evidência em [MVP_VALIDATION.md](MVP_VALIDATION.md).
+2. **Validação em aberto — #21:** o ajuste de foco está implantado no Ubuntu e no pacote Windows: PokéIdle só recebe o modo em segundo plano e Grand Line seleciona **Modo Light** ao perder foco. Faltam confirmação visual de uso real no Windows e dentro do jogo. Valor Idle fica adiado até voltar a ficar online.
+3. **Mesma fase — automações nativas #19 e extensões específicas #24:** desenvolver as frentes em conjunto depois de validar o suporte geral de extensões por grupo.
+3. **Melhorias de interface:** exibir o nível da conta PokéIdle abaixo do nome (#22) e estudar uma apresentação melhor para as abas Twitch (#23).
+4. **Exportar/importar estrutura — #13:** manter como melhoria separada das extensões e automações, sem transferir logins ou sessões.
 
-### Concluída — #20: controle do computador ativo
+### #20 — Controle do computador ativo
 
-O serviço existente no Ubuntu é a autoridade única para escolher Windows ou Ubuntu. A origem confirma a parada antes de o destino iniciar; falha de rede bloqueia novos inícios e mantém a troca pendente quando o destino está offline. Grupos, logins e dados permanecem locais. Implementação, testes, deploy e troca de ida e volta foram concluídos. O proprietário confirmou que validou o uso e que está tudo certo. Evidências técnicas e de uso estão em [MVP_VALIDATION.md](MVP_VALIDATION.md).
+Concluída em 7 de dezembro. Implementação, testes, deploy e troca Ubuntu → Windows → Ubuntu estão registrados em [MVP_VALIDATION.md](MVP_VALIDATION.md). O teste técnico de ida e volta usou uma conta Windows fictícia em `example.com`; depois da implantação, o proprietário confirmou que validou o funcionamento e que estava tudo certo, incluindo o comportamento após restauração. A issue #20 foi encerrada com essa confirmação.
 
-### Concluída — #21: modos econômicos por jogo
+### #21 — Modos econômicos por jogo
 
-PokéIdle aplica o modo escolhido somente quando a sessão perde foco, sem reaplicá-lo ao voltar; a proteção impede recargas em loop. Com a economia global ligada, Grand Line seleciona **Modo Light** ao perder foco. O proprietário confirmou visualmente o comportamento em 8 de dezembro de 2026. A implementação, o deploy e os limites dessa confirmação estão registrados em [MVP_VALIDATION.md](MVP_VALIDATION.md).
+- **PokéIdle:** o modo escolhido é aplicado ao sair de foco e não é reaplicado ao voltar. Isso evita a recarga em primeiro plano. A release Ubuntu passou 43 testes, typecheck, carregamento/fechamento Electron e health/painel; o pacote Windows foi gerado e o atalho atualizado. Falta reabrir o app no Windows e confirmar em uso real.
+- **Grand Line IdleVerse:** com economia global ligada, ao perder o foco a sessão seleciona a opção visível **Modo Light**. A release passou pelas verificações técnicas no Ubuntu; falta confirmar visualmente o estado dentro do jogo. Os termos proíbem automação externa não autorizada e não esclarecem especificamente essa alteração de desempenho.
+- **Valor Idle:** pendente. O proprietário adiou a validação porque o jogo está offline; retomar quando voltar.
 
-Valor Idle foi explicitamente adiado porque está offline e não foi alterado. Retomar quando voltar a ficar disponível.
+### Extensões e automações — mesma fase (#12, #19 e #24)
 
-### Extensões e automações nativas — mesma fase (#12 e #19)
+**Fase atual: #12 — extensões por grupo de jogo.** A tela Configurações oferece abas para opções gerais, computador ativo e extensões. As duas listagens escolhidas pelo proprietário são pré-selecionadas nos grupos PokéIdle; extensões importadas de pasta, ZIP ou CRX podem ser associadas a grupos. O deploy Ubuntu e o pacote Windows foram atualizados, e ambas as extensões carregaram em um teste isolado persistente. A compatibilidade de suas funções dentro do jogo ainda precisa de confirmação real; o Electron pode não implementar todas as APIs declaradas pelas extensões. A listagem de /hunt identifica o complemento como feito por fãs, não oficial.
 
-Instalar/gerenciar extensões por grupo e implementar automações dentro do Idle Francis na mesma fase pós-MVP. A automação nativa deve ter ativação própria por conta e não pode ser inferida apenas pela existência de uma integração.
+Em seguida, desenvolver extensões específicas (#24) e automações dentro do Idle Francis (#19) na mesma fase pós-MVP. A automação nativa deve ter ativação própria por conta e não pode ser inferida apenas pela existência de uma integração.
 
 #### PokéIdle
 
@@ -64,7 +68,13 @@ Instalar/gerenciar extensões por grupo e implementar automações dentro do Idl
 
 #### Grand Line IdleVerse
 
-O proprietário solicitou retomar automaticamente o jogo após restaurar a sessão, clicando em **Jogar** quando essa tela aparecer. A ação está registrada na #19: os termos oficiais proíbem automação externa não autorizada; verificar a autorização para essa ação e prever ativação explícita por conta antes de implementar. A economia global também seleciona **Modo Light** quando a sessão perde o foco; o app não executa ações de jogo.
+- **Entrada após restaurar a sessão (#19):** o proprietário solicitou retomar automaticamente o jogo, clicando em **Jogar** quando essa tela aparecer. Os termos oficiais proíbem automação externa não autorizada; verificar a autorização para essa ação e prever ativação explícita por conta antes de implementar. A integração atual mantém sessões e usa economia genérica.
+- **Extensões específicas (#24):** ideias registradas em 8 de dezembro de 2026, ainda sem estudo, implementação ou validação:
+  - Abrir todos os bancos do Grand Line.
+  - Abrir o Passe do Grand Line.
+  - Renovar a expedição automaticamente: retirar o personagem que está na expedição e colocar esse mesmo personagem de volta.
+
+  Próximo passo: esclarecer o comportamento e os controles por conta, identificar extensões existentes ou necessárias e revisar as regras e interfaces do jogo. Coordenar com o suporte de extensões por grupo (#12) e, no caso da expedição, com o estudo de automações nativas (#19).
 
 #### Valor Idle
 
@@ -76,11 +86,11 @@ Adicionar uma seção para cada jogo identificado no catálogo do proprietário 
 
 ### #22 — Nível da conta PokéIdle
 
-Mostrar o nível abaixo do nome sem sair do Ultra Economia nem recarregar a sessão.
+Mostrar o nível abaixo do nome da conta sem sair do Ultra Economia nem recarregar a sessão.
 
 ### #23 — Abas Twitch
 
-Rever a apresentação visual das abas de Twitch. A direção visual fica para estudo e revisão do proprietário antes de implementar mudanças.
+Rever a apresentação visual das abas de Twitch e deixar claro quais canais acompanhados têm lives em execução em segundo plano, distinguindo-os dos canais apenas configurados ou selecionados. A direção visual fica para estudo e revisão do proprietário antes de implementar mudanças.
 
 ### #13 — Exportar e importar a estrutura de jogos
 

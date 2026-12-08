@@ -29,16 +29,53 @@ Aplicativo pessoal para Windows e Ubuntu que organiza jogos idle em grupos, mant
 8. Consultar pelo celular se os jogos do Ubuntu estão rodando, sem depender de uma interface completa de controle.
 9. Deixar o Idle Francis do Windows ativo em segundo plano para preservar as sessões mesmo sem a janela visível.
 
-## MVP: Twitch e Kick — validação pendente
+## MVP: Twitch e Kick — mínimo aceito em 7 de dezembro de 2026
 
-O proprietário voltou a incluir Twitch e Kick no critério de uso do aplicativo em 4 de dezembro de 2026. Ele deseja contas pessoais logadas, reprodução econômica em segundo plano, acompanhamento de pontos, bônus, prioridade de canais assinados e rodízio automático, com comportamento semelhante ao Idleterino. Em 7 de dezembro, aprovou a experiência atual do Idleterino em suas contas pessoais e aceitou o risco de sanções das plataformas.
+O proprietário aprovou o mínimo atual de Twitch e Kick para começar a usar o aplicativo, aceitou a experiência atual do Idleterino em suas contas pessoais e o risco de sanções das plataformas. A decisão define o escopo do produto, sem constituir autorização das plataformas. As issues #7 e #8 e [MVP_VALIDATION.md](MVP_VALIDATION.md) registram o aceite e as evidências. Não há observação semanal pendente para fechar o MVP.
 
-As [pesquisas da Twitch](research/twitch-regras-e-referencia.md) e da [Kick](research/kick-regras-e-referencia.md) mostram limites importantes: a Kick proíbe bots para acumular pontos e manipulação artificial de visualizações; não foi encontrada autorização oficial para reprodução oculta, rodízio de coleta e resgate automático. A decisão do proprietário define o escopo do produto, sem conceder autorização das plataformas. A validação real de cada função permanece aberta.
+## Configurações
 
-## Pós-MVP: extensões
+O botão **Configurações** reúne as opções gerais e de inicialização, a escolha do computador ativo e o gerenciamento de extensões. A aba **Extensões** permite escolher complementos por grupo de jogo; cada conta mantém sua sessão e seus dados de extensão isolados. Os dois complementos do PokéIdle enviados pelo proprietário vêm selecionados nos grupos PokéIdle existentes e novos. Outros complementos podem ser importados de uma pasta, ZIP ou CRX e associados a grupos.
 
-Instalação e gerenciamento de extensões ficam para depois do MVP.
+## Pós-MVP: prioridades, extensões e automações
 
+O MVP foi concluído após o reboot completo registrado na #9 em 7 de dezembro de 2026. As tarefas abaixo seguem no pós-MVP.
+
+1. **Fase atual — extensões por grupo #12:** a tela Configurações e o suporte por grupo foram implantados no Ubuntu e empacotados no Windows. As duas extensões PokéIdle carregaram em teste técnico isolado; a confirmação de funcionamento em uma conta real continua pendente.
+2. **Validação em aberto — #21:** confirmar em uso real os modos econômicos já implementados; Valor Idle continua adiado enquanto o jogo estiver offline.
+3. **Mesma fase — automações nativas #19:** estudar e implementar automações específicas por jogo, cada uma ativada por conta. Coordenar com as extensões sem presumir que a existência de um complemento autoriza ações no jogo.
+4. **Interface:** mostrar o nível da conta PokéIdle (#22) e estudar o visual das abas Twitch (#23).
+5. **Exportar/importar — #13:** transferir grupos, URLs e nomes sem transferir autenticação.
+
+### Coordenação do computador ativo (#20)
+
+- O estado compartilhado fica no serviço privado existente do Ubuntu. O painel no celular e o cliente Windows usam o mesmo estado.
+- Toda troca exige confirmação e segue duas etapas: confirmar que o computador atual encerrou as sessões; depois permitir que o destino inicie.
+- Se o computador atual não confirmar a parada, a troca espera. Se o destino estiver offline depois da parada, ele fica selecionado como pendente e nenhuma sessão roda até conectar.
+- A disponibilidade do controle precisa ser recente para o Windows abrir novas sessões. Falhas de rede não autorizam tomada de controle automática.
+- Uma troca confirmada inicia todas as contas cadastradas no destino mesmo quando `restoreGameSessions` está desligada. Essa preferência continua valendo para uma inicialização normal sem troca pendente.
+- As configurações, grupos, logins, cookies e tokens continuam locais em cada computador. O Grand Line usa um cofre local cifrado também no Windows; nenhum token é enviado ao outro computador.
+- No Windows empacotado, iniciar com o login do usuário vem ativado por padrão e pode ser desligado na interface. O início ocorre oculto na bandeja.
+
+### PokéIdle — automações previstas na #19
+
+- Migrar a extensão local do Passe para uma automação no app, mantendo ativação por conta e resgate somente gratuito.
+- Trocar automaticamente para a Hunt de melhor XP indicada pela Barra Hunt quando ativada.
+- Lembrar por conta a compra semanal de 1.000 Pokébolas da melhor qualidade por 5 diamantes azuis e mostrar o tempo para a próxima compra elegível. Começar com aviso, sem compra automática.
+- Verificar atualizações oficiais no fim de cada dia e mostrar um resumo; horário e local ficam a definir.
+- Estudar abrir os baús que hoje exigem ação manual.
+
+### Grand Line IdleVerse
+
+O proprietário solicitou retomar automaticamente o jogo após restaurar a sessão, clicando em **Jogar** quando essa tela aparecer. A solicitação está na #19; estudar as regras e confirmar autorização para essa ação e prever ativação explícita por conta antes de implementar. A economia global também seleciona **Modo Light** quando a sessão perde o foco; o app não executa ações de jogo.
+
+### Valor Idle
+
+Nenhuma automação nova definida; a entrada no jogo após restaurar uma sessão autenticada está coberta pela #18.
+
+### Outros jogos
+
+Criar uma seção por jogo quando houver ideias específicas para estudar.
 ## Decisões técnicas e de produto
 
 - Um grupo por jogo; uma URL por grupo; uma sessão persistente e isolada por conta.
@@ -61,7 +98,7 @@ Instalação e gerenciamento de extensões ficam para depois do MVP.
 - Com restauração habilitada, a instalação retoma todas as contas cadastradas e mostra falhas em vez de reportar uma sessão inativa como ativa. Não há seleção de restauração por conta.
 - O painel remoto controla somente Ubuntu, fica acessível apenas pela rede Tailscale configurada e não sincroniza credenciais.
 - No celular, uma visualização privada e simples mostra o estado das sessões do Ubuntu; não exige controle completo dos jogos.
-- Twitch e Kick reproduzem as funções aprovadas do Idleterino, com login, reprodução, pontos, bônus, rodízio e simultaneidade conferidos em contas reais. A decisão do proprietário não representa autorização das plataformas.
+- Twitch e Kick atendem ao mínimo aceito pelo proprietário e registrado nas issues #7 e #8 e em `MVP_VALIDATION.md`. A decisão do proprietário não representa autorização das plataformas.
 
 ## Validação
 

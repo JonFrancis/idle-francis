@@ -1,0 +1,30 @@
+export interface StoreGameExtension {
+  id: string;
+  name: string;
+  storeUrl: string;
+  gameId: string;
+}
+
+export const POKEIDLE_EXTENSIONS: readonly StoreGameExtension[] = [
+  {
+    id: "mhnplloljgchpfpcpbhmcokmnefodjnh",
+    name: "/hunt for PokeIdle",
+    storeUrl: "https://chromewebstore.google.com/detail/hunt-for-pokeidle/mhnplloljgchpfpcpbhmcokmnefodjnh",
+    gameId: "pokeidle",
+  },
+  {
+    id: "olccbpdjdkbfgondiiaicmlifhbcggmk",
+    name: "Rotom Sniper - Assistente PokéIdle",
+    storeUrl: "https://chromewebstore.google.com/detail/rotom-sniper-assistente-p/olccbpdjdkbfgondiiaicmlifhbcggmk",
+    gameId: "pokeidle",
+  },
+];
+
+export function defaultExtensionIdsForGame(gameId: string | undefined): string[] {
+  return gameId === "pokeidle" ? POKEIDLE_EXTENSIONS.map((extension) => extension.id) : [];
+}
+
+export function isStoreExtensionForGame(extensionId: string, gameId: string | undefined): boolean {
+  const extension = POKEIDLE_EXTENSIONS.find((candidate) => candidate.id === extensionId);
+  return Boolean(extension && extension.gameId === gameId);
+}

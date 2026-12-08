@@ -5,6 +5,12 @@ contextBridge.exposeInMainWorld("idleFrancis", {
   getHostControlSnapshot: () => ipcRenderer.invoke("host-control:snapshot"),
   requestHostSwitch: (target: "windows" | "ubuntu") => ipcRenderer.invoke("host-control:switch", target),
   getLibrarySnapshot: () => ipcRenderer.invoke("library:snapshot"),
+  getExtensionsSnapshot: () => ipcRenderer.invoke("extensions:snapshot"),
+  setGroupExtensions: (groupId: string, extensionIds: string[]) =>
+    ipcRenderer.invoke("extensions:set-group", groupId, extensionIds),
+  importGameExtension: (groupId: string, sourceKind: "folder" | "file") =>
+    ipcRenderer.invoke("extensions:import", groupId, sourceKind),
+  openExtensionStore: (extensionId: string) => ipcRenderer.invoke("extensions:open-store", extensionId),
   getGameIntegration: (url: string) => ipcRenderer.invoke("integration:for-url", url),
   updateGameViewLayout: (bounds: { x: number; y: number; width: number; height: number }, occluded: boolean) =>
     ipcRenderer.invoke("game-view:layout", bounds, occluded),

@@ -1,5 +1,29 @@
 # Validação do MVP de jogos
 
+## Extensões por grupo — issue #12 — implantação em Windows e Ubuntu em 8 de dezembro de 2026
+
+**Implementação:** o botão **Configurações** reúne opções gerais, computador ativo, inicialização e extensões. A extensão é configurada por grupo e carregada nas sessões persistentes isoladas de cada conta. Os grupos PokéIdle existentes e novos vêm com duas extensões da Chrome Web Store pré-selecionadas: [/hunt for PokeIdle](https://chromewebstore.google.com/detail/hunt-for-pokeidle/mhnplloljgchpfpcpbhmcokmnefodjnh) e [Rotom Sniper](https://chromewebstore.google.com/detail/rotom-sniper-assistente-p/olccbpdjdkbfgondiiaicmlifhbcggmk). A página de /hunt identifica o complemento como feito por fãs, não oficial. Pacotes da loja são baixados do serviço HTTPS da Google, têm o ID conferido e ficam no armazenamento local da instalação. Grupos de outros jogos não recebem esses dois complementos.
+
+**Formatos por plataforma:**
+
+| Formato | Windows | Ubuntu |
+| --- | --- | --- |
+| Pasta descompactada | Importável pela seleção de pasta; mantida localmente | Suportado pelo mesmo importador quando a pasta estiver acessível ao usuário da instalação |
+| ZIP | Importável e extraído para o perfil do Idle Francis | Suportado pelo extrator incluído na release Linux; o ZIP precisa estar disponível no computador Ubuntu |
+| CRX | Importável após validação do cabeçalho e da chave pública/ID | Suportado pelo mesmo validador; o arquivo precisa estar disponível no computador Ubuntu |
+
+Lista, arquivos, armazenamento e permissões continuam locais por instalação e isolados por conta. Instalar no Windows não copia o complemento para Ubuntu, nem transfere autenticação. Em Ubuntu headless, a pessoa precisa disponibilizar o pacote no host; o painel remoto não copia arquivos de extensão.
+
+**Compatibilidade conhecida:** Electron implementa apenas parte das APIs do Chrome. O Rotom declara `storage`, `tabs` e um service worker de Manifest V3; o suporte parcial a `tabs` e a falta de suporte a service workers de fundo são apresentados como limitações conhecidas. Falhas de carregamento ficam visíveis e não impedem a sessão do jogo de abrir. Os pacotes CWS foram selecionados pelo proprietário; isso não significa que o autor do jogo os publique ou endosse.
+
+**Validação técnica e implantação — 8 de dezembro de 2026:** a suíte completa passou com 44/44 testes, `npm run typecheck` passou e o deploy Ubuntu passou nos três cenários de carregamento e nos três de encerramento de sessão. O teste de regressão de ZIP DEFLATE passou no Ubuntu. Ele cobre a extração Linux com `/usr/bin/unzip`, que substituiu o extrator nativo que encerrava o processo ao abrir os pacotes compactados. A build `release/extensions-20261208-02/Idle Francis-win32-x64` foi gerada; os atalhos da Área de Trabalho e do Menu Iniciar foram atualizados para ela.
+
+A release `/home/jonfrancis/idle-francis/releases/extensions-20261208-02` foi implantada sem substituir os dados das contas. `idle-francis.service` ficou ativo e habilitado, `/health` retornou `ready` e `check-panel.py` passou antes e depois do deploy, incluindo retorno ao segundo plano após desconectar a visualização.
+
+**Carregamento isolado:** em um perfil temporário Electron com partição persistente, o gerenciador carregou `/hunt for PokeIdle` v1.0.31 e Rotom Sniper v1.5.10 com estado `loaded`. Esse smoke test confirma que o Electron aceitou os pacotes; não confirma que as funções deles operam dentro de uma partida real. A tela da nova build Windows não foi reaberta para inspeção visual.
+
+**Uso real ainda pendente:** não houve confirmação de login, progresso ou funcionamento das extensões numa conta PokéIdle real nesta rodada. O estado `running` e o carregamento isolado não servem como essa confirmação. Depois de abrir o aplicativo atualizado, conferir a tela Configurações e testar as extensões em uma conta real; registrar incompatibilidades de Electron como evidência. A issue #12 permanece aberta até essa confirmação.
+
 ## Controle do computador ativo — issue #20 — implantado e exercitado em 7 de dezembro de 2026
 
 O serviço existente do Ubuntu mantém a autoridade única em `host-control.json`; Windows e painel privado consultam e atualizam o mesmo estado pelo Tailscale HTTPS. A troca passa por `stopping` e `starting`, e o destino só inicia depois da confirmação de parada da origem. Falta de conexão bloqueia novos inícios; se o destino estiver offline, a troca fica pendente. Uma troca explícita inicia todas as contas do destino, sem alterar a preferência aplicada em uma inicialização normal.
@@ -12,7 +36,21 @@ Grupos, logins, cookies e dados de jogo continuam locais em cada computador. O W
 
 **Troca real de ida e volta:** antes da troca, o painel mostrava Ubuntu ativo e 6/6 sessões locais `running`. No perfil Windows instalado havia apenas `Conta Teste`, em `https://example.com/`, sem contas PokéIdle. A interface Windows solicitou Ubuntu → Windows; o painel confirmou `activeHost=windows`, as seis sessões Ubuntu paradas e sem falhas, e o app Windows exibiu a conta de teste. A volta Windows → Ubuntu foi solicitada pela mesma rota autenticada de controle do painel. Depois, o serviço confirmou `activeHost=ubuntu`, 6/6 sessões `running`, zero falhas e nenhum visualizador; a interface Windows atualizada mostrou Ubuntu ativo e `Conta Teste` parada. A execução foi uma troca real do protocolo, mas não usou credenciais Windows de jogos.
 
-**Confirmação de uso pelo proprietário — 7 de dezembro de 2026:** depois da implantação e do exercício real da troca, o proprietário confirmou que validou o funcionamento e que está tudo certo. Essa confirmação fecha a pendência de uso. O registro anterior da página de exemplo não era evidência de autenticação ou progresso por si só; este aceite vem da validação feita pelo proprietário.
+**Limite da evidência técnica:** a página de exemplo aberta não confirmou autenticação ou progresso do jogo. Em 7 de dezembro, depois da implantação, o proprietário confirmou que validou o funcionamento e que estava tudo certo, incluindo o comportamento após a restauração. A issue #20 foi encerrada com essa confirmação; ela não foi inferida do estado `running`.
+
+## Modos econômicos por jogo — issue #21 — ajuste implantado em 8 de dezembro de 2026
+
+**PokéIdle — falha reproduzida e corrigida:** a interface esconde a view selecionada quando um diálogo está aberto ou a área do jogo sai da tela. `GameSessionManager` ainda a considerava visível nesse estado, então não habilitava throttling nem aplicava o modo por conta. O teste direcionado em `test/game-session-manager.test.ts` falhou antes da correção (`throttled` permaneceu `false`) e passou depois: a conta oculta recebe o modo configurado e continua aberta; ao voltar à tela, o modo permanece definido.
+
+O bundle público atual do PokéIdle ainda usa `cfg-otimizado`, `cfg-economia` e `cfg-ultra`, portanto o mapeamento dessas flags foi mantido. Elas continuam restritas ao PokéIdle e às contas sob economia em segundo plano. [Jogo oficial](https://pokeidle.io/app) · [bundle atual](https://pokeidle.io/app.js?v=1.528.12).
+
+**Grand Line IdleVerse:** a economia genérica do navegador é aplicada às sessões ocultas. A página oficial confirma que a tripulação continua caçando offline e informa que jogar online rende mais, mas as fontes públicas consultadas não documentam um ajuste próprio de economia. Nenhuma preferência interna do jogo é alterada pelo app. [Fonte oficial](https://grandline.idleverse.online/).
+
+**Validação técnica e deploy:** os 43 testes, typecheck e `npm run test:pokeidle-focus` passaram. A release Ubuntu `/home/jonfrancis/idle-francis/releases/issue21-economy-20261208` passou também os três cenários `test:game-load`, os três `test:game-shutdown`, health `/health` e `scripts/ubuntu/check-panel.py`. Depois do deploy, a API privada confirmou Ubuntu ativo, visualização fechada, três grupos e 6/6 páginas em `running`. Isso confirma restauração das páginas, não login nem progresso. O pacote Windows `release/economy-occlusion-20261208/Idle Francis-win32-x64` passou a checagem de foco do `app.asar`; o atalho da Área de Trabalho aponta para ele. A instância Windows já aberta permaneceu intacta e só receberá o código após a próxima abertura completa.
+
+**Valor Idle:** adiado pelo proprietário porque o jogo está offline. Não foi alterado nem validado nesta etapa.
+
+**Próximo passo:** confirmar o comportamento econômico com uma conta PokéIdle real após reabrir o Idle Francis no Windows; retomar a configuração do Valor Idle quando o jogo voltar. A issue #21 permanece aberta para essas validações.
 
 ## Validação geral — issue #11 — concluída em 7 de dezembro de 2026
 
@@ -181,16 +219,24 @@ O proprietário confirmou que precisa de restauração automática após reinici
 
 **Resultado:** a restauração após reiniciar o aplicativo foi confirmada pelo proprietário para as duas contas; a issue #17 está concluída. O reboot completo do sistema permanece adiado até #10 e #11.
 
-## Issue #21 — modos econômicos e foco — 8 de dezembro de 2026
+### Modos econômicos por jogo — deploy 8 de dezembro
 
-**Implementação:** o gerenciador aplica modos do PokéIdle somente enquanto a sessão está sem foco; voltar à sessão não redefine as flags para `scene`. A aplicação das flags permite no máximo uma recarga por mudança e ignora a conclusão dessa recarga, evitando o ciclo infinito observado quando o jogo reescrevia as flags. Para Grand Line, a economia global seleciona a opção visível **Modo Light** ao perder foco e cancela a tentativa quando a sessão volta. O botão da economia global agora explica o throttling, os modos acionados por jogo e o que permanece após desligá-la.
+O primeiro pacote desta alteração reaplicava o modo do PokéIdle também no foco. Isso podia recarregar a página ao voltar ao jogo e foi substituído pelo ajuste descrito abaixo. O Grand Line seleciona a opção exata **Modo Light** quando a economia global está ligada e a sessão perde o foco. A seleção fica limitada ao modo de desempenho; o app não automatiza caça, combate, melhorias ou navegação.
 
-**Validação técnica e deploy Ubuntu:** `/home/jonfrancis/idle-francis/releases/issue21-focus-only-20261208`. Passaram 43 testes, typecheck, três cenários de carregamento e três de encerramento do Electron. `idle-francis.service` está ativo e habilitado, `/health` retornou `ready` e `check-panel.py` passou. A visualização Ubuntu foi fechada após o deploy. Esses resultados confirmam a execução técnica, sem provar login ou progresso do jogo.
+A interface explica que a economia global reduz o trabalho do navegador nas sessões sem foco, mantém o modo escolhido por conta no PokéIdle e seleciona **Modo Light** ao ocultar uma sessão Grand Line. Desligar o botão interrompe o throttling e novas seleções automáticas, sem reverter modos que já ficaram selecionados dentro do jogo.
 
-**Pacote Windows:** gerado em `release/focus-economy-20261208/Idle Francis-win32-x64/IdleFrancis.exe` e o atalho atualizado. Os processos que já estavam abertos ainda usam o pacote anterior; a validação visual real depende de fechar e reabrir o Idle Francis pelo atalho e conferir o comportamento no PokéIdle e no Grand Line.
+**Validação técnica:** `npm run typecheck` e a criação do pacote Windows `release/background-modes-20261208/Idle Francis-win32-x64/` passaram. O atalho da área de trabalho aponta para esse pacote. A release Ubuntu `/home/jonfrancis/idle-francis/releases/issue21-lightmode-20261208` passou 43 testes, typecheck e os cenários Electron reais de carregamento e fechamento. O serviço voltou ativo/habilitado, `/health` retornou `ready`, e `check-panel.py` confirmou HTTPS privado, VNC e retorno ao segundo plano depois da desconexão.
 
-**Pendências na data do deploy:** a confirmação visual de uso real no Windows e de **Modo Light** dentro do Grand Line permanecia aberta. Valor Idle foi adiado porque está offline; nenhuma alteração foi feita para ele. Os termos do Grand Line não esclarecem especificamente a troca automática dessa configuração de desempenho.
+**Confirmação de uso real:** pendente. Os processos Windows ainda usam a release anterior até o aplicativo ser fechado e reaberto. A verificação Ubuntu não abriu a tela do jogo; portanto, ainda falta confirmar visualmente o modo PokéIdle ao voltar à conta e o **Modo Light** dentro do Grand Line. O estado `running` não comprova esses ajustes.
 
-**Confirmação visual do proprietário — 8 de dezembro de 2026:** o proprietário informou ter confirmado visualmente o comportamento esperado. O registro não especifica plataforma, conta ou estado de login, nem mede progresso ou desempenho.
+**Limite registrado:** os [termos do Grand Line](https://grandline.idleverse.online/termos.html) proíbem automação externa não autorizada e não esclarecem especificamente a troca automática dessa opção de desempenho. A implementação segue a solicitação do proprietário e não executa ações de jogo; uma autorização do operador do jogo não foi registrada. Valor Idle não foi alterado e continua adiado porque está offline.
 
-**Reabertura no Windows:** o pacote é a distribuição extraída em `release/focus-economy-20261208/Idle Francis-win32-x64/`; não há instalador para rodar. O atalho `Idle Francis.lnk` aponta para o executável dessa release. Basta encerrar o app pelo menu da bandeja (**Sair**) e abrir novamente pelo atalho; configurações e dados continuam no diretório `userData`, fora do pacote. Na checagem desta atualização não havia processo `IdleFrancis.exe` aberto.
+### Correção da recarga ao voltar ao foco — 8 de dezembro
+
+O modo do PokéIdle agora só é aplicado enquanto a sessão está fora do primeiro plano e a economia global está ligada. Ao voltar ao jogo, o app não reaplica o modo nem recarrega a página. O modo selecionado continua no jogo; se a página carregar enquanto ainda estiver em segundo plano, o app limita a uma recarga para aplicar as flags e não repete a correção no carregamento causado por ela.
+
+O teste de foco atualizado confirma que uma conta visível não recebe modo automático, recebe o modo configurado ao sair de foco e mantém esse estado ao ser selecionada novamente. `npm run test:pokeidle-focus` e `npm run typecheck` passaram. O pacote Windows `release/focus-economy-20261208/Idle Francis-win32-x64/` foi criado e o atalho atualizado, mas os processos Windows ainda usam `release/host-control-20261207/` até o app ser fechado e reaberto.
+
+O deploy Ubuntu ficou pendente enquanto a API mostrava um visualizador conectado. Depois que o proprietário fechou a visualização, implantei `/home/jonfrancis/idle-francis/releases/issue21-focus-only-20261208`. Passaram 43 testes, typecheck e os cenários Electron de carregamento e fechamento; o serviço ficou ativo/habilitado, `/health` retornou `ready`, e `check-panel.py` confirmou HTTPS privado, VNC e retorno ao segundo plano.
+
+**Confirmação de uso real:** ainda pendente. O deploy não abriu a tela de jogo; o comportamento precisa ser conferido no PokéIdle real. Os processos Windows que já estavam abertos continuam na release antiga. O atalho aponta para o pacote corrigido `release/focus-economy-20261208/Idle Francis-win32-x64/`, que será carregado na próxima abertura completa do Idle Francis.

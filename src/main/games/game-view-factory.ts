@@ -3,6 +3,8 @@ import { BrowserWindow, WebContentsView, type WebContents } from "electron";
 import type { GameSessionManager, GameViewBounds, GameWindowFactory } from "./game-session-manager.js";
 import { getGameIntegration, isAllowedGameNavigation, isAllowedGamePopup, isPokeIdleMode } from "./integrations.js";
 import type { GrandLineSessionVault } from "./grand-line-session-vault.js";
+import type { GameGroup } from "./game-library.js";
+import { GameExtensionManager, type ExtensionSessionLike } from "./game-extension-manager.js";
 import { loadGamePage } from "./load-game-page.js";
 import { valorIdleAutoEnterScript } from "./valor-idle-auto-enter.js";
 
@@ -115,9 +117,11 @@ export function createGameViewFactory(
   owner: BrowserWindow,
   getBounds: (window: BrowserWindow) => GameViewBounds,
   grandLineSessionVault?: GrandLineSessionVault,
+  extensionManager?: GameExtensionManager,
+  findGroup?: (groupId: string) => GameGroup | undefined,
 ): GameWindowFactory {
   return {
-    create({ accountId, partition, url, onClosed }) {
+    create({ accountId, groupId, partition, url, onClosed }) {
       if (owner.isDestroyed()) throw new Error("A janela do aplicativo já foi encerrada.");
       const isGrandLine = getGameIntegration(url)?.id === "grand-line-idleverse";
       const view = new WebContentsView({
@@ -187,7 +191,13 @@ export function createGameViewFactory(
         if (grandLineLightModeEnabled) applyGrandLineLightMode(true);
       });
       contents.on("did-finish-load", resumeValorIdle);
-      const ready = loadGamePage(contents, url);
+      const group = findGroup?.(groupId);
+      const extensionSetup = group && extensionManager
+        ? extensionManager.applyToSession(group, accountId, contents.session as unknown as ExtensionSessionLike)
+        : Promise.resolve();
+      const ready = extensionSetup
+        .catch((error) => { console.warn(`Extensões de ${group?.name ?? "grupo"}:`, error); })
+        .then(() => loadGamePage(contents, url));
       void ready.catch(() => {});
       let closePromise: Promise<void> | undefined;
 

@@ -17,6 +17,11 @@ let accountDialogGroupId = null;
 let globalEconomy = true;
 let localHost = null;
 let hostControlStatus = null;
+let extensions = [];
+let extensionSessions = [];
+let settingsOpen = false;
+let settingsTab = "general";
+let extensionGroupId = null;
 let lastViewLayout = "";
 let lastRenderedState = "";
 let latestRefresh = 0;
@@ -95,6 +100,7 @@ function renderGroups() {
     button.title = `${runningCount} de ${group.accounts.length} contas com a página aberta neste aplicativo.`;
     button.addEventListener("click", () => runAction(async () => {
       selectedGroupId = group.id;
+      settingsOpen = false;
       selectedAccountId = await window.idleFrancis.selectGroup(group.id);
       render();
     }));
@@ -211,7 +217,7 @@ function renderAccounts(group) {
 
 function render() {
   requestAnimationFrame(updateGameViewLayout);
-  const state = JSON.stringify([groups, sessions, selectedGroupId, selectedAccountId, globalEconomy, localHost, hostControlStatus]);
+  const state = JSON.stringify([groups, sessions, selectedGroupId, selectedAccountId, globalEconomy, localHost, hostControlStatus, extensions, extensionSessions, settingsOpen, settingsTab, extensionGroupId]);
   if (state === lastRenderedState) return;
   lastRenderedState = state;
   const economyButton = byId("economy-toggle");
@@ -225,11 +231,17 @@ function render() {
     ? "Ligado: menos trabalho do navegador sem foco; modo por conta no PokéIdle e Modo Light no Grand Line quando ele perde foco."
     : "Desligado: sem throttling nem novas seleções. Modos já aplicados no jogo permanecem.";
   renderGroups();
+  byId("open-settings").setAttribute("aria-pressed", String(settingsOpen));
+  byId("settings-view").hidden = !settingsOpen;
   const group = groups.find((item) => item.id === selectedGroupId);
-  byId("group-actions").hidden = !group;
-  welcome.hidden = groups.length > 0;
-  gameView.hidden = !group;
-  emptyGroups.hidden = groups.length === 0 || Boolean(group);
+  byId("group-actions").hidden = settingsOpen || !group;
+  welcome.hidden = settingsOpen || groups.length > 0;
+  gameView.hidden = settingsOpen || !group;
+  emptyGroups.hidden = settingsOpen || groups.length === 0 || Boolean(group);
+  if (settingsOpen) {
+    renderSettings();
+    return;
+  }
   if (!group) return;
   const integrationCount = group.integration
     ? groups.filter((item) => item.integration?.id === group.integration.id).reduce((sum, item) => sum + item.accounts.length, 0)
@@ -241,10 +253,11 @@ function render() {
 
 async function refresh() {
   const refreshId = ++latestRefresh;
-  const [runtime, library, preferences] = await Promise.all([
+  const [runtime, library, preferences, extensionSnapshot] = await Promise.all([
     window.idleFrancis.getRuntimeSnapshot(),
     window.idleFrancis.getLibrarySnapshot(),
     window.idleFrancis.getPreferences(),
+    window.idleFrancis.getExtensionsSnapshot(),
   ]);
   if (refreshId !== latestRefresh) return;
   byId("launch-at-startup").checked = preferences.launchAtSystemStartup;
@@ -258,6 +271,8 @@ async function refresh() {
   renderHostControl();
   groups = library.groups;
   sessions = library.sessions;
+  extensions = extensionSnapshot.extensions;
+  extensionSessions = extensionSnapshot.sessions;
   selectedAccountId = library.selectedAccountId;
   globalEconomy = library.globalEconomy;
   if (!groups.some((group) => group.id === selectedGroupId)) {
@@ -266,6 +281,114 @@ async function refresh() {
   if (selectedGroupId) selectedAccountId = await window.idleFrancis.selectGroup(selectedGroupId);
   else selectedAccountId = null;
   render();
+}
+
+function renderSettings() {
+  for (const tabButton of document.querySelectorAll("[data-settings-tab]")) {
+    const selected = tabButton.dataset.settingsTab === settingsTab;
+    tabButton.setAttribute("aria-pressed", String(selected));
+    byId(`settings-panel-${tabButton.dataset.settingsTab}`).hidden = !selected;
+  }
+
+  const picker = byId("extensions-group-select");
+  if (!groups.some((group) => group.id === extensionGroupId)) extensionGroupId = selectedGroupId ?? groups[0]?.id ?? null;
+  picker.replaceChildren();
+  for (const group of groups) {
+    const option = document.createElement("option");
+    option.value = group.id;
+    option.textContent = group.name;
+    picker.append(option);
+  }
+  picker.disabled = groups.length === 0;
+  if (extensionGroupId) picker.value = extensionGroupId;
+  else picker.value = "";
+  renderExtensionCatalog();
+}
+
+function renderExtensionCatalog() {
+  const container = byId("extension-catalog");
+  const group = groups.find((item) => item.id === extensionGroupId);
+  container.replaceChildren();
+  byId("extension-import-file").disabled = !group;
+  byId("extension-import-folder").disabled = !group;
+  if (!group) {
+    const empty = document.createElement("p");
+    empty.className = "settings-note";
+    empty.textContent = "Crie um grupo de jogo para instalar extensões nele.";
+    container.append(empty);
+    return;
+  }
+
+  const visibleExtensions = extensions.filter((extension) => !extension.gameId || extension.gameId === group.integration?.id);
+  if (visibleExtensions.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "settings-note";
+    empty.textContent = group.integration?.id === "pokeidle"
+      ? "As extensões cadastradas ainda estão sendo carregadas."
+      : "Nenhuma extensão foi importada para esta instalação. Você pode importar uma pasta, um .zip ou um .crx.";
+    container.append(empty);
+    return;
+  }
+
+  for (const extension of visibleExtensions) {
+    const card = document.createElement("article");
+    const runtime = extensionSessions.filter((item) => item.groupId === group.id && item.extensionId === extension.id);
+    const runtimeError = runtime.find((item) => item.state === "error");
+    const loaded = runtime.some((item) => item.state === "loaded");
+    const enabled = group.extensionIds.includes(extension.id);
+    const unavailableGame = Boolean(extension.gameId && extension.gameId !== group.integration?.id);
+    card.className = `extension-card${extension.compatibility === "partial" ? " partial" : ""}${unavailableGame ? " unavailable" : ""}`;
+
+    const copy = document.createElement("div");
+    copy.className = "extension-card-copy";
+    const title = document.createElement("h3");
+    title.className = "extension-card-title";
+    title.textContent = extension.name;
+    const state = document.createElement("span");
+    state.className = `extension-state${extension.state === "error" || runtimeError ? " error" : extension.compatibility === "partial" ? " partial" : ""}`;
+    state.textContent = runtimeError ? "Falha ao carregar" : extension.state === "error" ? "Falha no pacote" : loaded ? "Carregada" : enabled ? "Instalada no grupo" : extension.state === "available" ? "Disponível" : "Instalada";
+    title.append(state);
+    copy.append(title);
+
+    const source = document.createElement("p");
+    source.textContent = extension.source === "chrome-web-store"
+      ? `Chrome Web Store${extension.version ? ` · versão ${extension.version}` : ""}`
+      : `Importada neste computador${extension.version ? ` · versão ${extension.version}` : ""}`;
+    copy.append(source);
+    if (extension.storeUrl) {
+      const openStore = document.createElement("button");
+      openStore.type = "button";
+      openStore.className = "extension-store-link";
+      openStore.dataset.extensionStore = extension.id;
+      openStore.textContent = "Ver na Chrome Web Store";
+      copy.append(openStore);
+    }
+    const permissions = [...extension.permissions, ...extension.hostPermissions];
+    if (permissions.length > 0) {
+      const permissionLine = document.createElement("p");
+      permissionLine.textContent = `Permissões declaradas: ${permissions.join(", ")}`;
+      copy.append(permissionLine);
+    }
+    for (const warning of [...extension.warnings, ...(runtimeError ? [runtimeError.message] : []), ...(extension.error ? [extension.error] : [])]) {
+      const warningLine = document.createElement("p");
+      warningLine.className = "extension-warning";
+      warningLine.textContent = warning;
+      copy.append(warningLine);
+    }
+
+    const control = document.createElement("label");
+    control.className = "extension-card-control";
+    control.textContent = enabled ? "Neste grupo" : "Adicionar ao grupo";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = enabled;
+    checkbox.disabled = unavailableGame || extension.compatibility === "unsupported";
+    checkbox.dataset.extensionId = extension.id;
+    checkbox.setAttribute("aria-label", `${enabled ? "Remover" : "Instalar"} ${extension.name} ${enabled ? "deste" : "neste"} grupo`);
+    control.append(checkbox);
+    card.append(copy, control);
+    container.append(card);
+  }
 }
 
 async function runAction(action) {
@@ -326,6 +449,51 @@ for (const button of document.querySelectorAll("[data-close-dialog]")) {
 
 byId("new-group").addEventListener("click", () => openGroupDialog());
 byId("open-channels").addEventListener("click", () => runAction(() => window.idleFrancis.openChannels()));
+byId("open-settings").addEventListener("click", () => {
+  settingsOpen = !settingsOpen;
+  render();
+});
+for (const button of document.querySelectorAll("[data-settings-tab]")) {
+  button.addEventListener("click", () => {
+    settingsTab = button.dataset.settingsTab;
+    render();
+  });
+}
+byId("extensions-group-select").addEventListener("change", () => {
+  extensionGroupId = byId("extensions-group-select").value || null;
+  render();
+});
+byId("extension-catalog").addEventListener("change", (event) => {
+  const checkbox = event.target;
+  if (!(checkbox instanceof HTMLInputElement) || !checkbox.dataset.extensionId) return;
+  const group = groups.find((item) => item.id === extensionGroupId);
+  if (!group) return;
+  const nextIds = new Set(group.extensionIds);
+  if (checkbox.checked) nextIds.add(checkbox.dataset.extensionId);
+  else nextIds.delete(checkbox.dataset.extensionId);
+  runAction(async () => {
+    try {
+      await window.idleFrancis.setGroupExtensions(group.id, [...nextIds]);
+    } finally {
+      await refresh();
+    }
+  });
+});
+byId("extension-catalog").addEventListener("click", (event) => {
+  const button = event.target instanceof Element ? event.target.closest("[data-extension-store]") : null;
+  if (!button?.dataset.extensionStore) return;
+  runAction(() => window.idleFrancis.openExtensionStore(button.dataset.extensionStore));
+});
+for (const [id, sourceKind] of [["extension-import-file", "file"], ["extension-import-folder", "folder"]]) {
+  byId(id).addEventListener("click", () => runAction(async () => {
+    if (!extensionGroupId) return;
+    try {
+      await window.idleFrancis.importGameExtension(extensionGroupId, sourceKind);
+    } finally {
+      await refresh();
+    }
+  }));
+}
 for (const button of document.querySelectorAll("[data-host-target]")) {
   button.addEventListener("click", () => runAction(async () => {
     const target = button.dataset.hostTarget;

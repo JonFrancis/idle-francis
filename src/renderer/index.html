@@ -17,21 +17,7 @@
         <nav id="group-list" class="group-list" aria-label="Grupos de jogo"></nav>
         <button id="new-group" class="new-group" type="button"><span>＋</span> Novo grupo</button>
         <button id="open-channels" class="new-group" type="button"><span>◉</span> Twitch e Kick</button>
-        <fieldset class="startup-settings">
-          <legend>INICIALIZAÇÃO</legend>
-          <label><input id="launch-at-startup" type="checkbox" /> Iniciar com o sistema</label>
-          <label title="Ao abrir o app, restaura as contas de todos os grupos deste computador."><input id="restore-sessions" type="checkbox" /> Restaurar todas as contas</label>
-          <p id="startup-note">No Ubuntu Server, a inicialização usa o serviço local.</p>
-        </fieldset>
-        <fieldset class="host-control-settings">
-          <legend>COMPUTADOR ATIVO</legend>
-          <p id="host-control-summary">Consultando o painel privado…</p>
-          <div class="host-control-buttons">
-            <button type="button" data-host-target="windows">Windows</button>
-            <button type="button" data-host-target="ubuntu">Ubuntu</button>
-          </div>
-          <p id="host-control-note">Somente o computador ativo abre sessões de jogo.</p>
-        </fieldset>
+        <button id="open-settings" class="settings-open" type="button" aria-pressed="false"><span aria-hidden="true">⚙</span> Configurações</button>
         <div class="side-foot"><span class="online-dot"></span> Runtime local</div>
       </aside>
 
@@ -44,6 +30,49 @@
           </div>
           <div class="topbar-actions"><div class="economy-control"><button id="economy-toggle" class="economy-toggle" type="button" aria-pressed="true" aria-describedby="economy-help">Modo econômico global: ligado</button><span id="economy-help" class="economy-help" role="note"></span></div><div class="host-pill"><span class="online-dot"></span><span id="host-name">Detectando computador…</span></div></div>
         </header>
+
+        <section id="settings-view" class="settings-view" hidden>
+          <div class="settings-heading"><p class="eyebrow">AJUSTES LOCAIS</p><h1>Configurações</h1><p>Preferências e extensões desta instalação do Idle Francis.</p></div>
+          <nav class="settings-tabs" aria-label="Seções das configurações">
+            <button type="button" data-settings-tab="general" aria-pressed="true">Geral</button>
+            <button type="button" data-settings-tab="computer" aria-pressed="false">Computador ativo</button>
+            <button type="button" data-settings-tab="extensions" aria-pressed="false">Extensões</button>
+          </nav>
+          <section id="settings-panel-general" class="settings-panel">
+            <div class="settings-card">
+              <p class="eyebrow">INICIALIZAÇÃO</p>
+              <label class="settings-toggle"><input id="launch-at-startup" type="checkbox" /><span><strong>Iniciar com o sistema</strong><small>Abre o Idle Francis quando você entrar neste computador.</small></span></label>
+              <label class="settings-toggle"><input id="restore-sessions" type="checkbox" /><span><strong>Restaurar todas as contas</strong><small>Ao abrir o app, reabre as contas cadastradas nesta instalação.</small></span></label>
+              <p id="startup-note" class="settings-note">No Ubuntu Server, a inicialização usa o serviço local.</p>
+            </div>
+          </section>
+          <section id="settings-panel-computer" class="settings-panel" hidden>
+            <div class="settings-card">
+              <p class="eyebrow">COMPUTADOR ATIVO</p>
+              <h2>Onde as sessões de jogo podem rodar</h2>
+              <p id="host-control-summary" class="settings-note">Consultando o painel privado…</p>
+              <div class="host-control-buttons">
+                <button type="button" data-host-target="windows">Windows</button>
+                <button type="button" data-host-target="ubuntu">Ubuntu</button>
+              </div>
+              <p id="host-control-note" class="settings-note">Somente o computador ativo abre sessões de jogo.</p>
+            </div>
+          </section>
+          <section id="settings-panel-extensions" class="settings-panel" hidden>
+            <div class="settings-card">
+              <p class="eyebrow">EXTENSÕES POR GRUPO DE JOGO</p>
+              <h2>Escolha um grupo para gerenciar</h2>
+              <label class="extension-group-picker">Grupo de jogo<select id="extensions-group-select" aria-label="Grupo de jogo para extensões"></select></label>
+              <p id="extensions-note" class="settings-note">Os grupos PokéIdle recebem /hunt for PokeIdle e Rotom Sniper por padrão. Os pacotes vêm da Chrome Web Store na primeira abertura de sessão; os dados ficam isolados por conta. Alterar a lista reinicia as contas abertas do grupo.</p>
+              <div id="extension-catalog" class="extension-catalog" aria-live="polite"></div>
+              <div class="extension-import-actions">
+                <button id="extension-import-file" class="secondary-button" type="button">Importar .zip ou .crx</button>
+                <button id="extension-import-folder" class="secondary-button" type="button">Importar pasta</button>
+              </div>
+              <p class="extension-security-note">Extensões escolhidas podem ler e alterar o conteúdo do jogo nos endereços declarados por elas. O Idle Francis sinaliza incompatibilidades conhecidas no manifesto e falhas de carregamento; algumas APIs podem falhar durante o uso.</p>
+            </div>
+          </section>
+        </section>
 
         <section id="welcome" class="welcome-card">
           <div class="welcome-copy">

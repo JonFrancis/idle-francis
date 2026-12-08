@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, safeStorage, Tray } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, safeStorage, shell, Tray } from "electron";
 import { execFile } from "node:child_process";
 import type { EventEmitter } from "node:events";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
@@ -8,6 +8,8 @@ import { hostLabel, identifyHost } from "./host-kind.js";
 import { bindGameViewLifetime, createGameViewFactory } from "./games/game-view-factory.js";
 import { GRAND_LINE_TOKEN_CHANNEL, GrandLineSessionVault } from "./games/grand-line-session-vault.js";
 import { GameLibrary } from "./games/game-library.js";
+import { GameExtensionManager } from "./games/game-extension-manager.js";
+import { POKEIDLE_EXTENSIONS } from "./games/extension-catalog.js";
 import { GameSessionManager, type GameViewBounds } from "./games/game-session-manager.js";
 import { getGameIntegration, isPokeIdleMode } from "./games/integrations.js";
 import { AppPreferencesStore } from "./runtime/app-preferences.js";
@@ -23,6 +25,7 @@ import { IdleterinoChannels } from "./channels/idleterino-adapter.js";
 const host = identifyHost();
 let runtime: RuntimeCoordinator;
 let library: GameLibrary;
+let gameExtensions: GameExtensionManager;
 let gameSessions: GameSessionManager;
 let preferences: AppPreferencesStore;
 let mainWindow: BrowserWindow | undefined;
@@ -94,6 +97,34 @@ function gameHostActions(): HostControlActions {
       await restoreGameSessions(true, library.snapshot(), (id) => runtime.startSession(id));
     },
   };
+}
+
+async function restartRunningGroupSessions(groupId: string): Promise<void> {
+  const group = library.snapshot().find((candidate) => candidate.id === groupId);
+  if (!group) throw new Error("O grupo de jogo não foi encontrado.");
+  const runningIds = new Set(runtime.snapshot().sessions
+    .filter((session) => session.kind === "game" && session.status === "running")
+    .map((session) => session.id));
+  const runningAccounts = group.accounts.filter((account) => runningIds.has(account.id));
+  const errors: string[] = [];
+  for (const account of runningAccounts) {
+    try {
+      await runtime.stopSession(account.id);
+    } catch (error) {
+      errors.push(`${account.name}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  for (const account of runningAccounts) {
+    if (runtime.snapshot().sessions.find((session) => session.id === account.id)?.status !== "stopped") continue;
+    try {
+      await runtime.startSession(account.id);
+    } catch (error) {
+      errors.push(`${account.name}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  if (errors.length > 0) {
+    throw new Error(`As extensões foram salvas, mas algumas contas não reiniciaram: ${errors.join("; ")}`);
+  }
 }
 
 const GAME_VIEW_X = 286;
@@ -208,6 +239,37 @@ ipcMain.handle("library:snapshot", () => ({
   globalEconomy: gameSessions.globalEconomyEnabled(),
   selectedAccountId: gameSessions.selectedAccountId(),
 }));
+ipcMain.handle("extensions:snapshot", () => gameExtensions.snapshot());
+ipcMain.handle("extensions:set-group", async (_event, groupId: unknown, extensionIds: unknown) => {
+  if (typeof groupId !== "string" || !Array.isArray(extensionIds)
+    || extensionIds.some((extensionId) => typeof extensionId !== "string" || !gameExtensions.isKnownExtensionId(extensionId))) {
+    throw new Error("Selecione extensões instaladas e um grupo de jogo válido.");
+  }
+  await library.setGroupExtensions(groupId, extensionIds as string[]);
+  await restartRunningGroupSessions(groupId);
+  return gameExtensions.snapshot();
+});
+ipcMain.handle("extensions:import", async (_event, groupId: unknown, sourceKind: unknown) => {
+  if (typeof groupId !== "string" || (sourceKind !== "folder" && sourceKind !== "file")) {
+    throw new Error("Selecione o grupo e a origem da extensão.");
+  }
+  const group = library.snapshot().find((candidate) => candidate.id === groupId);
+  if (!group) throw new Error("O grupo de jogo não foi encontrado.");
+  if (!mainWindow || mainWindow.isDestroyed()) throw new Error("A janela do aplicativo está indisponível.");
+  const selection = await dialog.showOpenDialog(mainWindow, sourceKind === "folder"
+    ? { title: "Selecionar pasta da extensão", properties: ["openDirectory"] }
+    : { title: "Selecionar extensão", properties: ["openFile"], filters: [{ name: "Extensão Chrome", extensions: ["crx", "zip"] }] });
+  if (selection.canceled || selection.filePaths.length === 0) return gameExtensions.snapshot();
+  const imported = await gameExtensions.importLocalExtension(selection.filePaths[0]!, sourceKind);
+  await library.setGroupExtensions(groupId, [...(group.extensionIds ?? []), imported.id]);
+  await restartRunningGroupSessions(groupId);
+  return gameExtensions.snapshot();
+});
+ipcMain.handle("extensions:open-store", async (_event, extensionId: unknown) => {
+  const extension = POKEIDLE_EXTENSIONS.find((candidate) => candidate.id === extensionId);
+  if (!extension) throw new Error("A extensão selecionada não tem uma página da Chrome Web Store cadastrada.");
+  await shell.openExternal(extension.storeUrl);
+});
 ipcMain.handle("preferences:snapshot", () => preferences.snapshot());
 ipcMain.handle("channels:open", () => channels?.open());
 ipcMain.handle("integration:for-url", (_event, url: string) => getGameIntegration(url) ?? null);
@@ -349,6 +411,8 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
   if (host === "windows" && app.isPackaged) await setLaunchAtSystemStartup(appPreferences.launchAtSystemStartup);
   library = new GameLibrary(join(userData, "games.json"));
   await library.load();
+  gameExtensions = new GameExtensionManager(join(userData, "extensions"));
+  void gameExtensions.preloadGroups(library.snapshot());
   if (host === "ubuntu" || host === "windows") {
     const grandLineAccountIds = library.snapshot()
       .filter((group) => getGameIntegration(group.url)?.id === "grand-line-idleverse")
@@ -377,7 +441,8 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
   await channels.initialize();
   mainWindow = createWindow();
   gameSessions = new GameSessionManager(
-    createGameViewFactory(mainWindow, gameViewBounds, grandLineSessionVault),
+    createGameViewFactory(mainWindow, gameViewBounds, grandLineSessionVault, gameExtensions,
+      (groupId) => library.snapshot().find((group) => group.id === groupId)),
     (accountId) => runtime?.markStoppedExternally(accountId),
   );
   bindGameViewLifetime(mainWindow, gameSessions);
