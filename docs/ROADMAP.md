@@ -34,22 +34,21 @@ Em 7 de dezembro, o proprietário aceitou o risco de sanções das plataformas. 
 
 ## Depois do MVP — prioridades por ordem
 
-O reboot completo do Ubuntu (#9) e o controle do computador ativo (#20) estão concluídos. A #21 está em andamento, com validação real pendente no Windows e dentro do Grand Line. Valor Idle fica adiado até o jogo voltar a ficar online.
+O reboot completo do Ubuntu (#9), o controle do computador ativo (#20) e os modos econômicos da #21 estão concluídos. A confirmação visual da #21 foi registrada em [MVP_VALIDATION.md](MVP_VALIDATION.md). Valor Idle foi adiado enquanto o jogo estiver offline.
 
-1. **Prioridade máxima — #21: modos econômicos por jogo.** Correção de foco implantada no Ubuntu e empacotada para Windows; falta confirmação de uso real.
-2. **Mesma fase — extensões #12 e automações nativas #19.** Planejar e desenvolver as duas frentes em conjunto.
-3. **Melhorias de interface:** exibir o nível da conta PokéIdle abaixo do nome (#22) e estudar uma apresentação melhor para as abas Twitch (#23).
-4. **Exportar/importar estrutura — #13:** manter como melhoria separada das extensões e automações, sem transferir logins ou sessões.
+1. **Mesma fase — extensões #12 e automações nativas #19.** Planejar e desenvolver as duas frentes em conjunto.
+2. **Melhorias de interface:** exibir o nível da conta PokéIdle abaixo do nome (#22) e estudar uma apresentação melhor para as abas Twitch (#23).
+3. **Exportar/importar estrutura — #13:** manter como melhoria separada das extensões e automações, sem transferir logins ou sessões.
 
 ### Concluída — #20: controle do computador ativo
 
 O serviço existente no Ubuntu é a autoridade única para escolher Windows ou Ubuntu. A origem confirma a parada antes de o destino iniciar; falha de rede bloqueia novos inícios e mantém a troca pendente quando o destino está offline. Grupos, logins e dados permanecem locais. Implementação, testes, deploy e troca de ida e volta foram concluídos. O proprietário confirmou que validou o uso e que está tudo certo. Evidências técnicas e de uso estão em [MVP_VALIDATION.md](MVP_VALIDATION.md).
 
-### #21 — modos econômicos por jogo
+### Concluída — #21: modos econômicos por jogo
 
-- **PokéIdle:** aplica o modo escolhido somente enquanto a sessão está sem foco e não o reaplica ao voltar. A proteção de recarga evita loops se o jogo reescrever as flags. A release Ubuntu passou 43 testes, typecheck, carregamento/fechamento Electron e health/painel; o pacote Windows foi gerado e o atalho atualizado. Falta reabrir o app no Windows e confirmar em uso real.
-- **Grand Line IdleVerse:** com economia global ligada, ao perder o foco a sessão seleciona a opção visível **Modo Light**. A release passou pelas verificações técnicas no Ubuntu; falta confirmar visualmente o estado dentro do jogo. Os termos proíbem automação externa não autorizada e não esclarecem especificamente essa alteração de desempenho.
-- **Valor Idle:** pendente. O proprietário adiou a validação porque o jogo está offline; retomar quando voltar.
+PokéIdle aplica o modo escolhido somente quando a sessão perde foco, sem reaplicá-lo ao voltar; a proteção impede recargas em loop. Com a economia global ligada, Grand Line seleciona **Modo Light** ao perder foco. O proprietário confirmou visualmente o comportamento em 8 de dezembro de 2026. A implementação, o deploy e os limites dessa confirmação estão registrados em [MVP_VALIDATION.md](MVP_VALIDATION.md).
+
+Valor Idle foi explicitamente adiado porque está offline e não foi alterado. Retomar quando voltar a ficar disponível.
 
 ### Extensões e automações nativas — mesma fase (#12 e #19)
 

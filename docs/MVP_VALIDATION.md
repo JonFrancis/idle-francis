@@ -189,4 +189,8 @@ O proprietário confirmou que precisa de restauração automática após reinici
 
 **Pacote Windows:** gerado em `release/focus-economy-20261208/Idle Francis-win32-x64/IdleFrancis.exe` e o atalho atualizado. Os processos que já estavam abertos ainda usam o pacote anterior; a validação visual real depende de fechar e reabrir o Idle Francis pelo atalho e conferir o comportamento no PokéIdle e no Grand Line.
 
-**Pendências:** a confirmação visual de uso real no Windows e de **Modo Light** dentro do Grand Line continua aberta. Valor Idle foi adiado porque está offline; nenhuma alteração foi feita para ele. Os termos do Grand Line não esclarecem especificamente a troca automática dessa configuração de desempenho.
+**Pendências na data do deploy:** a confirmação visual de uso real no Windows e de **Modo Light** dentro do Grand Line permanecia aberta. Valor Idle foi adiado porque está offline; nenhuma alteração foi feita para ele. Os termos do Grand Line não esclarecem especificamente a troca automática dessa configuração de desempenho.
+
+**Confirmação visual do proprietário — 8 de dezembro de 2026:** o proprietário informou ter confirmado visualmente o comportamento esperado. O registro não especifica plataforma, conta ou estado de login, nem mede progresso ou desempenho.
+
+**Reabertura no Windows:** o pacote é a distribuição extraída em `release/focus-economy-20261208/Idle Francis-win32-x64/`; não há instalador para rodar. O atalho `Idle Francis.lnk` aponta para o executável dessa release. Basta encerrar o app pelo menu da bandeja (**Sair**) e abrir novamente pelo atalho; configurações e dados continuam no diretório `userData`, fora do pacote. Na checagem desta atualização não havia processo `IdleFrancis.exe` aberto.
