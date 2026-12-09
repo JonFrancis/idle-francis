@@ -105,6 +105,13 @@ function saveConfig() {
 
 let mainWin = null;
 let apiWin = null;
+const ownedWindows = new Set();
+function createTrackedWindow(options) {
+  const win = new BrowserWindow(options);
+  ownedWindows.add(win);
+  win.once('closed', () => ownedWindows.delete(win));
+  return win;
+}
 let apiReady = null;
 const watchers = new Map(); // slug -> BrowserWindow
 const status = new Map();   // slug -> { live, viewers, chatroomId, title, points, watchedMs, watchingSince, error }
@@ -207,7 +214,7 @@ function soltarApi() {
 const apiLivre = () => !!apiWin && !apiWin.isDestroyed() && !apiWin.isVisible();
 
 function createApiWindow() {
-  apiWin = new BrowserWindow({
+  apiWin = createTrackedWindow({
     width: 1100, height: 800, show: false, title: `Kick — login${ROTULO}`, autoHideMenuBar: true,
     webPreferences: { partition: PARTITION, backgroundThrottling: false },
   });
@@ -233,7 +240,7 @@ const storeWindows = new Map();
 function openStore(slug, title = `Pontos — ${slug}${ROTULO}`) {
   let win = storeWindows.get(slug);
   if (win && !win.isDestroyed()) { win.show(); win.focus(); return; }
-  win = new BrowserWindow({
+  win = createTrackedWindow({
     width: 420, height: 720, title, autoHideMenuBar: true, backgroundColor: '#0b0e0f',
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: { partition: PARTITION },
@@ -354,7 +361,7 @@ function makeInvisible(win) {
 
 function startWatcher(slug) {
   if (watchers.has(slug)) return;
-  const win = new BrowserWindow({
+  const win = createTrackedWindow({
     width: 480, height: 270, x: 0, y: 0, show: false, title: `Kick — ${slug}${ROTULO}`, autoHideMenuBar: true,
     type: 'toolbar', skipTaskbar: true, focusable: false, opacity: 0,
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
@@ -743,7 +750,7 @@ async function redeemOne({ slug, target }) {
   const antes = s.points || 0;
   if (antes < cost) return false;
   const started = Date.now();
-  const win = new BrowserWindow({
+  const win = createTrackedWindow({
     width: 420, height: 720, x: 0, y: 0, show: false, skipTaskbar: true, focusable: false, type: 'toolbar', opacity: 0,
     webPreferences: { partition: PARTITION, backgroundThrottling: false, spellcheck: false, offscreen: isLinux },
   });
@@ -959,7 +966,7 @@ function logHistory() {
   }
   const line = JSON.stringify({
     t: new Date(now).toISOString(), mainMinimized: !!mainWin && mainWin.isMinimized(),
-    mainFocused: !!mainWin && mainWin.isFocused(), loggedIn, memoryMB: snapshot().memoryMB,
+    mainFocused: !!mainWin && mainWin.isFocused(), loggedIn, memoryMiB: snapshot().memoryMiB,
     maxWatchers: config.maxWatchers, limitTest: limitTestSnapshot(), channels,
   });
   const file = path.join(app.getPath('userData'), CONTA > 1 ? `kick-points-log${SUF}.jsonl` : 'points-log.jsonl');
@@ -1207,7 +1214,7 @@ function snapshot() {
     }),
     // Todas as lives do app sem render ao mesmo tempo (a conta, não os canais): a tela avisa.
     contaSemPontosMin: contaSemPontosDesde ? Math.floor((now - contaSemPontosDesde) / 60000) : 0,
-    memoryMB: Math.round(app.getAppMetrics().reduce((t, m) => t + m.memory.workingSetSize, 0) / 1024),
+    memoryMiB: ctx.memoryForWindows([...ownedWindows]),
     loggedIn,
   };
 }

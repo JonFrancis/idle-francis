@@ -338,3 +338,17 @@ O pacote Windows está em `release/grand-line-entry-link-20261208/Idle Francis-w
 #### Confirmação de uso real — 9 de dezembro
 
 Depois da correção, o proprietário confirmou no chat que a automação funcionou. Não informou a conta usada nem detalhes adicionais do teste; o registro limita-se à confirmação recebida. O aceite do risco dos termos permanece distinto de qualquer autorização do operador do jogo.
+
+### RAM por conta e plataforma — pacote local de teste, 9 de dezembro
+
+**Correção do indicador:** o total antigo da Twitch/Kick somava todos os working sets de `app.getAppMetrics()`, incluindo jogos, GPU e interface. Agora os jogos são associados ao PID do processo de renderização de cada `WebContentsView`; o total ao lado do grupo soma somente as contas daquele jogo que estão abertas. A linha de status de cada cartão mostra a conta individual. Os cartões mantêm a altura e a linha já existentes.
+
+**Twitch e Kick:** cada módulo agora mede os PIDs das janelas que ele próprio cria, incluindo API, espectadores ocultos, loja e janelas temporárias. Os botões de plataforma somam suas contas; os botões de conta e o painel mostram o valor individual. Assim, zero lives pode aparecer junto de RAM usada pela janela API, sem atribuir a essa plataforma a memória dos jogos. As opções de acompanhamento não foram alteradas.
+
+Os valores são a soma do working set residente dos renderizadores associados, em MiB (com apresentação compacta em GiB acima de 1024 MiB). Páginas compartilhadas pelo Chromium podem aparecer em mais de um processo; GPU e outros processos compartilhados não são atribuídos a uma conta. Esta mudança corrige a leitura e não reduz, por si só, a RAM consumida.
+
+**Validação técnica:** `npm run typecheck`, `node --check` nos quatro arquivos JavaScript alterados e `git diff --check` passaram. O pacote Windows foi criado em `release/ram-metrics-20261209/Idle Francis-win32-x64/`.
+
+**Conferência visual da build — 9 de dezembro:** a primeira abertura pelo seletor do Windows apontou para o pacote antigo; depois de encerrar a instância, o executável do pacote novo foi iniciado pelo caminho completo e a janela confirmou o `app.asar` de `ram-metrics-20261209`. A lista exibiu as quatro contas PokéIdle em execução com aproximadamente 991 MiB (1,0 GiB) e as duas Grand Line com aproximadamente 1,1 GiB. Os cartões mostraram cerca de 234–271 MiB por conta nessa amostra; o valor varia entre atualizações. Twitch e Kick exibiram 0 MiB em cada plataforma e conta porque ambas estão globalmente desativadas e não mantêm janelas de acompanhamento. Nenhuma opção foi alterada.
+
+Os testes automatizados não foram executados. A conferência de uso real pelo proprietário ainda está pendente. A investigação de pausas na Hunt e de oportunidades de reduzir memória continua na issue #30; esta entrega melhora a atribuição dos números, sem reduzir a RAM consumida.

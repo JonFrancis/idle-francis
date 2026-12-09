@@ -233,6 +233,7 @@ export function createGameViewFactory(
 
       return {
         ready,
+        getProcessId: () => isAlive() ? contents.getOSProcessId() : null,
         show: () => {
           if (!isAlive()) return;
           if (!attached) {

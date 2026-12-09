@@ -89,6 +89,12 @@ function renderHostControl() {
   }
 }
 
+function formatMemoryMiB(value) {
+  if (!Number.isFinite(value)) return "indisponível";
+  if (value < 1024) return `${Math.round(value)} MiB`;
+  return `${(value / 1024).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} GiB`;
+}
+
 function renderGroups() {
   groupList.replaceChildren();
   const runningAccounts = new Set(sessions.filter((session) => session.status === "running").map((session) => session.accountId));
@@ -97,8 +103,8 @@ function renderGroups() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = `group-item${group.id === selectedGroupId ? " selected" : ""}`;
-    button.setAttribute("aria-label", `${group.name}: ${runningCount} de ${group.accounts.length} contas rodando`);
-    button.title = `${runningCount} de ${group.accounts.length} contas com a página aberta neste aplicativo.`;
+    button.setAttribute("aria-label", `${group.name}: ${runningCount} de ${group.accounts.length} contas rodando, ${formatMemoryMiB(group.memoryMiB)} de RAM`);
+    button.title = `${runningCount} de ${group.accounts.length} contas com a página aberta. RAM residente somada dos renderizadores dessas contas; memória compartilhada do Chromium pode aparecer em mais de um processo.`;
     button.addEventListener("click", () => runAction(async () => {
       selectedGroupId = group.id;
       settingsOpen = false;
@@ -113,7 +119,7 @@ function renderGroups() {
     label.textContent = group.name;
     const count = document.createElement("span");
     count.className = `group-count${runningCount > 0 ? " running" : ""}`;
-    count.textContent = group.accounts.length === 0 ? "0 contas" : `${runningCount}/${group.accounts.length} rodando`;
+    count.textContent = `${group.accounts.length === 0 ? "0 contas" : `${runningCount}/${group.accounts.length} rodando`} · ${formatMemoryMiB(group.memoryMiB)} RAM`;
     const details = document.createElement("span");
     details.className = "group-details";
     details.append(label, count);
@@ -150,12 +156,15 @@ function renderAccounts(group) {
     icon.className = "account-icon";
     icon.textContent = account.name.slice(0, 1).toUpperCase();
     const copy = document.createElement("span");
+    copy.className = "account-copy";
     const title = document.createElement("strong");
     title.textContent = account.name;
     const status = document.createElement("span");
     status.className = `account-status${running ? " running" : ""}`;
-    status.textContent = selected && running ? "Em exibição" : ({ running: "Página aberta", starting: "Abrindo…", stopping: "Fechando…", failed: "Falha ao abrir" })[session?.status] || "Sessão parada";
-    status.title = session?.error || "Página aberta não confirma login ou conexão com o servidor do jogo.";
+    const statusLabel = selected && running ? "Em exibição" : ({ running: "Página aberta", starting: "Abrindo…", stopping: "Fechando…", failed: "Falha ao abrir" })[session?.status] || "Sessão parada";
+    const memoryLabel = session?.status === "stopped" || !session ? "0 MiB" : formatMemoryMiB(session.memoryMiB);
+    status.textContent = `${statusLabel} · ${memoryLabel} RAM`;
+    status.title = `${session?.error || "Página aberta não confirma login ou conexão com o servidor do jogo."} RAM residente do processo de renderização desta conta.`;
     copy.append(title, status);
     identity.append(icon, copy);
     const contents = document.createElement("div");

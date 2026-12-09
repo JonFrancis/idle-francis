@@ -4,6 +4,7 @@ import { getGameIntegration } from "./integrations.js";
 
 export interface GameWindowHandle {
   ready?: Promise<void>;
+  getProcessId?(): number | null;
   show(): void;
   hide(): void;
   focus(): void;
@@ -189,6 +190,14 @@ export class GameSessionManager {
 
   snapshot(): GameSessionState[] {
     return [...this.#windows].map(([accountId, entry]) => ({ accountId, groupId: entry.groupId, status: "running" }));
+  }
+
+  processBindings(): Array<{ accountId: string; groupId: string; processId: number | null }> {
+    return [...this.#windows].map(([accountId, entry]) => ({
+      accountId,
+      groupId: entry.groupId,
+      processId: entry.handle.getProcessId?.() ?? null,
+    }));
   }
 
   #applyVisibility(): void {

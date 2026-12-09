@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, Notification, session, shell } from "electron";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { sumWorkingSetMiB } from "../process-memory.js";
 
 type Platform = "twitch" | "kick";
 type ChannelModule = {
@@ -26,6 +27,8 @@ export class IdleterinoChannels {
   private window: BrowserWindow | undefined;
   private quitting = false;
   private queue: Promise<unknown> = Promise.resolve();
+  private memoryMetrics: ReturnType<typeof app.getAppMetrics> = [];
+  private memoryMetricsAt = 0;
 
   constructor(private readonly originalUserAgent: string, private readonly isOpenAtLogin: () => boolean, private readonly updateTray: () => void) {}
 
@@ -102,6 +105,15 @@ export class IdleterinoChannels {
         return result;
       },
       conta: account,
+      memoryForWindows: (windows: BrowserWindow[]) => {
+        if (Date.now() - this.memoryMetricsAt >= 1000) {
+          this.memoryMetrics = app.getAppMetrics();
+          this.memoryMetricsAt = Date.now();
+        }
+        const processIds = windows.filter((window) => !window.isDestroyed())
+          .map((window) => window.webContents.getOSProcessId());
+        return sumWorkingSetMiB(this.memoryMetrics, processIds);
+      },
     };
     // The vendored modules register their own namespaced IPC handlers.
     const factory = require(join(app.getAppPath(), "src", "vendor", "idleterino", "platforms", `${platform}.js`)) as (context: typeof common) => ChannelModule;

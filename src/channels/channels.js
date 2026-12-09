@@ -19,11 +19,28 @@ async function run(action) {
 async function invoke(action, ...args) { return api.invoke(namespace(), action, ...args); }
 async function refresh() { summary = await api.summary(); render(); }
 
+function formatMemoryMiB(value) {
+  if (!Number.isFinite(value)) return "—";
+  if (value < 1024) return `${Math.round(value)} MiB`;
+  return `${(value / 1024).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} GiB`;
+}
+
+function accountMemory(platform, accountNumber) {
+  const name = accountNumber === 1 ? platform : `${platform}${accountNumber}`;
+  return summary.states?.[name]?.memoryMiB;
+}
+
+function platformMemory(platform) {
+  const values = Array.from({ length: summary.config.accounts[platform] }, (_, index) => accountMemory(platform, index + 1));
+  return values.every((value) => Number.isFinite(value)) ? values.reduce((total, value) => total + value, 0) : null;
+}
+
 function render() {
   $("platforms").replaceChildren();
   for (const name of ["twitch", "kick"]) {
     const button = document.createElement("button");
-    button.textContent = name === "twitch" ? "Twitch" : "Kick";
+    button.textContent = `${name === "twitch" ? "Twitch" : "Kick"} · ${formatMemoryMiB(platformMemory(name))}`;
+    button.title = `RAM residente dos processos das contas ${name === "twitch" ? "Twitch" : "Kick"}; inclui as janelas de API, lives e loja.`;
     button.classList.toggle("active", platform === name);
     button.onclick = () => { platform = name; account = 1; render(); };
     $("platforms").append(button);
@@ -34,7 +51,8 @@ function render() {
   $("account-count").onchange = (event) => run(() => api.configure(platform, { accounts: Number(event.target.value) }));
   $("accounts").replaceChildren();
   for (let n = 1; n <= config.accounts[platform]; n++) {
-    const button = document.createElement("button"); button.textContent = `Conta ${n}`;
+    const button = document.createElement("button"); button.textContent = `Conta ${n} · ${formatMemoryMiB(accountMemory(platform, n))}`;
+    button.title = "RAM residente dos renderizadores pertencentes a esta conta, incluindo lives e janelas de apoio.";
     button.classList.toggle("active", n === account);
     button.onclick = () => { account = n; render(); };
     $("accounts").append(button);
@@ -56,7 +74,7 @@ function render() {
   })].join("");
   $("account").innerHTML = `<h2>${s.loggedIn ? `Conectado como ${escapeHtml(s.username || "conta")}` : "Login pendente"}</h2>
     ${s.loginError ? `<p class="login-error" role="alert">${escapeHtml(s.loginError)}</p>` : ""}
-    <div class="row"><button id="login" ${s.loginStarting || s.deviceLogin || s.browserLogin ? "disabled" : ""}>Entrar</button><button id="logout">Sair da conta</button><button id="refresh">Atualizar</button><span class="muted">${s.channels.filter((c) => c.watching).length} lives acompanhadas · ${s.memoryMB} MiB no aplicativo</span></div>
+    <div class="row"><button id="login" ${s.loginStarting || s.deviceLogin || s.browserLogin ? "disabled" : ""}>Entrar</button><button id="logout">Sair da conta</button><button id="refresh">Atualizar</button><span class="muted" title="RAM residente dos processos desta conta; inclui espectadores ocultos, a janela API e janelas temporárias de apoio.">${s.channels.filter((c) => c.watching).length} lives acompanhadas · RAM ${formatMemoryMiB(s.memoryMiB)}</span></div>
     ${loginInstructions}
     <div class="row"><label><input data-setting="farming:set" type="checkbox" ${s.farming ? "checked" : ""}> Acompanhar automaticamente</label><label><input data-setting="rotation:set" type="checkbox" ${s.rotation ? "checked" : ""}> Rodízio</label><label><input data-setting="lowQuality:set" type="checkbox" ${s.lowQuality ? "checked" : ""}> Qualidade baixa</label><label>Lives simultâneas <input id="max-watchers" type="number" min="1" max="30" value="${s.maxWatchers}"></label></div>
     <div class="row"><label>Alvo do rodízio <select id="bonus-target">${targetOptions}</select></label><label><input id="auto-bonus" type="checkbox" ${s.autoBonus?.on ? "checked" : ""}> Resgate automático de bônus</label>${platform === "twitch" ? `<label><input data-setting="autoChest:set" type="checkbox" ${s.autoChest ? "checked" : ""}> Coletar baú automaticamente</label>` : ""}</div>

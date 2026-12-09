@@ -21,6 +21,7 @@ import { bindWindowsBackgroundBehavior } from "./runtime/windows-background.js";
 import { restoreGameSessions } from "./runtime/restore-game-sessions.js";
 import { startUbuntuPanel } from "./remote/ubuntu-panel.js";
 import { IdleterinoChannels } from "./channels/idleterino-adapter.js";
+import { sumWorkingSetMiB } from "./process-memory.js";
 
 const host = identifyHost();
 let runtime: RuntimeCoordinator;
@@ -308,12 +309,38 @@ ipcMain.on(GRAND_LINE_TOKEN_CHANNEL, (event, accountId: unknown) => {
     : null;
 });
 
-ipcMain.handle("library:snapshot", () => ({
-  groups: library.snapshot().map((group) => ({ ...group, integration: getGameIntegration(group.url) ?? null })),
-  sessions: runtime.snapshot().sessions.map((session) => ({ ...session, accountId: session.id })),
-  globalEconomy: gameSessions.globalEconomyEnabled(),
-  selectedAccountId: gameSessions.selectedAccountId(),
-}));
+ipcMain.handle("library:snapshot", () => {
+  const metrics = app.getAppMetrics();
+  const bindings = gameSessions.processBindings();
+  const bindingByAccount = new Map(bindings.map((binding) => [binding.accountId, binding]));
+  const metricPids = new Set(metrics.map((metric) => metric.pid));
+  const runtimeSessions = runtime.snapshot().sessions;
+  const sessions = runtimeSessions.map((session) => {
+    const processId = bindingByAccount.get(session.id)?.processId;
+    const hasMetric = processId !== undefined && processId !== null && metricPids.has(processId);
+    return {
+      ...session,
+      accountId: session.id,
+      memoryMiB: session.status === "stopped" ? 0 : hasMetric ? sumWorkingSetMiB(metrics, [processId]) : null,
+    };
+  });
+  const groups = library.snapshot().map((group) => {
+    const running = bindings.filter((binding) => binding.groupId === group.id);
+    const processIds = running.map((binding) => binding.processId);
+    const allMetricsAvailable = processIds.every((processId) => processId !== null && metricPids.has(processId));
+    return {
+      ...group,
+      integration: getGameIntegration(group.url) ?? null,
+      memoryMiB: allMetricsAvailable ? sumWorkingSetMiB(metrics, processIds as number[]) : null,
+    };
+  });
+  return {
+    groups,
+    sessions,
+    globalEconomy: gameSessions.globalEconomyEnabled(),
+    selectedAccountId: gameSessions.selectedAccountId(),
+  };
+});
 ipcMain.handle("extensions:snapshot", () => gameExtensions.snapshot());
 ipcMain.handle("extensions:set-group", async (_event, groupId: unknown, extensionIds: unknown) => {
   if (typeof groupId !== "string" || !Array.isArray(extensionIds)

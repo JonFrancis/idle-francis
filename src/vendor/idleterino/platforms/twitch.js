@@ -104,6 +104,13 @@ function saveConfig() {
 
 let mainWin = null;
 let apiWin = null;
+const ownedWindows = new Set();
+function createTrackedWindow(options) {
+  const win = new BrowserWindow(options);
+  ownedWindows.add(win);
+  win.once('closed', () => ownedWindows.delete(win));
+  return win;
+}
 let apiReady = null;
 let oauthRefreshToken = '';
 let oauthAccessToken = '';
@@ -264,7 +271,7 @@ function soltarApi() {
 const apiLivre = () => !!apiWin && !apiWin.isDestroyed() && !apiWin.isVisible();
 
 function createApiWindow() {
-  apiWin = new BrowserWindow({
+  apiWin = createTrackedWindow({
     width: 1000, height: 780, show: false, title: `Twitch — login${ROTULO}`, autoHideMenuBar: true,
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: { partition: PARTITION, backgroundThrottling: false },
@@ -1336,7 +1343,7 @@ async function redeemOne({ slug, target }) {
   const r = rewardFor(s, target);
   if (!r || (s.points || 0) < r.cost) return false;
   const started = Date.now();
-  const win = new BrowserWindow({
+  const win = createTrackedWindow({
     width: 420, height: 720, x: 0, y: 0, show: false, skipTaskbar: true, focusable: false, type: 'toolbar', opacity: 0,
     webPreferences: { partition: PARTITION, backgroundThrottling: false, spellcheck: false, offscreen: isLinux },
   });
@@ -1432,7 +1439,7 @@ const FIND_CHEST = `new Promise((done) => {
 async function claimChest(slug) {
   lastClaimTry.set(slug, Date.now());
   const started = Date.now();
-  const win = new BrowserWindow({
+  const win = createTrackedWindow({
     width: 400, height: 640, x: 0, y: 0, show: false, skipTaskbar: true, focusable: false, type: 'toolbar', opacity: 0,
     webPreferences: { partition: PARTITION, backgroundThrottling: false, spellcheck: false, offscreen: isLinux },
   });
@@ -1747,7 +1754,7 @@ function makeInvisible(win) {
 
 function startWatcher(slug) {
   if (watchers.has(slug)) return;
-  const win = new BrowserWindow({
+  const win = createTrackedWindow({
     width: 480, height: 270, x: 0, y: 0, show: false, title: `Twitch — ${slug}${ROTULO}`, autoHideMenuBar: true,
     type: 'toolbar', skipTaskbar: true, focusable: false, opacity: 0,
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
@@ -1791,7 +1798,7 @@ const storeWindows = new Map();
 function openStore(slug, title = `Pontos — ${slug}${ROTULO}`) {
   let win = storeWindows.get(slug);
   if (win && !win.isDestroyed()) { win.show(); win.focus(); return; }
-  win = new BrowserWindow({
+  win = createTrackedWindow({
     width: 420, height: 760, title, autoHideMenuBar: true, backgroundColor: '#0e0e10',
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: { partition: PARTITION },
@@ -2080,7 +2087,7 @@ function snapshot() {
         lastGainAt: s.lastGainAt || null,
       };
     }),
-    memoryMB: Math.round(app.getAppMetrics().reduce((t, m) => t + m.memory.workingSetSize, 0) / 1024),
+    memoryMiB: ctx.memoryForWindows([...ownedWindows]),
     loggedIn,
   };
 }
