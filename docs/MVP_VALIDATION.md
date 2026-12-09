@@ -116,6 +116,14 @@ O proprietário confirmou que validou todos os critérios da validação geral e
 
 **Aceite do proprietário — 7 de dezembro:** o proprietário confirmou que o mínimo necessário de Twitch e Kick está atendido. A amostra real do Windows registrou +496 na Twitch (17 canais) e +140 na Kick nos 12 canais visíveis. Os cinco saldos Kick sem leitura final continuam desconhecidos; o proprietário aceitou essa lacuna para o mínimo atual e confirmou que não há observação semanal pendente para fechar o MVP. As issues #7/#8 estão concluídas e não exigem acompanhamento adicional para o aceite atual.
 
+### Login Twitch recusado no Ubuntu — issue #25 — prioridade de 10 de dezembro
+
+**Evidência recebida:** a captura enviada pelo proprietário em 9 de dezembro mostra a tela **Iniciar sessão na Twitch** com o aviso **“O teu navegador não é suportado atualmente. Usa um navegador recomendado ou sabe mais aqui.”** O proprietário esclareceu que o problema acontece somente no Ubuntu.
+
+**Estado:** a causa ainda não foi diagnosticada e nenhuma correção foi aplicada. O escopo desta tarefa é exclusivamente Ubuntu; o fluxo do Windows não será alterado.
+
+**Próximo passo:** em 10 de dezembro, reproduzir o aviso no Ubuntu, identificar a causa no navegador/fluxo de login, aplicar uma correção compatível e validar o login real com o proprietário. A validação deve ocorrer sem solicitar senha ou código no chat.
+
 ### Atualização da lista de canais
 
 Os módulos da Twitch e da Kick consultam a lista de parceiros no início e a cada seis horas. A sincronização agora acompanha entradas e saídas, preserva canais adicionados manualmente e respeita canais removidos pelo usuário. Os canais oficiais de recompensas do PokéIdle continuam sendo reconciliados com a lista que o próprio jogo fornece durante a sessão. Uma revisão semanal foi agendada para segunda-feira às 9h (horário de Brasília), para conferir mudanças nas fontes públicas e registrar atualizações relevantes. O build e o pacote Windows separado `release/weekly-channel-list/Idle Francis-win32-x64` foram gerados com sucesso. O aplicativo que já estava aberto não foi substituído e essa alteração ainda não foi validada com contas reais; ela é adicional ao mínimo aceito em #7/#8 e não reabre essas issues nem bloqueia o MVP.

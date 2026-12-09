@@ -41,10 +41,11 @@ O botão **Configurações** reúne as opções gerais e de inicialização, a e
 
 O MVP foi concluído após o reboot completo registrado na #9 em 7 de dezembro de 2026. As tarefas abaixo seguem no pós-MVP.
 
-1. **Concluída — extensões por grupo #12:** Configurações gerencia extensões por grupo, e um botão **Rotom Sniper** na barra de contas abre o Cockpit para a sessão PokéIdle em foco. A lista não rola horizontalmente, o seletor individual de modo foi removido e a economia global permanece. O proprietário confirmou o resultado em 8 de dezembro.
-2. **Concluída — modos econômicos #21:** PokéIdle e Grand Line foram atualizados; o proprietário confirmou visualmente o comportamento esperado. Valor Idle continua adiado enquanto o jogo estiver offline.
-3. **Interface — #22 e #23:** mostrar o nível da conta PokéIdle e estudar o visual das abas Twitch.
-4. **Exportar/importar — #13:** transferir grupos, URLs e nomes sem transferir autenticação.
+1. **Prioridade de amanhã — 10 de dezembro — login da Twitch no Ubuntu (#25):** a página de login mostra que o navegador não é compatível. O proprietário confirmou que o problema acontece somente no Ubuntu; reproduzir, diagnosticar, corrigir e validar o login real sem alterar o fluxo do Windows.
+2. **Concluída — extensões por grupo #12:** Configurações gerencia extensões por grupo, e um botão **Rotom Sniper** na barra de contas abre o Cockpit para a sessão PokéIdle em foco. A lista não rola horizontalmente, o seletor individual de modo foi removido e a economia global permanece. O proprietário confirmou o resultado em 8 de dezembro.
+3. **Concluída — modos econômicos #21:** PokéIdle e Grand Line foram atualizados; o proprietário confirmou visualmente o comportamento esperado. Valor Idle continua adiado enquanto o jogo estiver offline.
+4. **Interface — #22 e #23:** mostrar o nível da conta PokéIdle e estudar o visual das abas Twitch.
+5. **Exportar/importar — #13:** transferir grupos, URLs e nomes sem transferir autenticação.
 
 **Automações nativas (#19) ficam no backlog, sem prioridade atual.** O Passe diário foi confirmado nas quatro contas, a entrada automática do Grand Line foi confirmada em uso real e o proprietário confirmou em 9 de dezembro que já validou a troca de Hunt e está tudo certo. As demais ideias já registradas permanecem adiadas. Novas ideias serão incluídas quando o proprietário as trouxer.
 

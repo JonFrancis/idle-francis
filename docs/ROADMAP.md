@@ -36,10 +36,11 @@ Em 7 de dezembro, o proprietário aceitou o risco de sanções das plataformas. 
 
 Com o reboot confirmado e a #9 concluída, estas são as prioridades pós-MVP.
 
-1. **Concluída — extensões por grupo #12:** um botão **Rotom Sniper** abre o Cockpit da sessão PokéIdle em foco. Os cartões se ajustam sem rolagem horizontal; o seletor individual de modo foi removido e a economia global permanece. O proprietário confirmou o resultado. A implementação e validação estão em [MVP_VALIDATION.md](MVP_VALIDATION.md).
-2. **Concluída — modos econômicos #21:** o ajuste de foco foi implantado no Ubuntu e no pacote Windows; PokéIdle recebe o modo salvo em segundo plano e Grand Line seleciona **Modo Light**. O proprietário confirmou visualmente o comportamento esperado. Valor Idle fica adiado até voltar a ficar online.
-3. **Interface — #22 e #23:** exibir o nível da conta PokéIdle abaixo do nome e estudar uma apresentação melhor para as abas Twitch.
-4. **Exportar/importar estrutura — #13:** manter como melhoria separada das extensões e automações, sem transferir logins ou sessões.
+1. **Prioridade de amanhã — 10 de dezembro — login da Twitch no Ubuntu (#25):** a captura mostra a Twitch recusando o navegador na tela de login. O proprietário esclareceu que o problema ocorre somente no Ubuntu. Reproduzir, diagnosticar e corrigir o fluxo, validando o login real; o escopo não inclui mudanças no Windows.
+2. **Concluída — extensões por grupo #12:** um botão **Rotom Sniper** abre o Cockpit da sessão PokéIdle em foco. Os cartões se ajustam sem rolagem horizontal; o seletor individual de modo foi removido e a economia global permanece. O proprietário confirmou o resultado. A implementação e validação estão em [MVP_VALIDATION.md](MVP_VALIDATION.md).
+3. **Concluída — modos econômicos #21:** o ajuste de foco foi implantado no Ubuntu e no pacote Windows; PokéIdle recebe o modo salvo em segundo plano e Grand Line seleciona **Modo Light**. O proprietário confirmou visualmente o comportamento esperado. Valor Idle fica adiado até voltar a ficar online.
+4. **Interface — #22 e #23:** exibir o nível da conta PokéIdle abaixo do nome e estudar uma apresentação melhor para as abas Twitch.
+5. **Exportar/importar estrutura — #13:** manter como melhoria separada das extensões e automações, sem transferir logins ou sessões.
 
 **Automações nativas — sem prioridade atual (#19):** o Passe diário grátis foi confirmado nas quatro contas; a entrada automática do Grand Line foi confirmada em uso real pelo proprietário em 9 de dezembro; e o proprietário confirmou que já validou a Hunt e está tudo certo. As outras ideias já registradas ficam no backlog, sem prioridade; o proprietário adicionará novas ideias quando quiser.
 
