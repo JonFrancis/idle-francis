@@ -31,6 +31,14 @@ export function grandLineAutoEnterScript(enabled: boolean): string {
         && style.display !== "none" && style.visibility !== "hidden" && Number(style.opacity) !== 0;
     };
     const normalize = (value) => String(value ?? "").replace(/\\s+/g, " ").trim().toLocaleLowerCase("pt-BR");
+    const isInternalGameEntry = (candidate) => {
+      if (String(candidate.tagName ?? "").toLowerCase() !== "a") return true;
+      if (candidate.target && candidate.target.toLowerCase() !== "_self") return false;
+      try {
+        const destination = new URL(candidate.href || candidate.getAttribute("href") || "", window.location.href);
+        return destination.origin === window.location.origin && destination.pathname === "/play/index.html";
+      } catch { return false; }
+    };
     const attempt = () => {
       if (state.disposed || !state.enabled || window[key] !== state) return false;
       if (!onGameOrigin() || !hasRestoredSession()) { state.dispose(); return false; }
@@ -38,8 +46,8 @@ export function grandLineAutoEnterScript(enabled: boolean): string {
       const authForm = document.querySelector(".auth-card");
       if (authForm && visible(authForm)) return false;
 
-      const buttons = [...document.querySelectorAll('button,[role="button"]')].filter((candidate) =>
-        visible(candidate) && !candidate.closest(".auth-card")
+      const buttons = [...document.querySelectorAll('button,[role="button"],a[href]')].filter((candidate) =>
+        visible(candidate) && isInternalGameEntry(candidate) && !candidate.closest(".auth-card")
           && normalize(candidate.innerText || candidate.textContent) === "jogar"
       );
       if (buttons.length !== 1) return false;
