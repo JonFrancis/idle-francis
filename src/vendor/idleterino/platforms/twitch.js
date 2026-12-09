@@ -17,7 +17,7 @@ const fs = require('fs');
 
 // Pasta de dados alternativa (testes sem mexer na instalação de verdade).
 
-// No Ubuntu, a Twitch é autenticada no Firefox visível; o app nunca pede a senha da conta.
+// No Ubuntu, a Twitch é autenticada no Chrome oficial visível; o app nunca pede a senha da conta.
 
 // Várias contas (até 4): a conta 1 é a de sempre (mesma sessão, arquivo e canais "twitch:..."); as outras
 // têm a sessão, a configuração e os canais delas ("twitch2:...", persist:twitch2, twitch-2.json).
@@ -36,7 +36,6 @@ const OAUTH_TOKEN_HEADER = Buffer.from('IFTW1\0', 'ascii');
 const POLL_MS = 60 * 1000;
 const PLAYER_CHECK_MS = 30 * 1000;
 const LOGIN_RE = /^[a-z0-9_]{2,25}$/;
-const PYTHON = process.platform === 'linux' && fs.existsSync('/usr/bin/python3') ? '/usr/bin/python3' : 'python3';
 
 const configPath = () => path.join(app.getPath('userData'), `twitch${SUF}.json`);
 const oauthTokenPath = () => path.join(app.getPath('userData'), 'twitch-auth', `${NS}.enc`);
@@ -445,42 +444,12 @@ async function authToken() {
 
 const delay = (ms) => new Promise((resolve) => { const timer = setTimeout(resolve, ms); timer.unref?.(); });
 
-// No Ubuntu, o login precisa acontecer num navegador completo. O perfil é temporário,
-// separado por tentativa e removido assim que os dois cookies Twitch necessários são importados.
-const FIREFOX_LOGIN_TIMEOUT_MS = 15 * 60 * 1000;
-const FIREFOX_COOKIE_READER = [
-  'import json, pathlib, sqlite3, sys, time',
-  'result = {}',
-  'try:',
-  '    uri = pathlib.Path(sys.argv[1]).resolve().as_uri() + "?mode=ro"',
-  '    db = sqlite3.connect(uri, uri=True, timeout=2)',
-  '    db.execute("PRAGMA query_only=ON")',
-  '    cols = {row[1] for row in db.execute("PRAGMA table_info(moz_cookies)")}',
-  '    if {"name", "value", "host", "expiry"}.issubset(cols):',
-  '        secure = "isSecure" if "isSecure" in cols else "0"',
-  '        http_only = "isHttpOnly" if "isHttpOnly" in cols else "0"',
-  '        sql = f"SELECT name,value,host,expiry,{secure},{http_only} FROM moz_cookies WHERE name IN (\'auth-token\',\'unique_id\')"',
-  '        rows = sorted(db.execute(sql).fetchall(), key=lambda row: (row[2] != ".twitch.tv", row[2]))',
-  '        for name, value, host, expiry, is_secure, is_http_only in rows:',
-  '            domain = host.lstrip(".").lower()',
-  '            if (domain != "twitch.tv" and not domain.endswith(".twitch.tv")) or name in result:',
-  '                continue',
-  '            if expiry and int(expiry) < int(time.time()):',
-  '                continue',
-  '            if not isinstance(value, str) or not value:',
-  '                continue',
-  '            if name == "auth-token" and not 16 <= len(value) <= 4096:',
-  '                continue',
-  '            if name == "unique_id" and not 1 <= len(value) <= 128:',
-  '                continue',
-  '            result[name] = {"value": value, "host": host, "expiry": int(expiry or 0), "secure": bool(is_secure), "httpOnly": bool(is_http_only)}',
-  '    db.close()',
-  'except Exception:',
-  '    pass',
-  'print(json.dumps(result, separators=(",", ":")))',
-].join('\n');
+// O perfil do Chrome existe só durante o login e fica isolado por conta. O sandbox do
+// navegador permanece ligado; o DevTools usa pipes privados do processo, sem porta de rede.
+const CHROME_LOGIN_TIMEOUT_MS = 15 * 60 * 1000;
+const CHROME_PAGE_TIMEOUT_MS = 30 * 1000;
 
-function createFirefoxLoginProfile() {
+function createChromeLoginProfile() {
   const root = path.join(app.getPath('userData'), 'twitch-login');
   fs.mkdirSync(root, { recursive: true, mode: 0o700 });
   if (process.platform !== 'win32') fs.chmodSync(root, 0o700);
@@ -494,48 +463,13 @@ function createFirefoxLoginProfile() {
   }
   const profile = fs.mkdtempSync(path.join(accountRoot, 'session-'));
   if (process.platform !== 'win32') fs.chmodSync(profile, 0o700);
-  fs.writeFileSync(path.join(profile, 'user.js'), [
-    'user_pref("signon.rememberSignons", false);',
-    'user_pref("signon.autofillForms", false);',
-    'user_pref("browser.formfill.enable", false);',
-    'user_pref("browser.shell.checkDefaultBrowser", false);',
-    'user_pref("browser.aboutwelcome.enabled", false);',
-  ].join('\n'), { mode: 0o600 });
   return profile;
 }
 
-function readFirefoxLoginCookies(profile) {
-  return new Promise((resolve) => {
-    const child = spawn(PYTHON, ['-c', FIREFOX_COOKIE_READER, path.join(profile, 'cookies.sqlite')], {
-      stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
-    });
-    let output = '';
-    let settled = false;
-    const finish = (value) => { if (!settled) { settled = true; resolve(value); } };
-    const timer = setTimeout(() => { child.kill(); finish(null); }, 5000);
-    child.stdout.on('data', (chunk) => {
-      output += chunk.toString('utf8');
-      if (output.length > 16_384) { child.kill(); clearTimeout(timer); finish(null); }
-    });
-    child.once('error', () => { clearTimeout(timer); finish(null); });
-    child.once('close', (code) => {
-      clearTimeout(timer);
-      if (code !== 0 || settled) return finish(null);
-      try {
-        const cookies = JSON.parse(output);
-        const auth = cookies && cookies['auth-token'];
-        const device = cookies && cookies.unique_id;
-        finish(auth && typeof auth.value === 'string' ? { auth, device } : null);
-      } catch { finish(null); }
-    });
-  });
-}
-
-function firefoxDisplayEnvironment() {
+function loginBrowserDisplayEnvironment() {
   const env = { ...process.env };
   if (process.platform !== 'linux') return env;
-  // Chromium can clear display variables from its own process environment. The launcher shell
-  // keeps the Xvfb values; copy only these two paths for the visible Firefox window.
+  // O Electron pode limpar DISPLAY do processo principal; o shell do serviço mantém os valores do Xvfb.
   try {
     const entries = fs.readFileSync(`/proc/${process.ppid}/environ`).toString('utf8').split('\0');
     for (const entry of entries) {
@@ -548,7 +482,123 @@ function firefoxDisplayEnvironment() {
   return env;
 }
 
-async function stopFirefoxLogin(child) {
+function createChromeDevToolsPipe(child) {
+  const input = child.stdio[3];
+  const output = child.stdio[4];
+  if (!input || !output) throw new Error('O canal privado do navegador não foi iniciado.');
+  const pending = new Map();
+  let nextId = 0;
+  let buffered = '';
+  let closed = false;
+  const failPending = () => {
+    closed = true;
+    for (const request of pending.values()) {
+      clearTimeout(request.timer);
+      request.reject(new Error('A conexão privada com o navegador foi encerrada.'));
+    }
+    pending.clear();
+  };
+  output.setEncoding('utf8');
+  output.on('data', (chunk) => {
+    buffered += chunk;
+    if (buffered.length > 4_000_000) { failPending(); return; }
+    let end = buffered.indexOf('\0');
+    while (end !== -1) {
+      const frame = buffered.slice(0, end);
+      buffered = buffered.slice(end + 1);
+      end = buffered.indexOf('\0');
+      let message;
+      try { message = JSON.parse(frame); } catch { continue; }
+      if (!Number.isInteger(message.id)) continue;
+      const request = pending.get(message.id);
+      if (!request) continue;
+      pending.delete(message.id);
+      clearTimeout(request.timer);
+      if (message.error) request.reject(new Error('O navegador não respondeu à consulta da sessão.'));
+      else request.resolve(message.result || {});
+    }
+  });
+  output.once('error', failPending);
+  output.once('end', failPending);
+  child.once('exit', failPending);
+  child.once('error', failPending);
+  return {
+    send(method, params = {}, sessionId = '') {
+      return new Promise((resolve, reject) => {
+        if (closed) { reject(new Error('A conexão privada com o navegador foi encerrada.')); return; }
+        const id = ++nextId;
+        const timer = setTimeout(() => {
+          pending.delete(id);
+          reject(new Error('O navegador demorou para responder.'));
+        }, 5000);
+        pending.set(id, { resolve, reject, timer });
+        const request = { id, method, params };
+        if (sessionId) request.sessionId = sessionId;
+        try { input.write(`${JSON.stringify(request)}\0`); }
+        catch {
+          pending.delete(id);
+          clearTimeout(timer);
+          reject(new Error('Não foi possível consultar o navegador.'));
+        }
+      });
+    },
+  };
+}
+
+function isTwitchLoginPage(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' && (parsed.hostname === 'twitch.tv' || parsed.hostname.endsWith('.twitch.tv'));
+  } catch { return false; }
+}
+
+async function findChromeLoginPage(devtools, generation, deadline) {
+  while (Date.now() < deadline && generation === browserLoginGeneration) {
+    try {
+      const { targetInfos = [] } = await devtools.send('Target.getTargets');
+      const page = targetInfos.find((target) => target.type === 'page' && isTwitchLoginPage(target.url));
+      if (page) {
+        const { sessionId } = await devtools.send('Target.attachToTarget', { targetId: page.targetId, flatten: true });
+        if (sessionId) {
+          await devtools.send('Network.enable', {}, sessionId);
+          return sessionId;
+        }
+      }
+    } catch {
+      if (generation !== browserLoginGeneration) return '';
+    }
+    await delay(500);
+  }
+  return '';
+}
+
+async function readChromeLoginCookies(devtools, sessionId) {
+  try {
+    const { cookies = [] } = await devtools.send('Network.getAllCookies', {}, sessionId);
+    const selected = {};
+    for (const item of cookies) {
+      const name = item && item.name;
+      const host = String(item && item.domain || '').toLowerCase();
+      const domain = host.replace(/^\./, '');
+      if (!['auth-token', 'unique_id'].includes(name) || selected[name]) continue;
+      if (domain !== 'twitch.tv' && !domain.endsWith('.twitch.tv')) continue;
+      const value = item.value;
+      if (typeof value !== 'string' || !value) continue;
+      if (name === 'auth-token' && value.length < 16) continue;
+      if (name === 'auth-token' && value.length > 4096) continue;
+      if (name === 'unique_id' && value.length > 128) continue;
+      const expiry = Number(item.expires);
+      if (Number.isFinite(expiry) && expiry > 0 && expiry < Date.now() / 1000) continue;
+      selected[name] = {
+        value, host, expiry: Number.isFinite(expiry) && expiry > 0 ? expiry : 0,
+        secure: item.secure !== false, httpOnly: !!item.httpOnly,
+      };
+    }
+    return selected['auth-token'] ? { auth: selected['auth-token'], device: selected.unique_id || null } : null;
+  } catch { return null; }
+}
+
+async function stopChromeLogin(child) {
   if (!child || !child.pid) return;
   const exited = new Promise((resolve) => {
     if (child.exitCode !== null || child.signalCode !== null) resolve();
@@ -564,7 +614,7 @@ async function stopFirefoxLogin(child) {
   }
 }
 
-async function importFirefoxLoginCookies(cookies) {
+async function importChromeLoginCookies(cookies) {
   const ses = session.fromPartition(PARTITION);
   for (const [name, item] of [['auth-token', cookies.auth], ['unique_id', cookies.device]]) {
     if (!item || typeof item.value !== 'string' || !item.value) continue;
@@ -577,42 +627,50 @@ async function importFirefoxLoginCookies(cookies) {
   await ses.cookies.flushStore();
 }
 
-async function runFirefoxLogin(generation) {
+async function runChromeLogin(generation) {
   let profile = '';
   let child = null;
   let startedChild = null;
+  let devtools = null;
   try {
-    const firefoxEnv = firefoxDisplayEnvironment();
-    if (process.platform === 'linux' && !firefoxEnv.DISPLAY) throw new Error('A tela do Ubuntu não está disponível para abrir o Firefox.');
-    profile = createFirefoxLoginProfile();
-    const executable = fs.existsSync('/snap/bin/firefox') ? '/snap/bin/firefox' : 'firefox';
-    child = spawn(executable, ['--no-remote', '--profile', profile, '--new-window', `${TWITCH}/login`], {
-      detached: true, stdio: 'ignore', windowsHide: true, env: firefoxEnv,
+    const browserEnv = loginBrowserDisplayEnvironment();
+    if (process.platform === 'linux' && !browserEnv.DISPLAY) throw new Error('A tela do Ubuntu não está disponível para abrir o login da Twitch.');
+    profile = createChromeLoginProfile();
+    const executable = ['/usr/bin/google-chrome-stable', '/usr/bin/google-chrome'].find((candidate) => fs.existsSync(candidate));
+    if (!executable) throw new Error('O Google Chrome oficial precisa estar instalado no Ubuntu para entrar na Twitch.');
+    child = spawn(executable, [
+      `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
+      '--remote-debugging-pipe', '--new-window', `${TWITCH}/login`,
+    ], {
+      detached: true, stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], windowsHide: true, env: browserEnv,
     });
     browserLoginProcess = child;
     startedChild = child;
     await new Promise((resolve, reject) => { child.once('spawn', resolve); child.once('error', reject); });
-    child.unref();
+    devtools = createChromeDevToolsPipe(child);
     browserLoginInfo = { waiting: true };
     send('status', snapshot());
 
-    const deadline = Date.now() + FIREFOX_LOGIN_TIMEOUT_MS;
+    const pageSession = await findChromeLoginPage(devtools, generation, Date.now() + CHROME_PAGE_TIMEOUT_MS);
+    if (generation !== browserLoginGeneration) return snapshot();
+    if (!pageSession) throw new Error('O Chrome não abriu a página da Twitch. Clique em “Entrar” para tentar de novo.');
+
+    const deadline = Date.now() + CHROME_LOGIN_TIMEOUT_MS;
     let found = null;
     while (Date.now() < deadline && generation === browserLoginGeneration) {
       await delay(1500);
-      found = await readFirefoxLoginCookies(profile);
+      found = await readChromeLoginCookies(devtools, pageSession);
       if (found) break;
     }
     if (generation !== browserLoginGeneration) return snapshot();
-    if (!found) throw new Error('O login não foi concluído na janela Firefox. Clique em “Entrar” para tentar de novo.');
+    if (!found) throw new Error('O login não foi concluído na janela do Chrome. Clique em “Entrar” para tentar de novo.');
 
     const stoppedChild = child;
-    await stopFirefoxLogin(stoppedChild);
+    await stopChromeLogin(stoppedChild);
     if (browserLoginProcess === stoppedChild) browserLoginProcess = null;
     child = null;
     if (generation !== browserLoginGeneration) return snapshot();
-    const finalCookies = await readFirefoxLoginCookies(profile) || found;
-    await importFirefoxLoginCookies(finalCookies);
+    await importChromeLoginCookies(found);
     if (generation !== browserLoginGeneration) return snapshot();
     browserLoginInfo = { checking: true };
     browserLoginError = '';
@@ -623,21 +681,21 @@ async function runFirefoxLogin(generation) {
     if (!polling) await poll();
     return snapshot();
   } finally {
-    if (child) await stopFirefoxLogin(child);
+    if (child) await stopChromeLogin(child);
     if (browserLoginProcess === startedChild) browserLoginProcess = null;
     if (profile) { try { fs.rmSync(profile, { recursive: true, force: true }); } catch {} }
     if (generation === browserLoginGeneration) browserLoginInfo = null;
   }
 }
 
-function beginFirefoxLogin() {
+function beginChromeLogin() {
   if (browserLoginInProgress) return snapshot();
   browserLoginError = '';
   const generation = ++browserLoginGeneration;
-  const pending = runFirefoxLogin(generation);
+  const pending = runChromeLogin(generation);
   browserLoginInProgress = pending;
   void pending.catch((error) => {
-    if (generation === browserLoginGeneration) browserLoginError = error && error.message ? error.message : 'Não consegui abrir o login da Twitch no Firefox.';
+    if (generation === browserLoginGeneration) browserLoginError = error && error.message ? error.message : 'Não consegui abrir o login da Twitch no Chrome.';
   }).finally(() => {
     if (browserLoginInProgress === pending) browserLoginInProgress = null;
     if (generation === browserLoginGeneration) browserLoginInfo = null;
@@ -2228,7 +2286,7 @@ ipcMain.handle(`${NS}:login:show`, async () => {
     await loadApi(`${TWITCH}/login`);
     return;
   }
-  return beginFirefoxLogin();
+  return beginChromeLogin();
 });
 ipcMain.handle(`${NS}:login:cancel`, () => {
   if (deviceLoginInProgress) {

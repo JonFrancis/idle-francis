@@ -43,11 +43,11 @@ function render() {
   const s = state();
   if (!s) { $("account").textContent = "Preparando conta…"; $("channel-list").replaceChildren(); return; }
   const loginInstructions = s.browserLogin
-    ? `<div class="device-login" role="status"><strong>${s.browserLogin.checking ? "Verificando login da Twitch" : "Login da Twitch aberto no Firefox"}</strong><p>${s.browserLogin.checking ? "O app está confirmando a conta e atualizando os canais." : "Conclua o login na janela oficial da Twitch que abriu no painel do Ubuntu."}</p>${s.browserLogin.checking ? "" : "<button id=\"login-cancel\">Cancelar login</button>"}</div>`
+    ? `<div class="device-login" role="status"><strong>${s.browserLogin.checking ? "Verificando login da Twitch" : "Login da Twitch aberto no Chrome"}</strong><p>${s.browserLogin.checking ? "O app está confirmando a conta e atualizando os canais." : "Conclua o login na janela oficial da Twitch que abriu no painel do Ubuntu."}</p>${s.browserLogin.checking ? "" : "<button id=\"login-cancel\">Cancelar login</button>"}</div>`
     : s.deviceLogin
       ? `<div class="device-login" role="status"><strong>Concluir login da Twitch</strong><p>No navegador, acesse <span class="activation-url">${escapeHtml(s.deviceLogin.verificationUrl)}</span> e digite este código:</p><code class="device-login-code">${escapeHtml(s.deviceLogin.userCode)}</code><button id="login-cancel">Cancelar login</button></div>`
     : s.loginStarting
-      ? `<div class="device-login" role="status"><span>Abrindo o Firefox da Twitch…</span><button id="login-cancel">Cancelar login</button></div>`
+      ? `<div class="device-login" role="status"><span>Abrindo o Chrome para a Twitch…</span><button id="login-cancel">Cancelar login</button></div>`
       : "";
   const targetOptions = [option("Melhor bônus disponível", "", !s.bonusTarget), ...(s.bonusOptions || []).map((item) => {
     const value = typeof item === "string" ? item : item.value || item.key || "";
