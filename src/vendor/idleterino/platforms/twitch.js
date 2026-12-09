@@ -9,6 +9,7 @@ const {
   app, BrowserWindow, dialog, ipcMain, session, Tray, Menu, Notification, nativeImage, powerSaveBlocker, powerMonitor, net, safeStorage,
 } = require('electron');
 const { randomUUID } = require('crypto');
+const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
@@ -16,7 +17,7 @@ const fs = require('fs');
 
 // Pasta de dados alternativa (testes sem mexer na instalação de verdade).
 
-// O login oficial usa o fluxo Device Code no navegador do sistema; o app não pede a senha da Twitch.
+// No Ubuntu, a Twitch é autenticada no Firefox visível; o app nunca pede a senha da conta.
 
 // Várias contas (até 4): a conta 1 é a de sempre (mesma sessão, arquivo e canais "twitch:..."); as outras
 // têm a sessão, a configuração e os canais delas ("twitch2:...", persist:twitch2, twitch-2.json).
@@ -28,12 +29,14 @@ const PARTITION = CONTA > 1 ? `persist:twitch${CONTA}` : 'persist:twitch';
 const TWITCH = 'https://www.twitch.tv';
 const GQL = 'https://gql.twitch.tv/gql';
 const CLIENT_ID = String(process.env.IDLE_FRANCIS_TWITCH_CLIENT_ID || '').trim();
+const WEB_CLIENT_ID = 'kimne78kx3ncx6brgo4mv6wki5h1ko';
 const OAUTH = 'https://id.twitch.tv/oauth2';
 const OAUTH_SCOPES = '';
 const OAUTH_TOKEN_HEADER = Buffer.from('IFTW1\0', 'ascii');
 const POLL_MS = 60 * 1000;
 const PLAYER_CHECK_MS = 30 * 1000;
 const LOGIN_RE = /^[a-z0-9_]{2,25}$/;
+const PYTHON = process.platform === 'linux' && fs.existsSync('/usr/bin/python3') ? '/usr/bin/python3' : 'python3';
 
 const configPath = () => path.join(app.getPath('userData'), `twitch${SUF}.json`);
 const oauthTokenPath = () => path.join(app.getPath('userData'), 'twitch-auth', `${NS}.enc`);
@@ -112,6 +115,11 @@ let deviceLoginInProgress = null;
 let oauthLoginGeneration = 0;
 let deviceLoginInfo = null;
 let deviceLoginError = '';
+let browserLoginInProgress = null;
+let browserLoginGeneration = 0;
+let browserLoginInfo = null;
+let browserLoginError = '';
+let browserLoginProcess = null;
 const watchers = new Map(); // slug -> BrowserWindow
 const status = new Map();   // slug -> estado do canal
 
@@ -421,6 +429,8 @@ async function refreshOAuthAccessToken() {
 
 async function authToken() {
   await loadOAuthState();
+  const browserToken = await cookie('auth-token');
+  if (browserToken) return browserToken;
   if (oauthAccessToken && Date.now() < oauthAccessExpiresAt - 60_000) return oauthAccessToken;
   if (oauthRefreshToken) {
     try { return await refreshOAuthAccessToken(); }
@@ -434,6 +444,207 @@ async function authToken() {
 }
 
 const delay = (ms) => new Promise((resolve) => { const timer = setTimeout(resolve, ms); timer.unref?.(); });
+
+// No Ubuntu, o login precisa acontecer num navegador completo. O perfil é temporário,
+// separado por tentativa e removido assim que os dois cookies Twitch necessários são importados.
+const FIREFOX_LOGIN_TIMEOUT_MS = 15 * 60 * 1000;
+const FIREFOX_COOKIE_READER = [
+  'import json, pathlib, sqlite3, sys, time',
+  'result = {}',
+  'try:',
+  '    uri = pathlib.Path(sys.argv[1]).resolve().as_uri() + "?mode=ro"',
+  '    db = sqlite3.connect(uri, uri=True, timeout=2)',
+  '    db.execute("PRAGMA query_only=ON")',
+  '    cols = {row[1] for row in db.execute("PRAGMA table_info(moz_cookies)")}',
+  '    if {"name", "value", "host", "expiry"}.issubset(cols):',
+  '        secure = "isSecure" if "isSecure" in cols else "0"',
+  '        http_only = "isHttpOnly" if "isHttpOnly" in cols else "0"',
+  '        sql = f"SELECT name,value,host,expiry,{secure},{http_only} FROM moz_cookies WHERE name IN (\'auth-token\',\'unique_id\')"',
+  '        rows = sorted(db.execute(sql).fetchall(), key=lambda row: (row[2] != ".twitch.tv", row[2]))',
+  '        for name, value, host, expiry, is_secure, is_http_only in rows:',
+  '            domain = host.lstrip(".").lower()',
+  '            if (domain != "twitch.tv" and not domain.endswith(".twitch.tv")) or name in result:',
+  '                continue',
+  '            if expiry and int(expiry) < int(time.time()):',
+  '                continue',
+  '            if not isinstance(value, str) or not value:',
+  '                continue',
+  '            if name == "auth-token" and not 16 <= len(value) <= 4096:',
+  '                continue',
+  '            if name == "unique_id" and not 1 <= len(value) <= 128:',
+  '                continue',
+  '            result[name] = {"value": value, "host": host, "expiry": int(expiry or 0), "secure": bool(is_secure), "httpOnly": bool(is_http_only)}',
+  '    db.close()',
+  'except Exception:',
+  '    pass',
+  'print(json.dumps(result, separators=(",", ":")))',
+].join('\n');
+
+function createFirefoxLoginProfile() {
+  const root = path.join(app.getPath('userData'), 'twitch-login');
+  fs.mkdirSync(root, { recursive: true, mode: 0o700 });
+  if (process.platform !== 'win32') fs.chmodSync(root, 0o700);
+  const accountRoot = path.join(root, `account${CONTA}`);
+  fs.mkdirSync(accountRoot, { recursive: true, mode: 0o700 });
+  if (process.platform !== 'win32') fs.chmodSync(accountRoot, 0o700);
+  for (const entry of fs.readdirSync(accountRoot, { withFileTypes: true })) {
+    if (entry.isDirectory() && entry.name.startsWith('session-')) {
+      try { fs.rmSync(path.join(accountRoot, entry.name), { recursive: true, force: true }); } catch {}
+    }
+  }
+  const profile = fs.mkdtempSync(path.join(accountRoot, 'session-'));
+  if (process.platform !== 'win32') fs.chmodSync(profile, 0o700);
+  fs.writeFileSync(path.join(profile, 'user.js'), [
+    'user_pref("signon.rememberSignons", false);',
+    'user_pref("signon.autofillForms", false);',
+    'user_pref("browser.formfill.enable", false);',
+    'user_pref("browser.shell.checkDefaultBrowser", false);',
+    'user_pref("browser.aboutwelcome.enabled", false);',
+  ].join('\n'), { mode: 0o600 });
+  return profile;
+}
+
+function readFirefoxLoginCookies(profile) {
+  return new Promise((resolve) => {
+    const child = spawn(PYTHON, ['-c', FIREFOX_COOKIE_READER, path.join(profile, 'cookies.sqlite')], {
+      stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
+    });
+    let output = '';
+    let settled = false;
+    const finish = (value) => { if (!settled) { settled = true; resolve(value); } };
+    const timer = setTimeout(() => { child.kill(); finish(null); }, 5000);
+    child.stdout.on('data', (chunk) => {
+      output += chunk.toString('utf8');
+      if (output.length > 16_384) { child.kill(); clearTimeout(timer); finish(null); }
+    });
+    child.once('error', () => { clearTimeout(timer); finish(null); });
+    child.once('close', (code) => {
+      clearTimeout(timer);
+      if (code !== 0 || settled) return finish(null);
+      try {
+        const cookies = JSON.parse(output);
+        const auth = cookies && cookies['auth-token'];
+        const device = cookies && cookies.unique_id;
+        finish(auth && typeof auth.value === 'string' ? { auth, device } : null);
+      } catch { finish(null); }
+    });
+  });
+}
+
+function firefoxDisplayEnvironment() {
+  const env = { ...process.env };
+  if (process.platform !== 'linux') return env;
+  // Chromium can clear display variables from its own process environment. The launcher shell
+  // keeps the Xvfb values; copy only these two paths for the visible Firefox window.
+  try {
+    const entries = fs.readFileSync(`/proc/${process.ppid}/environ`).toString('utf8').split('\0');
+    for (const entry of entries) {
+      const split = entry.indexOf('=');
+      if (split < 0) continue;
+      const key = entry.slice(0, split);
+      if ((key === 'DISPLAY' || key === 'XAUTHORITY') && !env[key]) env[key] = entry.slice(split + 1);
+    }
+  } catch {}
+  return env;
+}
+
+async function stopFirefoxLogin(child) {
+  if (!child || !child.pid) return;
+  const exited = new Promise((resolve) => {
+    if (child.exitCode !== null || child.signalCode !== null) resolve();
+    else child.once('exit', resolve);
+  });
+  try { process.kill(-child.pid, 'SIGTERM'); } catch { try { child.kill('SIGTERM'); } catch {} }
+  await Promise.race([exited, delay(2000)]);
+  let groupAlive = false;
+  try { process.kill(-child.pid, 0); groupAlive = true; } catch {}
+  if (groupAlive || (child.exitCode === null && child.signalCode === null)) {
+    try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch {} }
+    await Promise.race([exited, delay(1000)]);
+  }
+}
+
+async function importFirefoxLoginCookies(cookies) {
+  const ses = session.fromPartition(PARTITION);
+  for (const [name, item] of [['auth-token', cookies.auth], ['unique_id', cookies.device]]) {
+    if (!item || typeof item.value !== 'string' || !item.value) continue;
+    const host = typeof item.host === 'string' ? item.host : '.twitch.tv';
+    const value = { url: `https://${host.replace(/^\./, '')}`, name, value: item.value, path: '/', secure: item.secure !== false, httpOnly: !!item.httpOnly };
+    if (host.startsWith('.')) value.domain = host;
+    if (Number(item.expiry) > Math.floor(Date.now() / 1000)) value.expirationDate = Number(item.expiry);
+    await ses.cookies.set(value);
+  }
+  await ses.cookies.flushStore();
+}
+
+async function runFirefoxLogin(generation) {
+  let profile = '';
+  let child = null;
+  let startedChild = null;
+  try {
+    const firefoxEnv = firefoxDisplayEnvironment();
+    if (process.platform === 'linux' && !firefoxEnv.DISPLAY) throw new Error('A tela do Ubuntu não está disponível para abrir o Firefox.');
+    profile = createFirefoxLoginProfile();
+    const executable = fs.existsSync('/snap/bin/firefox') ? '/snap/bin/firefox' : 'firefox';
+    child = spawn(executable, ['--no-remote', '--profile', profile, '--new-window', `${TWITCH}/login`], {
+      detached: true, stdio: 'ignore', windowsHide: true, env: firefoxEnv,
+    });
+    browserLoginProcess = child;
+    startedChild = child;
+    await new Promise((resolve, reject) => { child.once('spawn', resolve); child.once('error', reject); });
+    child.unref();
+    browserLoginInfo = { waiting: true };
+    send('status', snapshot());
+
+    const deadline = Date.now() + FIREFOX_LOGIN_TIMEOUT_MS;
+    let found = null;
+    while (Date.now() < deadline && generation === browserLoginGeneration) {
+      await delay(1500);
+      found = await readFirefoxLoginCookies(profile);
+      if (found) break;
+    }
+    if (generation !== browserLoginGeneration) return snapshot();
+    if (!found) throw new Error('O login não foi concluído na janela Firefox. Clique em “Entrar” para tentar de novo.');
+
+    const stoppedChild = child;
+    await stopFirefoxLogin(stoppedChild);
+    if (browserLoginProcess === stoppedChild) browserLoginProcess = null;
+    child = null;
+    if (generation !== browserLoginGeneration) return snapshot();
+    const finalCookies = await readFirefoxLoginCookies(profile) || found;
+    await importFirefoxLoginCookies(finalCookies);
+    if (generation !== browserLoginGeneration) return snapshot();
+    browserLoginInfo = { checking: true };
+    browserLoginError = '';
+    send('status', snapshot());
+    // Aguarda uma consulta que já estava em andamento terminar e força a primeira leitura autenticada.
+    const refreshDeadline = Date.now() + 20_000;
+    while (polling && Date.now() < refreshDeadline) await delay(200);
+    if (!polling) await poll();
+    return snapshot();
+  } finally {
+    if (child) await stopFirefoxLogin(child);
+    if (browserLoginProcess === startedChild) browserLoginProcess = null;
+    if (profile) { try { fs.rmSync(profile, { recursive: true, force: true }); } catch {} }
+    if (generation === browserLoginGeneration) browserLoginInfo = null;
+  }
+}
+
+function beginFirefoxLogin() {
+  if (browserLoginInProgress) return snapshot();
+  browserLoginError = '';
+  const generation = ++browserLoginGeneration;
+  const pending = runFirefoxLogin(generation);
+  browserLoginInProgress = pending;
+  void pending.catch((error) => {
+    if (generation === browserLoginGeneration) browserLoginError = error && error.message ? error.message : 'Não consegui abrir o login da Twitch no Firefox.';
+  }).finally(() => {
+    if (browserLoginInProgress === pending) browserLoginInProgress = null;
+    if (generation === browserLoginGeneration) browserLoginInfo = null;
+    send('status', snapshot());
+  });
+  return snapshot();
+}
 
 async function startDeviceOAuthLogin() {
   const generation = ++oauthLoginGeneration;
@@ -505,10 +716,11 @@ async function startDeviceOAuthLogin() {
 // Consulta a API do site da Twitch (GraphQL) de dentro da página twitch.tv, como o próprio site faz.
 async function gql(query) {
   await withTimeout(apiReady, 20 * 1000);
-  const token = await authToken();
+  const token = process.platform === 'linux' ? await cookie('auth-token') : await authToken();
   const device = await cookie('unique_id');
+  const clientId = process.platform === 'linux' ? WEB_CLIENT_ID : CLIENT_ID;
   const code = `(async () => {
-    const headers = { 'Client-Id': ${JSON.stringify(CLIENT_ID)}, 'Content-Type': 'text/plain;charset=UTF-8' };
+    const headers = { 'Client-Id': ${JSON.stringify(clientId)}, 'Content-Type': 'text/plain;charset=UTF-8' };
     const token = ${JSON.stringify(token)}, device = ${JSON.stringify(device)};
     if (token) headers['Authorization'] = 'OAuth ' + token;
     if (device) headers['X-Device-Id'] = device;
@@ -882,11 +1094,19 @@ async function refreshAll() {
       if (code !== 200 || !json || !json.data) throw new Error(`HTTP ${code}`);
       data = json.data;
     } catch (e) { err = String(e.message || e); }
-    if (data && i === 0) { username = data.currentUser ? data.currentUser.displayName || data.currentUser.login : null; userAvatar = data.currentUser ? data.currentUser.profileImageURL || null : null; }
+    if (i === 0 && data) {
+      const currentUser = data.currentUser;
+      loggedIn = !!currentUser;
+      username = currentUser ? currentUser.displayName || currentUser.login : null;
+      userAvatar = currentUser ? currentUser.profileImageURL || null : null;
+    }
     part.forEach((slug, j) => {
       const s = status.get(slug) || { watchedMs: 0 };
       const u = data && data[`c${j}`];
-      if (err) { s.error = err; status.set(slug, s); return; }
+      if (err) {
+        if (i === 0 && /\bHTTP 401\b/.test(err)) { loggedIn = false; username = null; userAvatar = null; }
+        s.error = err; status.set(slug, s); return;
+      }
       if (!u) { s.error = 'Canal não encontrado na Twitch'; s.live = false; status.set(slug, s); return; }
       const wasLive = s.live;
       s.live = !!u.stream;
@@ -1765,9 +1985,10 @@ function limitTestSnapshot() {
 function snapshot() {
   const now = Date.now();
   return {
-    loginStarting: !!deviceLoginInProgress && !deviceLoginInfo,
+    loginStarting: (!!deviceLoginInProgress && !deviceLoginInfo) || (!!browserLoginInProgress && !browserLoginInfo),
     deviceLogin: deviceLoginInfo ? { userCode: deviceLoginInfo.userCode, verificationUrl: deviceLoginInfo.verificationUrl } : null,
-    loginError: deviceLoginError,
+    browserLogin: browserLoginInfo,
+    loginError: browserLoginError || deviceLoginError,
     conta: CONTA, noCelular: celularAtivo(),
     autoBonus: autoSnapshot(),
     redeem: { busy: redeemBusy, queue: redeemQueue.length, auto: { on: false, target: '', ...(config.autoRedeem || {}) }, ultimos: redeemResults.slice(-6).reverse() },
@@ -2007,18 +2228,7 @@ ipcMain.handle(`${NS}:login:show`, async () => {
     await loadApi(`${TWITCH}/login`);
     return;
   }
-  if (deviceLoginInProgress) return snapshot();
-  deviceLoginError = '';
-  const pending = startDeviceOAuthLogin();
-  deviceLoginInProgress = pending;
-  void pending.catch((error) => {
-    deviceLoginError = error && error.message ? error.message : 'A Twitch não concluiu o login. Tente novamente.';
-    deviceLoginInfo = null;
-  }).finally(() => {
-    if (deviceLoginInProgress === pending) deviceLoginInProgress = null;
-    send('status', snapshot());
-  });
-  return snapshot();
+  return beginFirefoxLogin();
 });
 ipcMain.handle(`${NS}:login:cancel`, () => {
   if (deviceLoginInProgress) {
@@ -2026,6 +2236,16 @@ ipcMain.handle(`${NS}:login:cancel`, () => {
     deviceLoginInfo = null;
     deviceLoginError = '';
     deviceLoginInProgress = null;
+    send('status', snapshot());
+  }
+  if (browserLoginInProgress) {
+    browserLoginGeneration++;
+    browserLoginInfo = null;
+    browserLoginError = '';
+    browserLoginInProgress = null;
+    if (browserLoginProcess && browserLoginProcess.pid) {
+      try { process.kill(-browserLoginProcess.pid, 'SIGTERM'); } catch { try { browserLoginProcess.kill('SIGTERM'); } catch {} }
+    }
     send('status', snapshot());
   }
   return snapshot();
@@ -2038,9 +2258,16 @@ ipcMain.handle(`${NS}:logout`, async () => {
   });
   if (response !== 0) return snapshot();
   oauthLoginGeneration++;
+  browserLoginGeneration++;
   deviceLoginInfo = null;
   deviceLoginError = '';
   deviceLoginInProgress = null;
+  browserLoginInfo = null;
+  browserLoginError = '';
+  browserLoginInProgress = null;
+  if (browserLoginProcess && browserLoginProcess.pid) {
+    try { process.kill(-browserLoginProcess.pid, 'SIGTERM'); } catch { try { browserLoginProcess.kill('SIGTERM'); } catch {} }
+  }
   await deleteOAuthRefreshToken();
   for (const slug of [...watchers.keys()]) stopWatcher(slug);
   for (const win of storeWindows.values()) if (!win.isDestroyed()) win.close();
@@ -2095,9 +2322,17 @@ function stop() {
   if (!started) return;
   started = false;
   oauthLoginGeneration++;
+  browserLoginGeneration++;
   deviceLoginInfo = null;
   deviceLoginError = '';
   deviceLoginInProgress = null;
+  browserLoginInfo = null;
+  browserLoginError = '';
+  browserLoginInProgress = null;
+  if (browserLoginProcess && browserLoginProcess.pid) {
+    try { process.kill(-browserLoginProcess.pid, 'SIGTERM'); } catch { try { browserLoginProcess.kill('SIGTERM'); } catch {} }
+    browserLoginProcess = null;
+  }
   while (timers.length) clearInterval(timers.pop());
   redeemQueue.length = 0;
   for (const slug of [...watchers.keys()]) stopWatcher(slug);

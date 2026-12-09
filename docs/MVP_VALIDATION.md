@@ -140,9 +140,21 @@ O proprietário confirmou que validou todos os critérios da validação geral e
 
 **Resultado e limite:** os critérios da issue #25 para o login foram atendidos, e a issue foi concluída. Esta confirmação cobre a autenticação visível; crédito de pontos, consultas GraphQL privadas e demais recursos Twitch não foram medidos nesta validação.
 
-**Ajuste do Device Code — issue #28 — 9 de dezembro:** depois de confirmar o login, o proprietário relatou que **Abrir Twitch** tentava lançar um navegador que não aparecia corretamente no painel remoto; a tentativa ficava pendente e impedia gerar outro código. O app agora não abre navegador. A janela Twitch e Kick mostra o endereço oficial de ativação e o código, deixa o polling em segundo plano e oferece **Cancelar login** para liberar uma nova tentativa. O fluxo antigo do Windows permanece inalterado.
+**Substituído pelo login em navegador — issue #28 — 9 de dezembro:** o fluxo Device Code e sua interface de endereço/código foram substituídos pela sessão web local descrita na issue #29. A antiga validação de mostrar/cancelar um código não se aplica mais; a issue #28 foi encerrada como substituída.
 
-**Implantação para validação do proprietário:** a release `twitch-device-code-ui-20261209-01` foi implantada pelo script do Ubuntu. Passou 49 testes, typecheck e seis cenários Electron; o serviço está ativo, o endpoint `/health` retorna `ready` e o Client ID está no ambiente. Falta o proprietário confirmar no painel que o código fica visível e que cancelar permite iniciar de novo. A issue #28 permanece aberta até esse teste real.
+### Conta Twitch sem dados de canais — HTTP 401 — issue #29
+
+**Sintoma relatado:** a conta 1 aparece como “Conectado como conta”, mas todas as linhas de canais mostram HTTP 401, inclusive canais que estão ao vivo.
+
+**Reprodução controlada no Ubuntu:** uma captura temporária sem tokens, cookies, nomes de usuário ou cabeçalhos confirmou `/oauth2/validate` HTTP 200 e Helix `/helix/users` HTTP 200; a consulta GraphQL `currentUser` retornou HTTP 401 com `Authorization: OAuth`, tanto com o Client ID registrado do app quanto com o Client ID web antigo. `Bearer` com o Client ID web retornou HTTP 200, mas sem `currentUser` ou saldo privado; a consulta pública sem autenticação funcionou apenas com o Client ID web.
+
+**Diagnóstico:** o Device Code autoriza o User Access Token para as APIs oficiais, mas esse token não autentica o GraphQL privado usado para os canais e pontos. Trocar somente o Client ID ou o formato do cabeçalho não corrige. A autenticação mostrada pela UI não confirma a consulta de canais.
+
+**Implementação no Ubuntu — 9 de dezembro:** o botão **Entrar** agora abre o Firefox visível no painel remoto, usando um perfil temporário e separado por conta. O app importa apenas `auth-token` e `unique_id` para a sessão Twitch local e remove o perfil temporário; não registra cookies nem conteúdo do login. No Ubuntu, a consulta GraphQL usa o Client ID público da própria Twitch, e a interface só mostra uma conta conectada quando `currentUser` é retornado.
+
+**Validação técnica:** a release `twitch-firefox-login-20261209-01` passou 49 testes, typecheck e seis cenários Electron. O script de deploy confirmou `idle-francis.service` ativo e habilitado, e `/health` retornou `ready`.
+
+**Validação de uso real pendente:** o proprietário ainda precisa concluir o login na janela visível do Firefox e confirmar o nome da conta e a ausência de HTTP 401 nos canais. O cadastro de desenvolvedor existente permanece intacto até essa confirmação; o fluxo novo não pede que o proprietário abra ou recrie esse cadastro. A API oficial Helix de Channel Points documenta recompensas e resgates de broadcasters, mas não o saldo do espectador. Se a sessão web não autenticar a consulta, a alternativa suportada é limitar Helix a dados públicos. Não usar Client IDs de terceiros. A issue #29 continua aberta até a validação real.
 
 ### Atualização da lista de canais
 
