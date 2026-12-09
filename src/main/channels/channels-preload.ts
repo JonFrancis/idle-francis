@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 
 const actions = new Set([
-  "state:get", "login:show", "logout", "channels:add", "channels:remove", "favorite:toggle",
+  "state:get", "login:show", "login:cancel", "logout", "channels:add", "channels:remove", "favorite:toggle",
   "farming:set", "maxWatchers:set", "rotation:set", "lowQuality:set", "bonusTarget:set",
   "autoChest:set", "autoBonus:set", "autoRedeem:set", "refresh", "channel:show", "store:open",
   "redeem:run", "limitTest:start", "limitTest:stop", "sleepMode:set", "notifyBonus:set",

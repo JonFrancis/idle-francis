@@ -42,18 +42,26 @@ function render() {
   if (account > config.accounts[platform]) account = config.accounts[platform];
   const s = state();
   if (!s) { $("account").textContent = "Preparando conta…"; $("channel-list").replaceChildren(); return; }
+  const loginInstructions = s.deviceLogin
+    ? `<div class="device-login" role="status"><strong>Concluir login da Twitch</strong><p>No navegador, acesse <span class="activation-url">${escapeHtml(s.deviceLogin.verificationUrl)}</span> e digite este código:</p><code class="device-login-code">${escapeHtml(s.deviceLogin.userCode)}</code><button id="login-cancel">Cancelar login</button></div>`
+    : s.loginStarting
+      ? `<div class="device-login" role="status"><span>Preparando o código de login…</span><button id="login-cancel">Cancelar login</button></div>`
+      : "";
   const targetOptions = [option("Melhor bônus disponível", "", !s.bonusTarget), ...(s.bonusOptions || []).map((item) => {
     const value = typeof item === "string" ? item : item.value || item.key || "";
     const label = typeof item === "string" ? item : item.label || item.name || `${item.kind} · ${item.hours} h · ${item.cost} pts`;
     return option(label, value, s.bonusTarget === value);
   })].join("");
   $("account").innerHTML = `<h2>${s.loggedIn ? `Conectado como ${escapeHtml(s.username || "conta")}` : "Login pendente"}</h2>
-    <div class="row"><button id="login">Entrar</button><button id="logout">Sair da conta</button><button id="refresh">Atualizar</button><span class="muted">${s.channels.filter((c) => c.watching).length} lives acompanhadas · ${s.memoryMB} MiB no aplicativo</span></div>
+    ${s.loginError ? `<p class="login-error" role="alert">${escapeHtml(s.loginError)}</p>` : ""}
+    <div class="row"><button id="login" ${s.loginStarting || s.deviceLogin ? "disabled" : ""}>Entrar</button><button id="logout">Sair da conta</button><button id="refresh">Atualizar</button><span class="muted">${s.channels.filter((c) => c.watching).length} lives acompanhadas · ${s.memoryMB} MiB no aplicativo</span></div>
+    ${loginInstructions}
     <div class="row"><label><input data-setting="farming:set" type="checkbox" ${s.farming ? "checked" : ""}> Acompanhar automaticamente</label><label><input data-setting="rotation:set" type="checkbox" ${s.rotation ? "checked" : ""}> Rodízio</label><label><input data-setting="lowQuality:set" type="checkbox" ${s.lowQuality ? "checked" : ""}> Qualidade baixa</label><label>Lives simultâneas <input id="max-watchers" type="number" min="1" max="30" value="${s.maxWatchers}"></label></div>
     <div class="row"><label>Alvo do rodízio <select id="bonus-target">${targetOptions}</select></label><label><input id="auto-bonus" type="checkbox" ${s.autoBonus?.on ? "checked" : ""}> Resgate automático de bônus</label>${platform === "twitch" ? `<label><input data-setting="autoChest:set" type="checkbox" ${s.autoChest ? "checked" : ""}> Coletar baú automaticamente</label>` : ""}</div>
     <div class="row"><label><input id="auto-redeem" type="checkbox" ${s.redeem?.auto?.on ? "checked" : ""}> Resgatar alvo automaticamente</label><button id="redeem-now">Resgatar alvo agora</button><button id="limit-test">${s.limitTest ? "Parar teste de limite" : "Medir limite de lives"}</button><span class="muted">${s.limitResult ? escapeHtml(JSON.stringify(s.limitResult)) : ""}</span></div>
     <div id="auto-bonus-list"></div>`;
   $("login").onclick = () => run(() => invoke("login:show"));
+  if ($("login-cancel")) $("login-cancel").onclick = () => run(() => invoke("login:cancel"));
   $("logout").onclick = () => run(() => invoke("logout"));
   $("refresh").onclick = () => run(() => invoke("refresh"));
   for (const input of $("account").querySelectorAll("[data-setting]")) input.onchange = (event) => run(() => invoke(input.dataset.setting, event.target.checked));

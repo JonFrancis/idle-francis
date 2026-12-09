@@ -124,13 +124,25 @@ O proprietário confirmou que validou todos os critérios da validação geral e
 
 **Aceite do proprietário — 7 de dezembro:** o proprietário confirmou que o mínimo necessário de Twitch e Kick está atendido. A amostra real do Windows registrou +496 na Twitch (17 canais) e +140 na Kick nos 12 canais visíveis. Os cinco saldos Kick sem leitura final continuam desconhecidos; o proprietário aceitou essa lacuna para o mínimo atual e confirmou que não há observação semanal pendente para fechar o MVP. As issues #7/#8 estão concluídas e não exigem acompanhamento adicional para o aceite atual.
 
-### Login Twitch recusado no Ubuntu — issue #25 — prioridade de 10 de dezembro
+### Login Twitch recusado no Ubuntu — issue #25
 
 **Evidência recebida:** a captura enviada pelo proprietário em 9 de dezembro mostra a tela **Iniciar sessão na Twitch** com o aviso **“O teu navegador não é suportado atualmente. Usa um navegador recomendado ou sabe mais aqui.”** O proprietário esclareceu que o problema acontece somente no Ubuntu.
 
-**Estado:** a causa ainda não foi diagnosticada e nenhuma correção foi aplicada. O escopo desta tarefa é exclusivamente Ubuntu; o fluxo do Windows não será alterado.
+**Diagnóstico controlado — 9 de dezembro:** após o envio do login no Ubuntu, a captura temporária registrou somente que houve um `POST` para `passport.twitch.tv`, o status HTTP **400** e o código numérico **5025**. O detector local confirmou que o aviso de navegador não suportado apareceu em seguida. A captura não guardou caminho da URL, usuário, senha, cookies, cabeçalhos ou conteúdo de resposta. Naquela tentativa diagnóstica, o login ainda não foi concluído.
 
-**Próximo passo:** em 10 de dezembro, reproduzir o aviso no Ubuntu, identificar a causa no navegador/fluxo de login, aplicar uma correção compatível e validar o login real com o proprietário. A validação deve ocorrer sem solicitar senha ou código no chat.
+**Interpretação:** o código público da Twitch já remove o identificador Electron do User-Agent e usa a identificação Chrome do Chromium embutido; isso não evitou o código 5025. A lista oficial de navegadores desktop suportados não inclui Electron. Um relato no [fórum de desenvolvedores da Twitch](https://discuss.dev.twitch.com/t/user-login-flow-https-passport-twitch-tv-integrity-400-with-erc-2025/41026) associa esse código a `integrity failed`; como a captura local não guardou o caminho nem o corpo, não foi possível afirmar qual etapa interna da Twitch respondeu.
+
+**Implementação técnica — 9 de dezembro:** o app `Idle Francis` foi registrado na Twitch sem criar Client Secret. No Linux, o botão de login agora usa o fluxo oficial Device Code no navegador do sistema; o caminho de login do Windows continua igual. O app não solicita escopos de chat, e-mail ou canais. O refresh token fica criptografado pelo GNOME Secret Service, em arquivo privado por conta. O ID público foi configurado em `panel.env` (modo 600) no Ubuntu.
+
+**Implantação — 9 de dezembro:** a release `/home/jonfrancis/idle-francis/releases/twitch-device-login-20261209-01` foi aplicada pelo `scripts/ubuntu/deploy-release.sh`. O script passou 49 testes, typecheck, três cenários de carga e três de encerramento do Electron. `idle-francis.service` ficou ativo e habilitado, `/health` retornou `ready`, o Client ID está no ambiente do processo e o serviço do keyring está ativo. Uma chamada de Device Code à Twitch respondeu HTTP 200; a primeira consulta do token respondeu HTTP 400 `authorization_pending`, como esperado antes de uma autorização. Essa verificação confirma a aceitação do fluxo, não autentica a conta.
+
+**Validação de uso real — 9 de dezembro:** o proprietário concluiu o login pelo código de dispositivo. A conta não apareceu até atualizar a visualização remota; depois da atualização, o proprietário confirmou que ela apareceu conectada no app. Isso confirma que o aviso de navegador incompatível foi contornado e o login real funciona no Ubuntu. Nenhuma senha ou código foi solicitado no chat.
+
+**Resultado e limite:** os critérios da issue #25 para o login foram atendidos, e a issue foi concluída. Esta confirmação cobre a autenticação visível; crédito de pontos, consultas GraphQL privadas e demais recursos Twitch não foram medidos nesta validação.
+
+**Ajuste do Device Code — issue #28 — 9 de dezembro:** depois de confirmar o login, o proprietário relatou que **Abrir Twitch** tentava lançar um navegador que não aparecia corretamente no painel remoto; a tentativa ficava pendente e impedia gerar outro código. O app agora não abre navegador. A janela Twitch e Kick mostra o endereço oficial de ativação e o código, deixa o polling em segundo plano e oferece **Cancelar login** para liberar uma nova tentativa. O fluxo antigo do Windows permanece inalterado.
+
+**Implantação para validação do proprietário:** a release `twitch-device-code-ui-20261209-01` foi implantada pelo script do Ubuntu. Passou 49 testes, typecheck e seis cenários Electron; o serviço está ativo, o endpoint `/health` retorna `ready` e o Client ID está no ambiente. Falta o proprietário confirmar no painel que o código fica visível e que cancelar permite iniciar de novo. A issue #28 permanece aberta até esse teste real.
 
 ### Atualização da lista de canais
 

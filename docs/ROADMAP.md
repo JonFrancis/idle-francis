@@ -34,15 +34,17 @@ Em 7 de dezembro, o proprietário aceitou o risco de sanções das plataformas. 
 
 **Correção em acompanhamento — #26, T18: avisos de bônus e imagem das notificações.** A disponibilidade de bônus não gera mais notificações no pacote Windows atualizado, e os avisos de canal não incluem mais a imagem do Idleterino. A confirmação visual com uma recompensa real ainda está pendente; o registro técnico está em [MVP_VALIDATION.md](MVP_VALIDATION.md).
 
+
 ## Depois do MVP — prioridades por ordem
 
 Com o reboot confirmado e a #9 concluída, estas são as prioridades pós-MVP.
 
-1. **Prioridade de amanhã — 10 de dezembro — login da Twitch no Ubuntu (#25):** a captura mostra a Twitch recusando o navegador na tela de login. O proprietário esclareceu que o problema ocorre somente no Ubuntu. Reproduzir, diagnosticar e corrigir o fluxo, validando o login real; o escopo não inclui mudanças no Windows.
-2. **Concluída — extensões por grupo #12:** um botão **Rotom Sniper** abre o Cockpit da sessão PokéIdle em foco. Os cartões se ajustam sem rolagem horizontal; o seletor individual de modo foi removido e a economia global permanece. O proprietário confirmou o resultado. A implementação e validação estão em [MVP_VALIDATION.md](MVP_VALIDATION.md).
-3. **Concluída — modos econômicos #21:** o ajuste de foco foi implantado no Ubuntu e no pacote Windows; PokéIdle recebe o modo salvo em segundo plano e Grand Line seleciona **Modo Light**. O proprietário confirmou visualmente o comportamento esperado. Valor Idle fica adiado até voltar a ficar online.
-4. **Interface — #22 e #23:** exibir o nível da conta PokéIdle abaixo do nome e estudar uma apresentação melhor para as abas Twitch.
-5. **Exportar/importar estrutura — #13:** manter como melhoria separada das extensões e automações, sem transferir logins ou sessões.
+1. **Concluída — login da Twitch no Ubuntu (#25):** o fluxo Device Code foi implantado em 9 de dezembro, sem alterar o login do Windows. O proprietário confirmou que a conta apareceu conectada no app após atualizar a visualização remota. A implantação passou 49 testes, typecheck e seis cenários Electron; o serviço está saudável. Crédito de pontos e demais recursos Twitch não foram medidos nesta confirmação. Evidências em [MVP_VALIDATION.md](MVP_VALIDATION.md).
+2. **Em validação — exibir código de login Twitch (#28):** a tentativa de abrir o navegador externo foi removida. O painel agora mantém o endereço e o código visíveis, inicia o polling sem bloquear a janela e permite cancelar/recomeçar. A release `twitch-device-code-ui-20261209-01` passou 49 testes, typecheck e seis cenários Electron; serviço saudável. Falta o proprietário testar a exibição e o cancelamento no painel remoto. Evidências em [MVP_VALIDATION.md](MVP_VALIDATION.md).
+3. **Concluída — extensões por grupo #12:** um botão **Rotom Sniper** abre o Cockpit da sessão PokéIdle em foco. Os cartões se ajustam sem rolagem horizontal; o seletor individual de modo foi removido e a economia global permanece. O proprietário confirmou o resultado. A implementação e validação estão em [MVP_VALIDATION.md](MVP_VALIDATION.md).
+4. **Concluída — modos econômicos #21:** o ajuste de foco foi implantado no Ubuntu e no pacote Windows; PokéIdle recebe o modo salvo em segundo plano e Grand Line seleciona **Modo Light**. O proprietário confirmou visualmente o comportamento esperado. Valor Idle fica adiado até voltar a ficar online.
+5. **Interface — #22 e #23:** exibir o nível da conta PokéIdle abaixo do nome e estudar uma apresentação melhor para as abas Twitch.
+6. **Exportar/importar estrutura — #13:** manter como melhoria separada das extensões e automações, sem transferir logins ou sessões.
 
 **Automações nativas — sem prioridade atual (#19):** o Passe diário grátis foi confirmado nas quatro contas; a entrada automática do Grand Line foi confirmada em uso real pelo proprietário em 9 de dezembro; e o proprietário confirmou que já validou a Hunt e está tudo certo. As outras ideias já registradas ficam no backlog, sem prioridade; o proprietário adicionará novas ideias quando quiser.
 

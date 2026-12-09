@@ -6,8 +6,9 @@ module.exports = function createTwitch(ctx) {
 // muda por canal AO VIVO tocando o player real — é isso que conta como "assistindo".
 // Uma conta por vez: o app nunca abre lives com mais de uma conta.
 const {
-  app, BrowserWindow, dialog, ipcMain, session, Tray, Menu, Notification, nativeImage, powerSaveBlocker, powerMonitor, net,
+  app, BrowserWindow, dialog, ipcMain, session, Tray, Menu, Notification, nativeImage, powerSaveBlocker, powerMonitor, net, safeStorage,
 } = require('electron');
+const { randomUUID } = require('crypto');
 const path = require('path');
 const fs = require('fs');
 
@@ -15,7 +16,7 @@ const fs = require('fs');
 
 // Pasta de dados alternativa (testes sem mexer na instalação de verdade).
 
-// A Twitch recusa login de navegadores que ela não conhece: o app se apresenta como o Chrome que ele é.
+// O login oficial usa o fluxo Device Code no navegador do sistema; o app não pede a senha da Twitch.
 
 // Várias contas (até 4): a conta 1 é a de sempre (mesma sessão, arquivo e canais "twitch:..."); as outras
 // têm a sessão, a configuração e os canais delas ("twitch2:...", persist:twitch2, twitch-2.json).
@@ -26,12 +27,16 @@ const ROTULO = CONTA > 1 ? ` (conta ${CONTA})` : '';
 const PARTITION = CONTA > 1 ? `persist:twitch${CONTA}` : 'persist:twitch';
 const TWITCH = 'https://www.twitch.tv';
 const GQL = 'https://gql.twitch.tv/gql';
-const CLIENT_ID = 'kimne78kx3ncx6brgo4mv6wki5h1ko'; // o mesmo do site da Twitch
+const CLIENT_ID = String(process.env.IDLE_FRANCIS_TWITCH_CLIENT_ID || '').trim();
+const OAUTH = 'https://id.twitch.tv/oauth2';
+const OAUTH_SCOPES = '';
+const OAUTH_TOKEN_HEADER = Buffer.from('IFTW1\0', 'ascii');
 const POLL_MS = 60 * 1000;
 const PLAYER_CHECK_MS = 30 * 1000;
 const LOGIN_RE = /^[a-z0-9_]{2,25}$/;
 
 const configPath = () => path.join(app.getPath('userData'), `twitch${SUF}.json`);
+const oauthTokenPath = () => path.join(app.getPath('userData'), 'twitch-auth', `${NS}.enc`);
 const DEFAULT_CONFIG = {
   // Canais oficiais do PokeIdle na Twitch (lista do jogo em 04/11/2026).
   channels: [
@@ -98,6 +103,15 @@ function saveConfig() {
 let mainWin = null;
 let apiWin = null;
 let apiReady = null;
+let oauthRefreshToken = '';
+let oauthAccessToken = '';
+let oauthAccessExpiresAt = 0;
+let oauthStateReady = null;
+let oauthRefreshInProgress = null;
+let deviceLoginInProgress = null;
+let oauthLoginGeneration = 0;
+let deviceLoginInfo = null;
+let deviceLoginError = '';
 const watchers = new Map(); // slug -> BrowserWindow
 const status = new Map();   // slug -> estado do canal
 
@@ -265,7 +279,228 @@ async function cookie(name) {
   const list = await session.fromPartition(PARTITION).cookies.get({ url: TWITCH, name });
   return list[0] ? decodeURIComponent(list[0].value) : '';
 }
-const authToken = () => cookie('auth-token');
+const OAUTH_TOKEN_MAX_BYTES = 16_384;
+const oauthTokenDirectory = () => path.dirname(oauthTokenPath());
+
+async function oauthStorageAvailable() {
+  try {
+    if (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() !== 'gnome_libsecret') return false;
+    return await safeStorage.isAsyncEncryptionAvailable();
+  } catch { return false; }
+}
+
+async function loadOAuthState() {
+  if (oauthStateReady) return oauthStateReady;
+  oauthStateReady = (async () => {
+    if (!await oauthStorageAvailable()) return;
+    let contents;
+    try { contents = fs.readFileSync(oauthTokenPath()); } catch { return; }
+    if (contents.length <= OAUTH_TOKEN_HEADER.length || contents.length > OAUTH_TOKEN_MAX_BYTES
+      || !contents.subarray(0, OAUTH_TOKEN_HEADER.length).equals(OAUTH_TOKEN_HEADER)) return;
+    try {
+      const decrypted = await safeStorage.decryptStringAsync(contents.subarray(OAUTH_TOKEN_HEADER.length));
+      const saved = JSON.parse(decrypted.result);
+      if (saved.version === 1 && typeof saved.refreshToken === 'string' && saved.refreshToken.length >= 16 && saved.refreshToken.length <= 4096) {
+        oauthRefreshToken = saved.refreshToken;
+        if (decrypted.shouldReEncrypt) await saveOAuthRefreshToken(oauthRefreshToken);
+      }
+    } catch { /* Um token ilegível pede uma nova autorização, sem expor seu conteúdo. */ }
+  })();
+  return oauthStateReady;
+}
+
+async function saveOAuthRefreshToken(refreshToken) {
+  if (typeof refreshToken !== 'string' || refreshToken.length < 16 || refreshToken.length > 4096) {
+    throw new Error('A Twitch retornou uma sessão inválida. Tente entrar novamente.');
+  }
+  if (!await oauthStorageAvailable()) throw new Error('O cofre seguro do Ubuntu não está disponível para guardar o login.');
+  const encrypted = await safeStorage.encryptStringAsync(JSON.stringify({ version: 1, refreshToken }));
+  if (!Buffer.isBuffer(encrypted) || encrypted.length === 0) throw new Error('Não foi possível guardar o login com segurança.');
+  const directory = oauthTokenDirectory();
+  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+  if (process.platform !== 'win32') fs.chmodSync(directory, 0o700);
+  const temporary = `${oauthTokenPath()}.${randomUUID()}.tmp`;
+  try {
+    fs.writeFileSync(temporary, Buffer.concat([OAUTH_TOKEN_HEADER, encrypted]), { flag: 'wx', mode: 0o600 });
+    if (process.platform !== 'win32') fs.chmodSync(temporary, 0o600);
+    fs.renameSync(temporary, oauthTokenPath());
+  } catch (error) {
+    try { fs.rmSync(temporary, { force: true }); } catch {}
+    throw error;
+  }
+}
+
+async function deleteOAuthRefreshToken() {
+  oauthRefreshToken = '';
+  oauthAccessToken = '';
+  oauthAccessExpiresAt = 0;
+  try { await fs.promises.rm(oauthTokenPath(), { force: true }); } catch {}
+}
+
+async function fetchOAuthJson(url, options = {}) {
+  const response = await withTimeout(net.fetch(url, options), 15_000);
+  let json = null;
+  try { json = await response.json(); } catch {}
+  return { response, json };
+}
+
+async function validateOAuthToken(token) {
+  const { response, json } = await fetchOAuthJson(`${OAUTH}/validate`, {
+    headers: { Authorization: `OAuth ${token}` },
+  });
+  if (!response.ok || !json || json.client_id !== CLIENT_ID || !Number.isFinite(Number(json.expires_in))) {
+    throw new Error('A Twitch não confirmou o login para este aplicativo. Tente entrar novamente.');
+  }
+  return json;
+}
+
+async function setOAuthCookie(token, expiresAt) {
+  const ses = session.fromPartition(PARTITION);
+  await ses.cookies.set({
+    url: TWITCH, domain: '.twitch.tv', name: 'auth-token', value: token, path: '/', secure: true,
+    httpOnly: false, sameSite: 'no_restriction', expirationDate: Math.ceil(expiresAt / 1000),
+  });
+  await ses.cookies.flushStore();
+}
+
+async function updateOAuthUser(token, validation) {
+  username = validation.login || username;
+  try {
+    const { response, json } = await fetchOAuthJson('https://api.twitch.tv/helix/users', {
+      headers: { Authorization: `Bearer ${token}`, 'Client-Id': CLIENT_ID },
+    });
+    const user = response.ok && json && Array.isArray(json.data) ? json.data[0] : null;
+    if (user) { username = user.display_name || user.login || username; userAvatar = user.profile_image_url || null; }
+  } catch { /* O nome validado continua disponível se a API de perfil estiver temporariamente fora. */ }
+}
+
+async function acceptOAuthToken(tokens) {
+  if (!tokens || typeof tokens.access_token !== 'string' || !Number.isFinite(Number(tokens.expires_in))) {
+    throw new Error('A Twitch retornou uma resposta de login inválida. Tente novamente.');
+  }
+  await saveOAuthRefreshToken(tokens.refresh_token);
+  oauthRefreshToken = tokens.refresh_token;
+  const validation = await validateOAuthToken(tokens.access_token);
+  oauthAccessToken = tokens.access_token;
+  oauthAccessExpiresAt = Date.now() + Math.max(1, Number(tokens.expires_in)) * 1000;
+  await setOAuthCookie(oauthAccessToken, oauthAccessExpiresAt);
+  await updateOAuthUser(oauthAccessToken, validation);
+}
+
+async function refreshOAuthAccessToken() {
+  await loadOAuthState();
+  if (!oauthRefreshToken) return '';
+  if (oauthRefreshInProgress) return oauthRefreshInProgress;
+  const refresh = oauthRefreshToken;
+  const pending = (async () => {
+    const body = new URLSearchParams({ client_id: CLIENT_ID, grant_type: 'refresh_token', refresh_token: refresh }).toString();
+    const { response, json } = await fetchOAuthJson(`${OAUTH}/token`, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body,
+    });
+    if (!response.ok || !json || typeof json.access_token !== 'string' || typeof json.refresh_token !== 'string') {
+      if (response.status === 400 && /invalid refresh token|invalid token/i.test(String(json && json.message || ''))) {
+        await deleteOAuthRefreshToken();
+        try { await session.fromPartition(PARTITION).cookies.remove(TWITCH, 'auth-token'); } catch {}
+        return '';
+      }
+      throw new Error('A sessão da Twitch precisa ser renovada. Tente entrar novamente.');
+    }
+    await saveOAuthRefreshToken(json.refresh_token);
+    oauthRefreshToken = json.refresh_token;
+    const validation = await validateOAuthToken(json.access_token);
+    oauthAccessToken = json.access_token;
+    oauthAccessExpiresAt = Date.now() + Math.max(1, Number(json.expires_in) || Number(validation.expires_in)) * 1000;
+    await setOAuthCookie(oauthAccessToken, oauthAccessExpiresAt);
+    await updateOAuthUser(oauthAccessToken, validation);
+    return oauthAccessToken;
+  })();
+  oauthRefreshInProgress = pending;
+  try { return await pending; }
+  finally { if (oauthRefreshInProgress === pending) oauthRefreshInProgress = null; }
+}
+
+async function authToken() {
+  await loadOAuthState();
+  if (oauthAccessToken && Date.now() < oauthAccessExpiresAt - 60_000) return oauthAccessToken;
+  if (oauthRefreshToken) {
+    try { return await refreshOAuthAccessToken(); }
+    catch (error) {
+      const savedCookie = await cookie('auth-token');
+      if (savedCookie) return savedCookie;
+      throw error;
+    }
+  }
+  return cookie('auth-token');
+}
+
+const delay = (ms) => new Promise((resolve) => { const timer = setTimeout(resolve, ms); timer.unref?.(); });
+
+async function startDeviceOAuthLogin() {
+  const generation = ++oauthLoginGeneration;
+  if (!CLIENT_ID) throw new Error('O Client ID da Twitch ainda não está configurado neste Ubuntu.');
+  if (!await oauthStorageAvailable()) throw new Error('O cofre seguro do Ubuntu não está disponível para guardar o login.');
+  if (generation !== oauthLoginGeneration) return snapshot();
+  await loadOAuthState();
+  if (generation !== oauthLoginGeneration) return snapshot();
+  const requestBody = new URLSearchParams({ client_id: CLIENT_ID, scopes: OAUTH_SCOPES }).toString();
+  const { response: deviceResponse, json: device } = await fetchOAuthJson(`${OAUTH}/device`, {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: requestBody,
+  });
+  if (generation !== oauthLoginGeneration) return snapshot();
+  if (!deviceResponse.ok || !device || typeof device.device_code !== 'string' || typeof device.user_code !== 'string') {
+    throw new Error('Não consegui iniciar o login oficial da Twitch. Tente novamente.');
+  }
+  let verificationUrl;
+  try {
+    const parsed = new URL(device.verification_uri);
+    if (parsed.protocol !== 'https:' || parsed.hostname !== 'www.twitch.tv' || parsed.pathname !== '/activate') throw new Error();
+    verificationUrl = parsed.toString();
+  } catch { throw new Error('A Twitch retornou um endereço de autorização inválido.'); }
+
+  const expiresAt = Date.now() + Math.max(60, Number(device.expires_in) || 1800) * 1000;
+  deviceLoginInfo = { userCode: device.user_code, verificationUrl, expiresAt };
+  deviceLoginError = '';
+  send('status', snapshot());
+  let intervalMs = Math.max(1, Number(device.interval) || 5) * 1000;
+  try {
+    while (Date.now() < expiresAt) {
+      if (generation !== oauthLoginGeneration) return snapshot();
+      await delay(intervalMs);
+      if (generation !== oauthLoginGeneration) return snapshot();
+      const tokenBody = new URLSearchParams({
+        client_id: CLIENT_ID,
+        device_code: device.device_code,
+        grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
+      }).toString();
+      let tokenResponse, tokens;
+      try {
+        ({ response: tokenResponse, json: tokens } = await fetchOAuthJson(`${OAUTH}/token`, {
+          method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: tokenBody,
+        }));
+      } catch {
+        continue; // A rede pode falhar temporariamente enquanto a Twitch aguarda a autorização.
+      }
+      if (generation !== oauthLoginGeneration) return snapshot();
+      if (tokenResponse.ok && tokens && typeof tokens.access_token === 'string') {
+        await acceptOAuthToken(tokens);
+        if (generation !== oauthLoginGeneration) return snapshot();
+        deviceLoginInfo = null;
+        await poll();
+        return snapshot();
+      }
+      const message = String(tokens && tokens.message || '').toLowerCase();
+      if (message === 'authorization_pending') continue;
+      if (message === 'slow_down') { intervalMs += 5000; continue; }
+      if (message === 'access_denied' || message === 'authorization_declined') throw new Error('O login foi cancelado na página da Twitch.');
+      if (message === 'expired_token' || /invalid device code/.test(message)) throw new Error('O código de login expirou. Clique em “Entrar” e tente de novo.');
+      if (tokenResponse.status >= 500 || tokenResponse.status === 429) { intervalMs += 2000; continue; }
+      throw new Error('A Twitch não concluiu o login. Tente novamente.');
+    }
+    throw new Error('O código de login expirou. Clique em “Entrar” e tente de novo.');
+  } finally {
+    if (generation === oauthLoginGeneration) deviceLoginInfo = null;
+  }
+}
 
 // Consulta a API do site da Twitch (GraphQL) de dentro da página twitch.tv, como o próprio site faz.
 async function gql(query) {
@@ -1530,6 +1765,9 @@ function limitTestSnapshot() {
 function snapshot() {
   const now = Date.now();
   return {
+    loginStarting: !!deviceLoginInProgress && !deviceLoginInfo,
+    deviceLogin: deviceLoginInfo ? { userCode: deviceLoginInfo.userCode, verificationUrl: deviceLoginInfo.verificationUrl } : null,
+    loginError: deviceLoginError,
     conta: CONTA, noCelular: celularAtivo(),
     autoBonus: autoSnapshot(),
     redeem: { busy: redeemBusy, queue: redeemQueue.length, auto: { on: false, target: '', ...(config.autoRedeem || {}) }, ultimos: redeemResults.slice(-6).reverse() },
@@ -1763,9 +2001,34 @@ ipcMain.handle(`${NS}:autoRedeem:set`, (_e, o) => {
   return snapshot();
 });
 ipcMain.handle(`${NS}:login:show`, async () => {
-  garantirApi();
-  apiWin.show(); apiWin.focus();
-  await loadApi(`${TWITCH}/login`);
+  if (process.platform !== 'linux') {
+    garantirApi();
+    apiWin.show(); apiWin.focus();
+    await loadApi(`${TWITCH}/login`);
+    return;
+  }
+  if (deviceLoginInProgress) return snapshot();
+  deviceLoginError = '';
+  const pending = startDeviceOAuthLogin();
+  deviceLoginInProgress = pending;
+  void pending.catch((error) => {
+    deviceLoginError = error && error.message ? error.message : 'A Twitch não concluiu o login. Tente novamente.';
+    deviceLoginInfo = null;
+  }).finally(() => {
+    if (deviceLoginInProgress === pending) deviceLoginInProgress = null;
+    send('status', snapshot());
+  });
+  return snapshot();
+});
+ipcMain.handle(`${NS}:login:cancel`, () => {
+  if (deviceLoginInProgress) {
+    oauthLoginGeneration++;
+    deviceLoginInfo = null;
+    deviceLoginError = '';
+    deviceLoginInProgress = null;
+    send('status', snapshot());
+  }
+  return snapshot();
 });
 ipcMain.handle(`${NS}:logout`, async () => {
   const { response } = await dialog.showMessageBox(mainWin, {
@@ -1774,6 +2037,11 @@ ipcMain.handle(`${NS}:logout`, async () => {
     detail: 'Os dados de login salvos no app serão apagados. Para juntar pontos de novo, será preciso entrar outra vez.',
   });
   if (response !== 0) return snapshot();
+  oauthLoginGeneration++;
+  deviceLoginInfo = null;
+  deviceLoginError = '';
+  deviceLoginInProgress = null;
+  await deleteOAuthRefreshToken();
   for (const slug of [...watchers.keys()]) stopWatcher(slug);
   for (const win of storeWindows.values()) if (!win.isDestroyed()) win.close();
   if (ircSend) { try { ircSend.close(); } catch {} ircSend = null; }
@@ -1826,6 +2094,10 @@ function start() {
 function stop() {
   if (!started) return;
   started = false;
+  oauthLoginGeneration++;
+  deviceLoginInfo = null;
+  deviceLoginError = '';
+  deviceLoginInProgress = null;
   while (timers.length) clearInterval(timers.pop());
   redeemQueue.length = 0;
   for (const slug of [...watchers.keys()]) stopWatcher(slug);
