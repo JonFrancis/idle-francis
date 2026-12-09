@@ -25,6 +25,7 @@ export function pokeIdleXpHuntAutomationScript(enabled: boolean): string {
       failedFingerprint: "",
       pending: null,
       lastActionAt: 0,
+      huntChangeBlockedUntil: 0,
       ownsMap: false,
       changedMapMode: false,
       previousMapMode: "",
@@ -173,25 +174,26 @@ export function pokeIdleXpHuntAutomationScript(enabled: boolean): string {
       scheduleRetry(600);
       return false;
     };
-    const markActionSent = (from, to) => {
+    const markActionSent = (from, to, actionKind) => {
       state.pending = {
         ...state.pending,
         from,
         to,
         since: state.pending?.since ?? Date.now(),
         sentAt: Date.now(),
+        actionKind,
+        selectionAttempts: (state.pending?.selectionAttempts ?? 0) + 1,
       };
       state.lastActionAt = Date.now();
-      state.ownsMap = false;
       state.changedMapMode = false;
       state.previousMapMode = "";
-      scheduleRetry(12000);
+      scheduleRetry(actionKind === "row" ? 3500 : 12000);
     };
     const clickHuntAction = (from, to) => {
       const action = document.querySelector("#hunt-analyser .ha-cacar");
       if (!action || action.disabled || action.closest(".hidden") || action.getClientRects().length === 0) return false;
       action.click();
-      markActionSent(from, to);
+      markActionSent(from, to, "analyser");
       return true;
     };
     const chooseHunt = (eu, target) => {
@@ -202,9 +204,9 @@ export function pokeIdleXpHuntAutomationScript(enabled: boolean): string {
         if (!row || row.disabled) return false;
         row.click();
         if (clickHuntAction(eu.huntSlug, target.to)) return true;
-        // On desktop, selecting a list row is the game's own hunt action.
-        restoreMapMode();
-        markActionSent(eu.huntSlug, target.to);
+        // A desktop row click can send hunt.select. If the game rejects it (for example,
+        // during its hunt-change cooldown), the list stays open; keep ownership and retry.
+        markActionSent(eu.huntSlug, target.to, "row");
         return true;
       }
 
@@ -331,13 +333,38 @@ export function pokeIdleXpHuntAutomationScript(enabled: boolean): string {
       if (eu.huntSlug !== pending.from || inSpecialActivity(eu)) { state.pending = null; closeOwnedMap(); return; }
       if (Date.now() - pending.since > 30 * 60 * 1000) { state.pending = null; closeOwnedMap(); return; }
       if (pending.sentAt) {
-        if (Date.now() - pending.sentAt < 12000) { scheduleRetry(12000); return; }
-        state.failedFingerprint = state.lastFingerprint;
-        state.pending = null;
-        closeOwnedMap();
+        const elapsed = Date.now() - pending.sentAt;
+        const mapStillOwned = state.ownsMap && modalIsOpen() && modalIsMap();
+        const retryAfter = pending.actionKind === "row" ? 3500 : 12000;
+        if (elapsed < retryAfter) { scheduleRetry(retryAfter - elapsed); return; }
+        if (mapStillOwned) {
+          if ((pending.selectionAttempts ?? 0) >= 6) {
+            state.pending = null;
+            closeOwnedMap();
+            state.failedFingerprint = "";
+            state.retryEvaluationAfter = Date.now() + 15000;
+            return;
+          }
+          // The map did not close and the game did not change hunts, so the click was rejected
+          // or only selected a row. Let the normal checks run and try the same target again.
+          pending.sentAt = 0;
+          pending.actionKind = "";
+        } else if (elapsed < 12000) {
+          scheduleRetry(12000 - elapsed);
+          return;
+        } else {
+          state.failedFingerprint = state.lastFingerprint;
+          state.pending = null;
+          closeOwnedMap();
+          return;
+        }
+      }
+      if (Date.now() - state.lastActionAt < 3500) {
+        scheduleRetry(3500 - (Date.now() - state.lastActionAt));
         return;
       }
-      if (Date.now() - state.lastActionAt < 12000) { scheduleRetry(12000); return; }
+      const huntChangeWait = state.huntChangeBlockedUntil - Date.now();
+      if (huntChangeWait > 0) { scheduleRetry(Math.min(1000, huntChangeWait + 100)); return; }
       if (!combatIsClear(eu)) { scheduleRetry(750); return; }
 
       if (modalIsOpen() && (!modalIsMap() || !state.ownsMap)) {
@@ -433,12 +460,16 @@ export function pokeIdleXpHuntAutomationScript(enabled: boolean): string {
           return;
         }
         const pending = state.pending;
+        const samePending = pending?.from === latestEu.huntSlug && pending.to === best.slug;
         state.pending = {
           from: latestEu.huntSlug,
           to: best.slug,
           region: best.regiao ?? api.engine.regiaoDoMapa?.(best.hunt) ?? "",
-          since: pending?.from === latestEu.huntSlug ? pending.since : Date.now(),
-          ...(pending?.sentAt && pending.to === best.slug ? { sentAt: pending.sentAt } : {}),
+          since: samePending ? pending.since : Date.now(),
+          ...(samePending ? {
+            selectionAttempts: pending.selectionAttempts ?? 0,
+            ...(pending.sentAt ? { sentAt: pending.sentAt, actionKind: pending.actionKind } : {}),
+          } : {}),
         };
         void attemptSwitch();
       } catch (error) {
@@ -465,6 +496,10 @@ export function pokeIdleXpHuntAutomationScript(enabled: boolean): string {
       state.bound = true;
       state.subscriptions.push(api.on("welcome", () => scheduleEvaluation()));
       state.subscriptions.push(api.on("estado", () => scheduleEvaluation()));
+      state.subscriptions.push(api.on("hunt", (event) => {
+        const blockedUntil = Number(event?.trocaLivreEm);
+        if (Number.isFinite(blockedUntil)) state.huntChangeBlockedUntil = Math.max(state.huntChangeBlockedUntil, blockedUntil);
+      }));
       state.periodicTimer = window.setInterval(() => {
         state.lastFingerprint = "";
         scheduleEvaluation(0);
