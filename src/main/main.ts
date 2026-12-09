@@ -498,6 +498,18 @@ ipcMain.handle("account:set-auto-xp-hunt", async (_event, groupId: unknown, acco
   const updated = await library.setAutoXpHunt(groupId, accountId, enabled);
   return updated;
 });
+ipcMain.handle("account:set-grand-line-auto-enter", async (_event, groupId: unknown, accountId: unknown, enabled: unknown) => {
+  if (typeof groupId !== "string" || typeof accountId !== "string" || typeof enabled !== "boolean") {
+    throw new Error("Selecione uma conta Grand Line e o estado da entrada automática.");
+  }
+  const { group } = findGameAccount(accountId);
+  if (group.id !== groupId || getGameIntegration(group.url)?.id !== "grand-line-idleverse") {
+    throw new Error("A entrada automática só está disponível em contas Grand Line.");
+  }
+  const updated = await library.setAutoGrandLineEnter(groupId, accountId, enabled);
+  gameSessions.setGrandLineAutoEnter(accountId, enabled);
+  return updated;
+});
 ipcMain.handle("account:delete", async (_event, groupId: string, accountId: string) => {
   const { group } = findGameAccount(accountId);
   await runtime.stopSession(accountId);

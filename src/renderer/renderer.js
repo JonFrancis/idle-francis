@@ -161,6 +161,27 @@ function renderAccounts(group) {
     const contents = document.createElement("div");
     contents.className = "account-card-content";
     contents.append(identity);
+    if (group.integration?.id === "grand-line-idleverse") {
+      const control = document.createElement("label");
+      control.className = "account-automation-toggle";
+      control.title = "Quando ativado, clica em Jogar apenas na tela de uma sessão já autenticada.";
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = account.autoGrandLineEnter === true;
+      checkbox.setAttribute("aria-label", `Entrar automaticamente após restaurar ${account.name}`);
+      checkbox.addEventListener("change", () => runAction(async () => {
+        checkbox.disabled = true;
+        try {
+          await window.idleFrancis.setGrandLineAutoEnter(group.id, account.id, checkbox.checked);
+        } finally {
+          await refresh();
+        }
+      }));
+      const label = document.createElement("span");
+      label.textContent = "Entrar automaticamente após restaurar";
+      control.append(checkbox, label);
+      contents.append(control);
+    }
 
     const actions = document.createElement("div");
     actions.className = "account-actions";

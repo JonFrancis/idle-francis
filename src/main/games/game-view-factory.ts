@@ -8,6 +8,7 @@ import { GameExtensionManager, type ExtensionSessionLike } from "./game-extensio
 import { POKEIDLE_HUNT_EXTENSION_ID } from "./extension-catalog.js";
 import { loadGamePage } from "./load-game-page.js";
 import { valorIdleAutoEnterScript } from "./valor-idle-auto-enter.js";
+import { grandLineAutoEnterScript } from "./grand-line-auto-enter.js";
 import { pokeIdlePassClaimScript } from "./pokeidle-pass-automation.js";
 import { pokeIdleXpHuntAutomationScript } from "./pokeidle-xp-hunt-automation.js";
 
@@ -160,6 +161,7 @@ export function createGameViewFactory(
       let pokeIdleBackgroundModeEnabled = false;
       let pokeIdleModeReloadPending = false;
       let grandLineLightModeEnabled = false;
+      let grandLineAutoEnterEnabled = false;
       let pokeIdleXpHuntAutomationEnabled = false;
       let pokeIdleXpHuntAutomationInjected = false;
       const applyPokeIdleMode = () => {
@@ -183,6 +185,11 @@ export function createGameViewFactory(
         grandLineLightModeEnabled = enabled;
         if (!isAlive() || !isGrandLine) return;
         void contents.executeJavaScript(grandLineLightModeScript(enabled)).catch(() => {});
+      };
+      const applyGrandLineAutoEnter = (enabled: boolean) => {
+        grandLineAutoEnterEnabled = enabled;
+        if (!isAlive() || !isGrandLine) return;
+        void contents.executeJavaScript(grandLineAutoEnterScript(enabled)).catch(() => {});
       };
       const resumeValorIdle = () => {
         if (!isAlive() || !isValorIdleUrl(contents.getURL())) return;
@@ -211,6 +218,7 @@ export function createGameViewFactory(
       contents.on("did-finish-load", () => {
         if (grandLineLightModeEnabled) applyGrandLineLightMode(true);
       });
+      contents.on("did-finish-load", () => applyGrandLineAutoEnter(grandLineAutoEnterEnabled));
       contents.on("did-finish-load", resumeValorIdle);
       contents.on("did-finish-load", () => applyPokeIdleXpHuntAutomation(pokeIdleXpHuntAutomationEnabled));
       const group = findGroup?.(groupId);
@@ -250,6 +258,7 @@ export function createGameViewFactory(
           }
         },
         setPokeIdleXpHuntAutomation: (enabled) => applyPokeIdleXpHuntAutomation(enabled),
+        setGrandLineAutoEnter: (enabled) => applyGrandLineAutoEnter(enabled),
         close: () => {
           if (closePromise) return closePromise;
           for (const popup of popups) if (!popup.isDestroyed()) popup.destroy();

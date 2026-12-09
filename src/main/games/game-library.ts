@@ -9,6 +9,7 @@ export interface GameAccount {
   name: string;
   backgroundMode?: PokeIdleMode;
   autoXpHunt?: boolean;
+  autoGrandLineEnter?: boolean;
 }
 
 export interface GameGroup {
@@ -89,6 +90,9 @@ export class GameLibrary {
         group.extensionIds = (group.extensionIds ?? []).filter((extensionId) => !isStoreExtensionForGame(extensionId, "pokeidle"));
         for (const account of group.accounts) delete account.autoXpHunt;
       }
+      if (getGameIntegration(validUrl)?.id !== "grand-line-idleverse") {
+        for (const account of group.accounts) delete account.autoGrandLineEnter;
+      }
       group.name = validName;
       group.url = validUrl;
       return this.#copyGroup(group);
@@ -111,6 +115,7 @@ export class GameLibrary {
         name: requireName(name, "Account name"),
         backgroundMode: "ultra",
         ...(getGameIntegration(group.url)?.id === "pokeidle" ? { autoXpHunt: true } : {}),
+        ...(getGameIntegration(group.url)?.id === "grand-line-idleverse" ? { autoGrandLineEnter: false } : {}),
       };
       group.accounts.push(account);
       return { ...account };
@@ -143,6 +148,19 @@ export class GameLibrary {
       }
       const account = this.#requireAccount(draft, groupId, accountId);
       account.autoXpHunt = enabled;
+      return { ...account };
+    });
+  }
+
+  async setAutoGrandLineEnter(groupId: string, accountId: string, enabled: boolean): Promise<GameAccount> {
+    if (typeof enabled !== "boolean") throw new Error("Grand Line entry automation must be enabled or disabled");
+    return this.#change((draft) => {
+      const group = this.#requireGroup(draft, groupId);
+      if (getGameIntegration(group.url)?.id !== "grand-line-idleverse") {
+        throw new Error("Automatic entry is only available for Grand Line accounts");
+      }
+      const account = this.#requireAccount(draft, groupId, accountId);
+      account.autoGrandLineEnter = enabled;
       return { ...account };
     });
   }
@@ -246,7 +264,8 @@ function isGameGroups(value: unknown): value is GameGroup[] {
         return typeof item.id === "string"
           && typeof item.name === "string"
           && (item.backgroundMode === undefined || isPokeIdleMode(item.backgroundMode))
-          && (item.autoXpHunt === undefined || typeof item.autoXpHunt === "boolean");
+          && (item.autoXpHunt === undefined || typeof item.autoXpHunt === "boolean")
+          && (item.autoGrandLineEnter === undefined || typeof item.autoGrandLineEnter === "boolean");
       });
   });
 }

@@ -12,6 +12,7 @@ export interface GameWindowHandle {
   setBounds(bounds: GameViewBounds): void;
   setGameMode(mode: string): void;
   setPokeIdleXpHuntAutomation?(enabled: boolean): void;
+  setGrandLineAutoEnter?(enabled: boolean): void;
   claimPokeIdlePass?(keepPassOpen: boolean): Promise<PokeIdlePassClaimResult>;
 }
 
@@ -33,7 +34,7 @@ export interface GameSessionState {
 }
 
 export class GameSessionManager {
-  readonly #windows = new Map<string, { groupId: string; isPokeIdle: boolean; handle: GameWindowHandle }>();
+  readonly #windows = new Map<string, { groupId: string; isPokeIdle: boolean; isGrandLine: boolean; handle: GameWindowHandle }>();
   readonly #focusedByGroup = new Map<string, string>();
   readonly #backgroundModes = new Map<string, string>();
   #selectedGroupId: string | null = null;
@@ -52,6 +53,7 @@ export class GameSessionManager {
     const existing = this.#windows.get(account.id);
     if (existing) {
       existing.handle.setPokeIdleXpHuntAutomation?.(account.autoXpHunt !== false);
+      existing.handle.setGrandLineAutoEnter?.(account.autoGrandLineEnter === true);
       this.#focusedByGroup.set(groupId, account.id);
       this.#selectedGroupId = groupId;
       this.#applyVisibility();
@@ -79,8 +81,14 @@ export class GameSessionManager {
       },
     });
     const integrationId = getGameIntegration(url)?.id;
-    this.#windows.set(account.id, { groupId, isPokeIdle: integrationId === "pokeidle", handle: window });
+    this.#windows.set(account.id, {
+      groupId,
+      isPokeIdle: integrationId === "pokeidle",
+      isGrandLine: integrationId === "grand-line-idleverse",
+      handle: window,
+    });
     if (integrationId === "pokeidle") window.setPokeIdleXpHuntAutomation?.(account.autoXpHunt !== false);
+    if (integrationId === "grand-line-idleverse") window.setGrandLineAutoEnter?.(account.autoGrandLineEnter === true);
     const defaultBackgroundMode = integrationId === "grand-line-idleverse"
       ? "light"
       : account.backgroundMode ?? "ultra";
@@ -157,6 +165,11 @@ export class GameSessionManager {
   setBackgroundMode(accountId: string, mode: string): void {
     this.#backgroundModes.set(accountId, mode);
     this.#applyVisibility();
+  }
+
+  setGrandLineAutoEnter(accountId: string, enabled: boolean): void {
+    const entry = this.#windows.get(accountId);
+    if (entry?.isGrandLine) entry.handle.setGrandLineAutoEnter?.(enabled);
   }
 
   updateBounds(bounds: GameViewBounds): void {

@@ -229,7 +229,7 @@ O resultado mostra redução de CPU durante a amostra em segundo plano. Não dem
 
 ### Estado das verificações — atualizado em 7 de dezembro
 
-A lista anterior registrava perguntas abertas em 3 de dezembro. As verificações por componente, a validação geral #11 e o reboot completo do Ubuntu #9 foram concluídos; o proprietário confirma que validou os critérios gerais em Windows e Ubuntu. A observação semanal de Twitch/Kick foi retirada do plano de fechamento. A entrada automática do Grand Line após a restauração permanece como estudo pós-MVP na #19.
+A lista anterior registrava perguntas abertas em 3 de dezembro. As verificações por componente, a validação geral #11 e o reboot completo do Ubuntu #9 foram concluídos; o proprietário confirma que validou os critérios gerais em Windows e Ubuntu. A observação semanal de Twitch/Kick foi retirada do plano de fechamento. A entrada automática do Grand Line, que então permanecia como estudo pós-MVP na #19, foi implementada e implantada em 8 de dezembro; a validação correspondente está registrada abaixo.
 
 ### Isolamento e persistência em Windows e Ubuntu
 
@@ -274,3 +274,13 @@ O teste de foco atualizado confirma que uma conta visível não recebe modo auto
 O deploy Ubuntu ficou pendente enquanto a API mostrava um visualizador conectado. Depois que o proprietário fechou a visualização, implantei `/home/jonfrancis/idle-francis/releases/issue21-focus-only-20261208`. Passaram 43 testes, typecheck e os cenários Electron de carregamento e fechamento; o serviço ficou ativo/habilitado, `/health` retornou `ready`, e `check-panel.py` confirmou HTTPS privado, VNC e retorno ao segundo plano.
 
 **Confirmação do proprietário:** em 8 de dezembro, o proprietário confirmou visualmente que o comportamento esperado da economia está correto. A confirmação não especifica plataforma ou conta e não comprova autenticação, progresso ou medição de desempenho. O pacote Windows e o deploy Ubuntu permanecem registrados acima.
+
+### Entrada automática no Grand Line após restaurar sessão — deploy 8 de dezembro
+
+O usuário autorizou prosseguir ciente do risco dos termos oficiais, que proíbem automação externa não autorizada. Essa aceitação do proprietário foi registrada; não há autorização expressa do operador do jogo. A preferência é por conta e começa desligada em contas existentes sem valor salvo e em contas novas.
+
+Quando ativada, a automação só tenta entrar na origem HTTPS exata `grandline.idleverse.online`, se `sessionStorage` contiver o token restaurado `gla.token`, o formulário `.auth-card` não estiver visível e houver exatamente um botão visível, habilitado e com texto normalizado exatamente igual a **Jogar**. Nunca automatiza login, cadastro, links, **Jogar agora** ou botões ambíguos. A tentativa é limitada a 60 verificações de 500 ms após o carregamento; ao desligar a opção, o temporizador é cancelado.
+
+**Validação técnica:** `npm run typecheck`, `node --check src/renderer/renderer.js`, `git diff --check` e validação de sintaxe/caminho autenticado do script injetado passaram. No Ubuntu, a release `/home/jonfrancis/idle-francis/releases/grand-line-entry-20261208` passou `npm test` (46/46), typecheck, três cenários de carregamento e três de encerramento do Electron. `idle-francis.service` ficou ativo e habilitado, `/health` retornou `ready`, `current` aponta para a release e `check-panel.py` passou. No Windows, o pacote está em `release/grand-line-entry-20261208/Idle Francis-win32-x64/IdleFrancis.exe` e o atalho da Área de Trabalho aponta para ele. Os processos que já estavam abertos continuam usando `release/hunt-xp-retry-20261208` até o encerramento normal e a reabertura do aplicativo.
+
+**Uso real pendente:** ainda falta habilitar a opção em uma conta e confirmar que a sessão restaurada entra no jogo corretamente. A instalação e a saúde do painel não demonstram que o jogo aceitou o clique. A autorização do operador continua sem registro; o proprietário decidiu prosseguir aceitando esse risco.

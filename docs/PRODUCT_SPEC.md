@@ -15,7 +15,7 @@ Aplicativo pessoal para Windows e Ubuntu que organiza jogos idle em grupos, mant
 - A restauração é uma opção global da instalação: ligada, abre todas as contas cadastradas em todos os grupos; desligada, não abre nenhuma automaticamente. A inicialização com o sistema é uma opção separada.
 - Um painel remoto controla somente o Ubuntu, acessível pela rede privada gratuita Tailscale e sem serviço exposto publicamente. No MVP, o celular precisa oferecer ao menos uma tela de consulta do estado das sessões no servidor, sem controle completo; o formato final dessa tela será decidido com o proprietário.
 - PokéIdle: suportar os modos conhecidos do jogo e limitar quatro contas cadastradas localmente. Os termos contam todas as contas da pessoa e impõem limites por rede; a instalação não coordena contas externas nem os dados do Windows e Ubuntu.
-- Grand Line IdleVerse: limitar duas contas cadastradas localmente, agregado entre grupos. Os termos limitam duas contas por pessoa e por IP. Com a economia global ligada, sessões escondidas também selecionam **Modo Light**; o app não automatiza caça, combate, melhorias ou navegação.
+- Grand Line IdleVerse: limitar duas contas cadastradas localmente, agregado entre grupos. Os termos limitam duas contas por pessoa e por IP. Com a economia global ligada, sessões escondidas também selecionam **Modo Light**. A entrada após restauração pode clicar em **Jogar** com ativação individual; não automatiza login ou cadastro.
 
 ## Histórias de usuário do MVP
 
@@ -43,7 +43,7 @@ O MVP foi concluído após o reboot completo registrado na #9 em 7 de dezembro d
 
 1. **Concluída — extensões por grupo #12:** Configurações gerencia extensões por grupo, e um botão **Rotom Sniper** na barra de contas abre o Cockpit para a sessão PokéIdle em foco. A lista não rola horizontalmente, o seletor individual de modo foi removido e a economia global permanece. O proprietário confirmou o resultado em 8 de dezembro.
 2. **Concluída — modos econômicos #21:** PokéIdle e Grand Line foram atualizados; o proprietário confirmou visualmente o comportamento esperado. Valor Idle continua adiado enquanto o jogo estiver offline.
-3. **Fase atual — automações nativas #19:** estudar e implementar ações específicas por jogo dentro do Idle Francis, com ativação própria por conta e respeitando autorização e limites de cada jogo. As ideias da antiga #24 foram consolidadas aqui; não será criada uma extensão do Grand Line para elas.
+3. **Fase atual — automações nativas #19:** o resgate do Passe e a troca de Hunt do PokéIdle foram implantados; a entrada após restaurar a sessão Grand Line também foi implantada com ativação opcional por conta, desligada por padrão. As validações reais da Hunt e da entrada ainda estão pendentes. Atualizações e baús do PokéIdle e bancos, Passe e expedição do Grand Line continuam adiados. As ideias da antiga #24 foram consolidadas aqui; não será criada uma extensão do Grand Line para elas.
 4. **Interface:** mostrar o nível da conta PokéIdle (#22) e estudar o visual das abas Twitch (#23).
 5. **Exportar/importar — #13:** transferir grupos, URLs e nomes sem transferir autenticação.
 
@@ -66,7 +66,7 @@ O MVP foi concluído após o reboot completo registrado na #9 em 7 de dezembro d
 
 ### Grand Line IdleVerse
 
-O proprietário solicitou retomar automaticamente o jogo após restaurar a sessão, clicando em **Jogar** quando essa tela aparecer. A solicitação está na #19; estudar as regras e confirmar autorização para essa ação e prever ativação explícita por conta antes de implementar. A economia global também seleciona **Modo Light** quando a sessão perde o foco; o app não executa ações de jogo.
+Após restaurar uma sessão autenticada, o Idle Francis pode clicar em **Jogar** quando a opção estiver ligada para aquela conta. A implementação, implantada em 8 de dezembro (#19), só age na origem oficial com token restaurado, formulário de autenticação ausente e um único botão visível com o texto exato **Jogar**. A opção começa desligada e nunca automatiza login ou cadastro. O proprietário aceitou o risco dos termos; autorização expressa do operador não está registrada e a confirmação de uso real permanece pendente. A economia global também seleciona **Modo Light** quando a sessão perde o foco.
 
 Também estão na #19: abrir todos os bancos, abrir o Passe e renovar a expedição recolocando o mesmo personagem. Essas ideias ainda precisam de estudo, escopo e confirmação das regras do jogo. Uma notificação de expedição concluída, sem alterar a formação, é uma nova candidata ainda não aprovada.
 

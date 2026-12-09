@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld("idleFrancis", {
     ipcRenderer.invoke("account:rename", groupId, accountId, name),
   setAccountBackgroundMode: (groupId: string, accountId: string, mode: string) =>
     ipcRenderer.invoke("account:set-background-mode", groupId, accountId, mode),
+  setGrandLineAutoEnter: (groupId: string, accountId: string, enabled: boolean) =>
+    ipcRenderer.invoke("account:set-grand-line-auto-enter", groupId, accountId, enabled),
   deleteAccount: (groupId: string, accountId: string) => ipcRenderer.invoke("account:delete", groupId, accountId),
   startAccount: (groupId: string, accountId: string) => ipcRenderer.invoke("account:start", groupId, accountId),
   openChannels: () => ipcRenderer.invoke("channels:open"),
