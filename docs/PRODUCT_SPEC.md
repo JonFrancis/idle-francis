@@ -43,9 +43,10 @@ O MVP foi concluído após o reboot completo registrado na #9 em 7 de dezembro d
 
 1. **Concluída — extensões por grupo #12:** Configurações gerencia extensões por grupo, e um botão **Rotom Sniper** na barra de contas abre o Cockpit para a sessão PokéIdle em foco. A lista não rola horizontalmente, o seletor individual de modo foi removido e a economia global permanece. O proprietário confirmou o resultado em 8 de dezembro.
 2. **Concluída — modos econômicos #21:** PokéIdle e Grand Line foram atualizados; o proprietário confirmou visualmente o comportamento esperado. Valor Idle continua adiado enquanto o jogo estiver offline.
-3. **Fase atual — automações nativas #19:** o resgate do Passe e a troca de Hunt do PokéIdle foram implantados; a entrada após restaurar a sessão Grand Line também foi implantada com ativação opcional por conta, desligada por padrão. As validações reais da Hunt e da entrada ainda estão pendentes. Atualizações e baús do PokéIdle e bancos, Passe e expedição do Grand Line continuam adiados. As ideias da antiga #24 foram consolidadas aqui; não será criada uma extensão do Grand Line para elas.
-4. **Interface:** mostrar o nível da conta PokéIdle (#22) e estudar o visual das abas Twitch (#23).
-5. **Exportar/importar — #13:** transferir grupos, URLs e nomes sem transferir autenticação.
+3. **Interface — #22 e #23:** mostrar o nível da conta PokéIdle e estudar o visual das abas Twitch.
+4. **Exportar/importar — #13:** transferir grupos, URLs e nomes sem transferir autenticação.
+
+**Automações nativas (#19) ficam no backlog, sem prioridade atual.** O Passe diário foi confirmado nas quatro contas e a entrada automática do Grand Line foi confirmada em uso real pelo proprietário em 9 de dezembro. A validação real da troca de Hunt ainda está pendente; as demais ideias já registradas permanecem adiadas. Novas ideias serão incluídas quando o proprietário as trouxer.
 
 ### Coordenação do computador ativo (#20)
 
@@ -61,14 +62,14 @@ O MVP foi concluído após o reboot completo registrado na #9 em 7 de dezembro d
 
 - Resgatar o Passe diário grátis automaticamente às 16h30 de Brasília (`America/Sao_Paulo`) em todas as contas PokéIdle, sem botão ou ajuste de ativação; usar a interface normal e não tocar em VIP, compras ou gemas.
 - **Troca automática da Hunt:** começa ligada por conta PokéIdle e pode ser pausada individualmente por um checkbox compacto, sem rótulo, junto ao botão `/hunt` da Barra Hunt dentro do jogo. Usa o cálculo atual da extensão em modo XP, sem adotar o ranking de ouro ou shiny. Só age em sessões abertas quando a conta tem a Barra Hunt habilitada; espera o botão oficial de saída de combate ficar disponível e usa os controles normais do mapa. Deixa modais abertos pela pessoa intactos. Se a recomendação ou a confirmação da troca falhar, não repete cliques indefinidamente; aguarda uma mudança de estado antes de tentar de novo.
-- Verificar atualizações oficiais no fim de cada dia e mostrar um resumo; horário e local ficam a definir.
-- Estudar abrir os baús que hoje exigem ação manual.
+- Verificar atualizações oficiais no fim de cada dia e mostrar um resumo; horário e local ficam a definir. **A fazer, sem prioridade atual.**
+- Estudar abrir os baús que hoje exigem ação manual. **A fazer, sem prioridade atual.**
 
 ### Grand Line IdleVerse
 
-Após restaurar uma sessão autenticada, o Idle Francis pode clicar em **Jogar** quando a opção estiver ligada para aquela conta. A implementação, implantada em 8 de dezembro (#19), só age na origem oficial com token restaurado, formulário de autenticação ausente e um único botão visível com o texto exato **Jogar**. A opção começa desligada e nunca automatiza login ou cadastro. O proprietário aceitou o risco dos termos; autorização expressa do operador não está registrada e a confirmação de uso real permanece pendente. A economia global também seleciona **Modo Light** quando a sessão perde o foco.
+Após restaurar uma sessão autenticada, o Idle Francis pode clicar em **Jogar** quando a opção estiver ligada para aquela conta. A implementação, implantada em 8 de dezembro (#19), só age na origem oficial com token restaurado, formulário de autenticação ausente e um único controle visível com o texto exato **Jogar**. A opção começa desligada e nunca automatiza login ou cadastro. O proprietário confirmou em uso real que funcionou e aceita o risco dos termos; autorização expressa do operador não está registrada. A economia global também seleciona **Modo Light** quando a sessão perde o foco.
 
-Também estão na #19: abrir todos os bancos, abrir o Passe e renovar a expedição recolocando o mesmo personagem. Essas ideias ainda precisam de estudo, escopo e confirmação das regras do jogo. Uma notificação de expedição concluída, sem alterar a formação, é uma nova candidata ainda não aprovada.
+Também estão na #19, como backlog sem prioridade atual: abrir todos os bancos, abrir o Passe e renovar a expedição recolocando o mesmo personagem. Essas ideias ainda precisam de estudo, escopo e confirmação das regras do jogo. Novas ideias só serão acrescentadas quando o proprietário as trouxer.
 
 ### Valor Idle
 

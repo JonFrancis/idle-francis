@@ -283,7 +283,7 @@ Quando ativada, a automação só tenta entrar na origem HTTPS exata `grandline.
 
 **Validação técnica:** `npm run typecheck`, `node --check src/renderer/renderer.js`, `git diff --check` e validação de sintaxe/caminho autenticado do script injetado passaram. No Ubuntu, a release `/home/jonfrancis/idle-francis/releases/grand-line-entry-20261208` passou `npm test` (46/46), typecheck, três cenários de carregamento e três de encerramento do Electron. `idle-francis.service` ficou ativo e habilitado, `/health` retornou `ready`, `current` aponta para a release e `check-panel.py` passou. No Windows, o pacote está em `release/grand-line-entry-20261208/Idle Francis-win32-x64/IdleFrancis.exe` e o atalho da Área de Trabalho aponta para ele. Os processos que já estavam abertos continuam usando `release/hunt-xp-retry-20261208` até o encerramento normal e a reabertura do aplicativo.
 
-**Uso real pendente:** em 8 de dezembro, o proprietário confirmou por captura que as opções estão marcadas nas duas contas. A sessão mostrada continuava na página inicial pública, antes de entrar no jogo. A instalação e a saúde do painel não demonstram que o jogo aceitou o clique; falta carregar o pacote Windows corrigido e confirmar a entrada automática com uma sessão restaurada. A autorização do operador continua sem registro; o proprietário decidiu prosseguir aceitando esse risco.
+**Estado na captura inicial, antes da correção:** em 8 de dezembro, o proprietário confirmou por captura que as opções estavam marcadas nas duas contas. A sessão mostrada continuava na página inicial pública, antes de entrar no jogo. A instalação e a saúde do painel não demonstravam que o jogo aceitaria o clique. A autorização do operador continua sem registro; o proprietário decidiu prosseguir aceitando esse risco.
 
 #### Correção do clique em Jogar — 8 de dezembro
 
@@ -291,4 +291,8 @@ O teste do proprietário mostrou a página inicial pública do Grand Line com **
 
 **Reprodução e correção:** o teste focado falhou antes da alteração com `expected true, got false` no link interno e passou depois (3/3), cobrindo o link exato, a tela de autenticação e um link externo. `npm run typecheck`, `node --check src/renderer/renderer.js` e `git diff --check` passaram. O deploy Ubuntu `/home/jonfrancis/idle-francis/releases/grand-line-entry-link-20261208` passou 49/49 testes, typecheck e seis cenários Electron; o serviço ficou ativo/habilitado, `/health` retornou `ready`, `current` aponta para a release e `check-panel.py` passou.
 
-O pacote Windows está em `release/grand-line-entry-link-20261208/Idle Francis-win32-x64/IdleFrancis.exe`; os atalhos da Área de Trabalho e do Menu Iniciar apontam para ele. As sessões Windows já abertas continuam na release anterior até serem encerradas e reabertas normalmente. A confirmação real do clique com uma sessão restaurada continua pendente.
+O pacote Windows está em `release/grand-line-entry-link-20261208/Idle Francis-win32-x64/IdleFrancis.exe`; os atalhos da Área de Trabalho e do Menu Iniciar apontam para ele. As sessões Windows já abertas continuam na release anterior até serem encerradas e reabertas normalmente. Naquele momento, a confirmação real do clique com uma sessão restaurada ainda estava pendente.
+
+#### Confirmação de uso real — 9 de dezembro
+
+Depois da correção, o proprietário confirmou no chat que a automação funcionou. Não informou a conta usada nem detalhes adicionais do teste; o registro limita-se à confirmação recebida. O aceite do risco dos termos permanece distinto de qualquer autorização do operador do jogo.
