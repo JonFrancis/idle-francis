@@ -62,15 +62,15 @@ As extensões específicas do Grand Line que estavam na #24 foram incorporadas a
 
 - **Resgate diário gratuito do Passe:** automação nativa do Idle Francis, ligada para todas as contas PokéIdle, sem botão ou ajuste de ativação. Executa às **16h30 de Brasília (`America/Sao_Paulo`)** nas sessões abertas do computador ativo e resgata somente o prêmio grátis pela interface normal. Em 8 de dezembro de 2026, o proprietário confirmou o crédito nas quatro contas.
 - **Troca automática da Hunt:** implantada em 8 de dezembro de 2026. Começa ligada por conta PokéIdle e pode ser pausada individualmente; usa o cálculo de XP da Barra Hunt e a interface normal do mapa, respeitando os bloqueios de combate e de intervalo entre Hunts. A correção visual deixou um único quadrado com `✓` ao lado de `/hunt`. Após um teste revelar que uma seleção recusada deixava o mapa aberto sem nova tentativa, a automação passou a aguardar `trocaLivreEm`, confirmar a mudança e repetir seleções recusadas até seis vezes. A correção está nos pacotes Windows e Ubuntu; a primeira troca real e o controle de pausa continuam pendentes de validação.
-- **Atualizações do jogo:** verificar diariamente no fim do dia se há notas oficiais novas do PokéIdle e mostrar um resumo das mudanças e dos possíveis efeitos no Idle Francis. As atualizações costumam sair perto do meio-dia; horário exato e local do resumo ficam a definir.
-- **Abrir baús:** estudar a abertura automática dos baús que hoje exigem ação manual, identificando tipos, escolhas e condições antes de automatizar.
+- **Atualizações do jogo — A fazer, adiada:** verificar diariamente no fim do dia se há notas oficiais novas do PokéIdle e mostrar um resumo das mudanças e dos possíveis efeitos no Idle Francis. As atualizações costumam sair perto do meio-dia; horário exato e local do resumo ficam a definir. Retomar depois da prioridade atual do Grand Line.
+- **Abrir baús — A fazer, adiada:** estudar a abertura automática dos baús que hoje exigem ação manual, identificando tipos, escolhas e condições antes de automatizar. Retomar depois da prioridade atual do Grand Line.
 
 #### Grand Line IdleVerse
 
-- **Entrada após restaurar a sessão (#19):** o proprietário solicitou retomar automaticamente o jogo, clicando em **Jogar** quando essa tela aparecer. Os termos oficiais proíbem automação externa não autorizada; verificar a autorização para essa ação e prever ativação explícita por conta antes de implementar. A integração atual mantém sessões e usa economia genérica.
-- **Abrir todos os bancos:** estudar a automação da interface e das condições de abertura.
-- **Abrir o Passe:** estudar o fluxo e confirmar se exige escolha, recurso ou gasto.
-- **Renovar a expedição:** retirar o personagem que está na expedição e colocar esse mesmo personagem de volta; definir gatilho e confirmar regras antes de qualquer ação.
+- **Entrada após restaurar a sessão (#19) — aguardando autorização:** o proprietário quer que o Idle Francis clique em **Jogar** quando uma conta já autenticada mostrar a tela de entrada. Os termos oficiais vigentes, versão de 4 de novembro de 2026, proíbem automação externa não autorizada. Antes de implementar, confirmar e registrar autorização expressa do operador. Se autorizada, limitar a ação ao botão exato de entrada em uma sessão autenticada e exigir ativação explícita por conta; nunca automatizar login ou cadastro. A integração atual mantém sessões e usa economia genérica.
+- **Abrir todos os bancos — A fazer, adiado:** estudar a automação da interface e as condições de abertura.
+- **Abrir o Passe — A fazer, adiado:** estudar o fluxo e confirmar se exige escolha, recurso ou gasto.
+- **Renovar a expedição — A fazer, adiada:** retirar o personagem que está na expedição e colocar esse mesmo personagem de volta; definir gatilho e confirmar regras antes de qualquer ação.
 
 As três ideias foram registradas em 8 de dezembro de 2026. Continuam sem estudo, implementação ou validação; todas serão feitas pelo próprio Idle Francis se forem autorizadas e especificadas.
 
