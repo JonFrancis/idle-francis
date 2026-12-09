@@ -32,6 +32,8 @@ O proprietário confirmou que Twitch e Kick fazem parte do MVP e aceitou o míni
 
 Em 7 de dezembro, o proprietário aceitou o risco de sanções das plataformas. Essa decisão não constitui autorização da Twitch ou Kick. As issues #7 e #8 foram concluídas após os registros reais descritos em [MVP_VALIDATION.md](MVP_VALIDATION.md). Não há observação adicional de uma semana pendente para fechar o MVP.
 
+**Correção em acompanhamento — #26, T18: avisos de bônus e imagem das notificações.** A disponibilidade de bônus não gera mais notificações no pacote Windows atualizado, e os avisos de canal não incluem mais a imagem do Idleterino. A confirmação visual com uma recompensa real ainda está pendente; o registro técnico está em [MVP_VALIDATION.md](MVP_VALIDATION.md).
+
 ## Depois do MVP — prioridades por ordem
 
 Com o reboot confirmado e a #9 concluída, estas são as prioridades pós-MVP.

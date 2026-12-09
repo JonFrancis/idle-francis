@@ -1,5 +1,13 @@
 # Validação do MVP de jogos
 
+## Avisos de bônus e imagem das notificações — issue #26 — 9 de dezembro de 2026
+
+**Implementação:** Twitch e Kick deixam `notifyBonus` desligado mesmo quando uma instalação existente ainda salva essa preferência como ligada. O controle IPC também não consegue reativá-la. As notificações de canal que continuarem ativas não definem a imagem do Idleterino.
+
+**Validação técnica:** `node --check` passou nos módulos Twitch e Kick; `npm run package:windows -- --preview=channel-notifications-20261209` compilou e gerou o pacote Windows. O atalho do Menu Iniciar aponta para `release/channel-notifications-20261209/Idle Francis-win32-x64/IdleFrancis.exe`; o pacote anterior foi preservado. Nenhum dado de usuário foi alterado.
+
+**Confirmação de uso real:** pendente. Depois de abrir o pacote atualizado, observar uma recompensa de canal tornar-se resgatável e confirmar que nenhum aviso de bônus aparece. Os avisos restantes ainda precisam de conferência visual para confirmar que não exibem a imagem do Idleterino.
+
 ## Automação nativa — resgate diário do Passe grátis — issue #19 — 8 de dezembro de 2026
 
 **Implementação:** o Idle Francis agenda a execução diária para 16h30 de Brasília (`America/Sao_Paulo`), inclusive no Ubuntu que está configurado em UTC. Não há botão nem preferência por conta: todas as contas PokéIdle são incluídas automaticamente. No computador ativo, a automação usa a interface normal do jogo e clica somente em `#ps-resgatar` quando o botão está disponível e não é VIP. Ela não usa endpoints, não compra, não gasta gemas e deixa intacta uma janela de outro painel aberta pela pessoa. Se abrir o Passe na conta que está em exibição, mantém o painel aberto para que o primeiro teste possa ser observado. Um marcador local por sessão impede nova tentativa no mesmo dia.

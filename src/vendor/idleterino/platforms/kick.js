@@ -40,7 +40,7 @@ const DEFAULT_CONFIG = {
   lowQuality: true,
   rotation: true,
   bonusTarget: '', // '' = automático; ou um pacote da loja: 'xp:1', 'capture:3', 'lure:10'…
-  notifyBonus: true,
+  notifyBonus: false,
   notifyChat: true,  // menções ao seu nome e sorteios no chat
   sleepMode: false,  // "antes de dormir": só aparece para quem ligar
   favorites: [],
@@ -60,7 +60,8 @@ function loadConfig() {
   firstRun = !fs.existsSync(configPath());
   let saved = {};
   try { saved = JSON.parse(fs.readFileSync(configPath(), 'utf8')); } catch {}
-  config = { ...DEFAULT_CONFIG, ...saved };
+  // The Idle Francis owner disabled channel-bonus notifications, including on existing installs.
+  config = { ...DEFAULT_CONFIG, ...saved, notifyBonus: false };
   partnerChannelsInitialized = saved.partnerChannelsVersion === 1 && Array.isArray(saved.partnerChannels);
   // Canais oficiais novos de uma versão nova entram uma vez; os que a pessoa removeu não voltam.
   const seen = new Set(config.seenDefaults || config.channels);
@@ -436,7 +437,7 @@ const liveNotifications = new Set(); // sem referência, o Windows perde o cliqu
 
 function notify(title, body, onClick) {
   if (!Notification.isSupported()) return;
-  const n = new Notification({ title, body, icon: path.join(__dirname, '..', 'build', 'icon.png') });
+  const n = new Notification({ title, body });
   liveNotifications.add(n);
   n.on('click', () => { liveNotifications.delete(n); if (onClick) onClick(); });
   n.on('close', () => liveNotifications.delete(n));
@@ -1337,7 +1338,7 @@ ipcMain.handle(`${NS}:channels:remove`, (_e, slug) => {
   return snapshot();
 });
 ipcMain.handle(`${NS}:farming:set`, (_e, on) => { setFarming(on); return snapshot(); });
-ipcMain.handle(`${NS}:notifyBonus:set`, (_e, on) => { config.notifyBonus = !!on; saveConfig(); return snapshot(); });
+ipcMain.handle(`${NS}:notifyBonus:set`, (_e, _on) => { config.notifyBonus = false; saveConfig(); return snapshot(); });
 ipcMain.handle(`${NS}:notifyChat:set`, (_e, on) => { config.notifyChat = !!on; saveConfig(); return snapshot(); });
 ipcMain.handle(`${NS}:sleepMode:set`, (_e, on) => { config.sleepMode = !!on; saveConfig(); return snapshot(); });
 ipcMain.handle(`${NS}:favorite:toggle`, (_e, slug) => {

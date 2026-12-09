@@ -44,7 +44,7 @@ const DEFAULT_CONFIG = {
   lowQuality: true,
   rotation: true,
   bonusTarget: '', // '' = automático; ou um pacote: 'xp:1', 'xp:3', 'capture:10', 'lure:5'…
-  notifyBonus: true,
+  notifyBonus: false,
   autoChest: true,   // baú de bônus da Twitch: o app clica nele sozinho (pode desligar)
   notifyChest: true, // sem o automático: avisa e a pessoa clica
   notifyChat: true,
@@ -66,7 +66,8 @@ function loadConfig() {
   firstRun = !fs.existsSync(configPath());
   let saved = {};
   try { saved = JSON.parse(fs.readFileSync(configPath(), 'utf8')); } catch {}
-  config = { ...DEFAULT_CONFIG, ...saved };
+  // The Idle Francis owner disabled channel-bonus notifications, including on existing installs.
+  config = { ...DEFAULT_CONFIG, ...saved, notifyBonus: false };
   partnerChannelsInitialized = saved.partnerChannelsVersion === 1 && Array.isArray(saved.partnerChannels);
   // Uma vez (0.3.81): os pacotes do Bônus automático voltam para 1 h nos três (o 3 h do Shiny virava XP no jogo).
   if ((config.autoBonusVersao || 1) < 2) { if (config.autoBonus) config.autoBonus.horas = { xp: 1, capture: 1, lure: 1 }; config.autoBonusVersao = 2; }
@@ -354,7 +355,7 @@ let configDirty = false;
 const liveNotifications = new Set();
 function notify(title, body, onClick) {
   if (!Notification.isSupported()) return;
-  const n = new Notification({ title, body, icon: path.join(__dirname, '..', 'build', 'icon.png') });
+  const n = new Notification({ title, body });
   liveNotifications.add(n);
   n.on('click', () => { liveNotifications.delete(n); if (onClick) onClick(); });
   n.on('close', () => liveNotifications.delete(n));
@@ -1672,7 +1673,7 @@ ipcMain.handle(`${NS}:channels:remove`, (_e, slug) => {
   return snapshot();
 });
 ipcMain.handle(`${NS}:farming:set`, (_e, on) => { setFarming(on); return snapshot(); });
-ipcMain.handle(`${NS}:notifyBonus:set`, (_e, on) => { config.notifyBonus = !!on; saveConfig(); return snapshot(); });
+ipcMain.handle(`${NS}:notifyBonus:set`, (_e, _on) => { config.notifyBonus = false; saveConfig(); return snapshot(); });
 ipcMain.handle(`${NS}:notifyChest:set`, (_e, on) => { config.notifyChest = !!on; saveConfig(); return snapshot(); });
 ipcMain.handle(`${NS}:autoChest:set`, (_e, on) => { config.autoChest = !!on; saveConfig(); if (on) poll(); return snapshot(); });
 ipcMain.handle(`${NS}:notifyChat:set`, (_e, on) => { config.notifyChat = !!on; saveConfig(); return snapshot(); });
