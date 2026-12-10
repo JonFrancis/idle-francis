@@ -7,7 +7,7 @@ export type GrandLineDailyChestClaimResult =
   | `unavailable:no-visible-daily-target${string}`
   | "unavailable:multiple-daily-targets"
   | "unavailable:daily-button-disabled"
-  | "unavailable:cost-or-choice"
+  | `unavailable:cost-or-choice${string}`
   | "unavailable:click-error"
   | "unavailable:button-unchanged"
   | "not-ready"
@@ -121,8 +121,9 @@ export function grandLineDailyChestClaimScript(): string {
       return "unavailable:daily-button-disabled";
     }
     // Skip any chest UI that indicates a cost, currency spend, or a user choice.
-    if (/\\b(custo|comprar|pagar|gastar|chaves?|gemas?|escolher|escolha|selecionar)\\b/.test(context.text)) {
-      return "unavailable:cost-or-choice";
+    const unsafeTerms = context.text.match(/\\b(custo|comprar|pagar|gastar|chaves?|gemas?|escolher|escolha|selecionar)\\b/g) ?? [];
+    if (unsafeTerms.length > 0) {
+      return "unavailable:cost-or-choice:" + [...new Set(unsafeTerms)].join(",");
     }
 
     const label = normalize(button.innerText || button.textContent);
