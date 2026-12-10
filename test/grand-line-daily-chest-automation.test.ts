@@ -57,10 +57,10 @@ function makeButton(label = "ABRIR - DIA 2") {
   return { button, container };
 }
 
-function runClaim(buttons: ChestButton[], containers: ChestContainer[], priorAttempt?: { date: string; label: string }) {
+function runClaim(buttons: ChestButton[], containers: ChestContainer[], priorAttempt?: { date: string; label: string }, bodyText = "") {
   const values = new Map<string, string>();
   if (priorAttempt) values.set("idle-francis:grandline:daily-chest:last-attempt:v1", JSON.stringify(priorAttempt));
-  const body = { innerText: "", textContent: "" };
+  const body = { innerText: bodyText, textContent: bodyText };
   const document = {
     body,
     querySelectorAll: (selector: string) => selector.includes("button") ? buttons : [],
@@ -111,6 +111,13 @@ test("Grand Line chest automation skips other chests, costs, and ambiguous choic
   assert.equal(await ambiguousPage.result, "unavailable:multiple-daily-targets");
   assert.equal(first.button.hidden, false);
   assert.equal(second.button.hidden, false);
+});
+
+test("Grand Line reports visible daily context and related labels when its control is unrecognized", async () => {
+  const unrecognized = makeButton("ABRIR BAÚ");
+  const page = runClaim([unrecognized.button], [unrecognized.container], undefined, "Baú Diário 750 Berries Abrir Baú");
+  assert.equal(await page.result, "unavailable:no-visible-daily-target:daily-text=true:berries-text=true:controls=abrir bau");
+  assert.equal(unrecognized.button.hidden, false);
 });
 
 test("Grand Line chest automation retries an unchanged daily reward after a failed click", async () => {

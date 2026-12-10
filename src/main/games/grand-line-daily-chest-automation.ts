@@ -4,7 +4,7 @@ export type GrandLineDailyChestClaimResult =
   | "claim-sent"
   | "already-claimed"
   | "already-attempted"
-  | "unavailable:no-visible-daily-target"
+  | `unavailable:no-visible-daily-target${string}`
   | "unavailable:multiple-daily-targets"
   | "unavailable:daily-button-disabled"
   | "unavailable:cost-or-choice"
@@ -62,6 +62,22 @@ export function grandLineDailyChestClaimScript(): string {
       }
       return null;
     };
+    const describeMissingTarget = () => {
+      const bodyText = normalize(document.body?.innerText || document.body?.textContent);
+      const labels = [...document.querySelectorAll('button,[role="button"],a[href],[tabindex]')]
+        .filter((element) => rendered(element))
+        .map((element) => normalize(element.innerText || element.textContent))
+        .filter((label) => /abrir|bau|daily|berries?/.test(label))
+        .slice(0, 5)
+        .map((label) => label.slice(0, 80));
+      const hasDailyText = bodyText.includes("bau diario");
+      const hasBerriesText = /\\bberries?\\b/.test(bodyText);
+      if (!hasDailyText && !hasBerriesText) {
+        return "unavailable:no-visible-daily-target";
+      }
+      return "unavailable:no-visible-daily-target:daily-text=" + hasDailyText
+        + ":berries-text=" + hasBerriesText + ":controls=" + (labels.join("|") || "none");
+    };
 
     let previousAttempt;
     try {
@@ -84,7 +100,7 @@ export function grandLineDailyChestClaimScript(): string {
       // The same enabled reward is still visible, so the prior click did not change the UI.
       try { localStorage.removeItem(key); } catch { return "already-attempted"; }
     }
-    if (matches.length === 0) return "unavailable:no-visible-daily-target";
+    if (matches.length === 0) return describeMissingTarget();
     if (matches.length > 1) return "unavailable:multiple-daily-targets";
 
     const { button, context } = matches[0];
