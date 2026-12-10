@@ -222,16 +222,33 @@ export function pokeIdleSummaryScript(): string {
         const sessionMs = durationFromSession(session, clock);
         const now = Date.now();
         const sessionStartedAt = sessionMs == null ? null : Math.round((now - sessionMs) / 10_000) * 10_000;
-        const rawState = document.querySelector("#eco-placar .eco-luz")?.dataset.estado ?? "";
+        const normalizeStatus = (value) => Array.from(String(value ?? "").normalize("NFD"))
+          .filter((character) => {
+            const codePoint = character.codePointAt(0) ?? 0;
+            return codePoint < 0x300 || codePoint > 0x36f;
+          })
+          .join("").trim().toLowerCase();
+        const rawState = normalizeStatus(document.querySelector("#eco-placar .eco-luz")?.dataset.estado)
+          .replaceAll(" ", "").replaceAll("_", "").replaceAll("-", "");
         const gameStatusText = document.querySelector("#eco-placar .eco-estado")?.textContent?.trim() ?? "";
-        const hasRecognizedGameState = ["caindo", "fora", "parado", "cacando"].includes(rawState);
-        const activeHunt = rawState === "cacando" || rawState === "parado"
-          || (!hasRecognizedGameState && Boolean(eu?.huntSlug && !eu.noCentro && !eu.casa?.dentro && !eu.boss?.arena && !eu.mistico && !eu.safari?.dentro && !eu.torre));
-        const huntState = !activeHunt
-          ? rawState === "caindo" ? "disconnected" : "outside"
-          : rawState === "cacando" ? "hunting"
-            : rawState === "parado" ? "idle"
-              : rawState === "caindo" ? "disconnected" : "unknown";
+        const normalizedGameStatusText = normalizeStatus(gameStatusText);
+        const apiHasActiveHunt = Boolean(eu?.huntSlug && !eu.noCentro && !eu.casa?.dentro
+          && !eu.boss?.arena && !eu.mistico && !eu.safari?.dentro && !eu.torre);
+        const statusReportsNoXp = ["sem xp", "sem ganho", "sem ganhar", "sem progresso", "sem experiencia", "parado", "parada", "pausado", "pausada"]
+          .some((signal) => normalizedGameStatusText.includes(signal));
+        const isDisconnected = ["caindo", "disconnected", "offline"].includes(rawState);
+        const isOutside = ["fora", "outside", "semhunt", "nohunt", "semcaca", "nocaca"].includes(rawState);
+        const isIdle = ["parado", "parada", "pausado", "pausada", "idle", "paused"].includes(rawState)
+          || (apiHasActiveHunt && statusReportsNoXp);
+        const isHunting = ["cacando", "hunting", "ativo", "active"].includes(rawState);
+        // The scoreboard's data-estado can be absent or use a different label. When the game API
+        // still identifies an active hunt, use that signal unless the scoreboard explicitly says
+        // that XP has stopped.
+        const huntState = isDisconnected ? "disconnected"
+          : isOutside ? "outside"
+            : isIdle ? "idle"
+              : isHunting || apiHasActiveHunt ? "hunting"
+                : eu ? "outside" : "unknown";
         const statusText = huntState === "hunting" ? "Caçando"
           : huntState === "idle" ? gameStatusText || "Parado; sem ganho recente de XP"
             : huntState === "disconnected" ? gameStatusText || "Conexão do jogo indisponível"
