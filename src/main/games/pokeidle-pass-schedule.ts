@@ -1,5 +1,5 @@
 const TIME_ZONE = "America/Sao_Paulo";
-const RUN_HOUR = 14;
+const RUN_HOUR = 16;
 const RUN_MINUTE = 30;
 
 const timeFormatter = new Intl.DateTimeFormat("en-US", {
