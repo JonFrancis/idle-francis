@@ -1,6 +1,7 @@
 import type { GameAccount } from "./game-library.js";
 import type { PokeIdlePassClaimResult } from "./pokeidle-pass-automation.js";
 import { sanitizePokeIdleSummary, type PokeIdleSummaryPayload } from "./pokeidle-summary.js";
+import { sanitizeGrandLineSummary, type GrandLineSummaryPayload } from "./grand-line-summary.js";
 import { getGameIntegration } from "./integrations.js";
 
 export interface GameWindowHandle {
@@ -41,6 +42,7 @@ export class GameSessionManager {
   readonly #focusedByGroup = new Map<string, string>();
   readonly #backgroundModes = new Map<string, string>();
   readonly #pokeIdleSummaries = new Map<string, PokeIdleSummaryPayload>();
+  readonly #grandLineSummaries = new Map<string, GrandLineSummaryPayload>();
   #selectedGroupId: string | null = null;
   #globalEconomy = true;
   #backgrounded = false;
@@ -76,6 +78,7 @@ export class GameSessionManager {
         this.#windows.delete(account.id);
         this.#backgroundModes.delete(account.id);
         this.#pokeIdleSummaries.delete(account.id);
+        this.#grandLineSummaries.delete(account.id);
         this.onSessionClosed(account.id);
         if (this.#focusedByGroup.get(groupId) === account.id) {
           this.#focusedByGroup.delete(groupId);
@@ -110,6 +113,7 @@ export class GameSessionManager {
     this.#windows.delete(accountId);
     this.#backgroundModes.delete(accountId);
     this.#pokeIdleSummaries.delete(accountId);
+    this.#grandLineSummaries.delete(accountId);
     if (entry && this.#focusedByGroup.get(entry.groupId) === accountId) {
       this.#focusedByGroup.delete(entry.groupId);
       const fallback = [...this.#windows].find(([, candidate]) => candidate.groupId === entry.groupId)?.[0];
@@ -130,6 +134,7 @@ export class GameSessionManager {
     this.#focusedByGroup.clear();
     this.#backgroundModes.clear();
     this.#pokeIdleSummaries.clear();
+    this.#grandLineSummaries.clear();
     this.#selectedGroupId = null;
     for (const entry of entries) void Promise.resolve(entry.handle.close()).catch(() => {});
   }
@@ -155,6 +160,19 @@ export class GameSessionManager {
 
   pokeIdleSummary(accountId: string): PokeIdleSummaryPayload | null {
     return this.#pokeIdleSummaries.get(accountId) ?? null;
+  }
+
+  reportGrandLineSummary(accountId: string, senderWebContentsId: number, value: unknown): boolean {
+    const entry = this.#windows.get(accountId);
+    if (!entry?.isGrandLine || entry.handle.getWebContentsId?.() !== senderWebContentsId) return false;
+    const summary = sanitizeGrandLineSummary(value);
+    if (!summary) return false;
+    this.#grandLineSummaries.set(accountId, summary);
+    return true;
+  }
+
+  grandLineSummary(accountId: string): GrandLineSummaryPayload | null {
+    return this.#grandLineSummaries.get(accountId) ?? null;
   }
 
   async waitUntilLoaded(accountId: string): Promise<void> {

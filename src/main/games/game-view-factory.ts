@@ -12,6 +12,7 @@ import { grandLineAutoEnterScript } from "./grand-line-auto-enter.js";
 import { pokeIdlePassClaimScript } from "./pokeidle-pass-automation.js";
 import { pokeIdleXpHuntAutomationScript } from "./pokeidle-xp-hunt-automation.js";
 import { pokeIdleSummaryScript } from "./pokeidle-summary.js";
+import { grandLineSummaryScript } from "./grand-line-summary.js";
 
 function isPokeIdleUrl(url: string): boolean {
   return getGameIntegration(url)?.id === "pokeidle";
@@ -225,6 +226,10 @@ export function createGameViewFactory(
       contents.on("did-finish-load", () => {
         if (!isAlive() || !isPokeIdleUrl(contents.getURL())) return;
         void contents.executeJavaScript(pokeIdleSummaryScript()).catch(() => {});
+      });
+      contents.on("did-finish-load", () => {
+        if (!isAlive() || !isGrandLine || getGameIntegration(contents.getURL())?.id !== "grand-line-idleverse") return;
+        void contents.executeJavaScript(grandLineSummaryScript()).catch(() => {});
       });
       const group = findGroup?.(groupId);
       const extensionSetup = group && extensionManager

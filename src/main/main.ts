@@ -314,6 +314,11 @@ ipcMain.on("pokeidle:summary", (event, accountId: unknown, summary: unknown) => 
   gameSessions?.reportPokeIdleSummary(accountId, event.sender.id, summary);
 });
 
+ipcMain.on("grandline:summary", (event, accountId: unknown, summary: unknown) => {
+  if (typeof accountId !== "string" || getGameIntegration(event.sender.getURL())?.id !== "grand-line-idleverse") return;
+  gameSessions?.reportGrandLineSummary(accountId, event.sender.id, summary);
+});
+
 ipcMain.handle("library:snapshot", () => {
   const metrics = app.getAppMetrics();
   const bindings = gameSessions.processBindings();
@@ -328,6 +333,7 @@ ipcMain.handle("library:snapshot", () => {
       accountId: session.id,
       memoryMiB: session.status === "stopped" ? 0 : hasMetric ? sumWorkingSetMiB(metrics, [processId]) : null,
       pokeIdleSummary: gameSessions.pokeIdleSummary(session.id),
+      grandLineSummary: gameSessions.grandLineSummary(session.id),
     };
   });
   const groups = library.snapshot().map((group) => {

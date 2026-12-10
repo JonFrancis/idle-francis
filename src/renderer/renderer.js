@@ -170,6 +170,13 @@ function pokeIdleSummaryStatus(session) {
     : "unknown";
 }
 
+function grandLineSummaryStatus(session) {
+  if (!session || session.status === "stopped") return "stopped";
+  if (session?.status !== "running") return "unknown";
+  const state = session.grandLineSummary?.huntState;
+  return state === "hunting" || state === "idle" ? state : "unknown";
+}
+
 function renderPokeIdleAccountSummary(summary, state) {
   if (!summary) {
     const placeholder = state === "stopped" ? "Sessão parada"
@@ -183,6 +190,12 @@ function renderPokeIdleAccountSummary(summary, state) {
       : state === "outside" ? "Sem Hunt"
         : state === "disconnected" ? summary.statusText || "Jogo sem conexão"
           : summary.statusText || "Verificando Hunt…";
+  const activePokemon = summary.activePokemon?.name
+    ? `<span class="pokeidle-active-pokemon" title="${escapeHtml(summary.activePokemon.name)}">
+        ${summary.activePokemon.sprite ? `<img src="${escapeHtml(summary.activePokemon.sprite)}" alt="" />` : ""}
+        <span>${escapeHtml(summary.activePokemon.name)}</span>
+      </span>`
+    : "";
   const best = summary.bestPokemon
     ? `Destaque: ${summary.bestPokemon.shiny ? "✦ " : ""}${escapeHtml(summary.bestPokemon.name)}${summary.bestPokemon.note == null ? "" : ` · nota ${summary.bestPokemon.note.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}`}`
     : "Destaque: nenhuma captura nesta sessão";
@@ -190,11 +203,21 @@ function renderPokeIdleAccountSummary(summary, state) {
     ? summary.rareDrops.map((drop) => `${drop.count}× ${escapeHtml(drop.name)}`).join(" · ")
     : "nenhum drop raro";
   return `<div class="pokeidle-summary" title="${escapeHtml(statusText)}">
-    <span class="pokeidle-summary-line">${escapeHtml(statusText)}</span>
+    <div class="pokeidle-summary-line pokeidle-summary-statusline">
+      <span class="pokeidle-summary-status">${escapeHtml(statusText)}</span>${activePokemon}
+    </div>
     <span class="pokeidle-summary-line">Nv. ${level} · Shiny: ${summary.shiniesSeen} vistos / ${summary.shiniesCaught} capturados</span>
     <span class="pokeidle-summary-line">${best}</span>
     <span class="pokeidle-summary-line">Drops raros: ${rareDrops}</span>
   </div>`;
+}
+
+function renderGrandLineAccountSummary(summary, state) {
+  const level = Number.isSafeInteger(summary?.accountLevel) ? summary.accountLevel : "—";
+  const status = state === "hunting" ? "Caçando"
+    : state === "idle" || state === "stopped" ? "Sem Hunt"
+      : "Verificando";
+  return `<div class="grandline-summary"><span class="grandline-summary-line">Nv. ${level} · ${status}</span></div>`;
 }
 
 function renderHome() {
@@ -238,6 +261,7 @@ function renderHome() {
     const openAccountIds = new Set(runningSessions.map((session) => session.accountId));
     const openCount = group.accounts.filter((account) => openAccountIds.has(account.id)).length;
     const isPokeIdle = group.integration?.id === "pokeidle";
+    const isGrandLine = group.integration?.id === "grand-line-idleverse";
     const huntingCount = isPokeIdle ? group.accounts.filter((account) => {
       const session = sessions.find((item) => item.accountId === account.id);
       return pokeIdleSummaryStatus(session) === "hunting";
@@ -245,6 +269,14 @@ function renderHome() {
     const unknownHuntCount = isPokeIdle ? group.accounts.filter((account) => {
       const session = sessions.find((item) => item.accountId === account.id);
       return session?.status === "running" && pokeIdleSummaryStatus(session) === "unknown";
+    }).length : 0;
+    const grandLineHuntingCount = isGrandLine ? group.accounts.filter((account) => {
+      const session = sessions.find((item) => item.accountId === account.id);
+      return grandLineSummaryStatus(session) === "hunting";
+    }).length : 0;
+    const grandLineUnknownCount = isGrandLine ? group.accounts.filter((account) => {
+      const session = sessions.find((item) => item.accountId === account.id);
+      return grandLineSummaryStatus(session) === "unknown";
     }).length : 0;
     const accountLimit = group.integration?.accountLimit ?? group.accounts.length;
     const ramAvailable = Number.isFinite(group.memoryMiB);
@@ -266,13 +298,19 @@ function renderHome() {
         const failed = session?.status === "failed";
         const pokeIdleState = isPokeIdle ? pokeIdleSummaryStatus(session) : null;
         const pokeIdleSummary = session?.pokeIdleSummary;
+        const grandLineState = isGrandLine ? grandLineSummaryStatus(session) : null;
+        const grandLineSummary = session?.grandLineSummary;
         const statusLabels = { running: "Página aberta", starting: "Abrindo…", stopping: "Fechando…", failed: "Falha ao abrir" };
         const statusLabel = statusLabels[session?.status] || "Sessão parada";
         const slotClass = isPokeIdle
           ? `pokeidle-slot ${pokeIdleState === "hunting" ? "hunt-active" : pokeIdleState === "unknown" ? "hunt-unknown" : "hunt-inactive"}`
+          : isGrandLine
+            ? `grandline-slot ${grandLineState === "hunting" ? "hunt-active" : grandLineState === "unknown" ? "hunt-unknown" : "hunt-inactive"}`
           : running ? "" : failed ? "offline has-error" : "offline";
         const dotColor = isPokeIdle
           ? pokeIdleState === "hunting" ? "bg-[#4ADE80]" : pokeIdleState === "unknown" ? "bg-[#FBBF24]" : "bg-[#F87171]"
+          : isGrandLine
+            ? grandLineState === "hunting" ? "bg-[#4ADE80]" : grandLineState === "unknown" ? "bg-[#FBBF24]" : "bg-[#F87171]"
           : running ? "bg-[#4ADE80]" : failed ? "bg-[#FBBF24]" : "bg-[#5E435C]";
         const accountMemory = session && session.status !== "stopped" ? formatMemoryMiB(session.memoryMiB) : "0 MiB";
         return `<div class="instance-slot ${slotClass} px-2.5 py-1.5 flex items-center justify-between gap-2">
@@ -283,6 +321,8 @@ function renderHome() {
             </div>
             ${isPokeIdle
               ? `<div class="pl-3">${renderPokeIdleAccountSummary(pokeIdleSummary, pokeIdleState)}</div>`
+              : isGrandLine
+                ? `<div class="pl-3">${renderGrandLineAccountSummary(grandLineSummary, grandLineState)}</div>`
               : `<div class="text-[11px] text-[#B69DB3] truncate pl-3">${statusLabel}</div>`}
           </div>
           ${session && session.status !== "stopped" ? `<span class="font-pixel text-[10px] text-[#D8B4D4] shrink-0">${escapeHtml(accountMemory)}</span>` : ""}
@@ -301,8 +341,8 @@ function renderHome() {
             </div>
             <div class="flex items-center gap-3 mt-1 text-xs text-[#B69DB3]">
               <span class="flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-sm ${isPokeIdle ? huntingCount > 0 ? "bg-[#4ADE80]" : unknownHuntCount > 0 ? "bg-[#FBBF24]" : "bg-[#F87171]" : openCount > 0 ? "bg-[#4ADE80]" : "bg-[#7D647A]"}"></span>
-                <strong class="text-[#F6EEF5]">${isPokeIdle ? `${huntingCount}/${group.accounts.length}` : `${openCount}/${accountLimit}`}</strong> ${isPokeIdle ? `contas em Hunt${unknownHuntCount ? ` · ${unknownHuntCount} verificando` : ""}` : "contas com página aberta"}
+                <span class="w-2 h-2 rounded-sm ${isPokeIdle ? huntingCount > 0 ? "bg-[#4ADE80]" : unknownHuntCount > 0 ? "bg-[#FBBF24]" : "bg-[#F87171]" : isGrandLine ? grandLineHuntingCount > 0 ? "bg-[#4ADE80]" : grandLineUnknownCount > 0 ? "bg-[#FBBF24]" : "bg-[#F87171]" : openCount > 0 ? "bg-[#4ADE80]" : "bg-[#7D647A]"}"></span>
+                <strong class="text-[#F6EEF5]">${isPokeIdle ? `${huntingCount}/${group.accounts.length}` : isGrandLine ? `${grandLineHuntingCount}/${group.accounts.length}` : `${openCount}/${accountLimit}`}</strong> ${isPokeIdle ? `contas em Hunt${unknownHuntCount ? ` · ${unknownHuntCount} verificando` : ""}` : isGrandLine ? `contas caçando${grandLineUnknownCount ? ` · ${grandLineUnknownCount} verificando` : ""}` : "contas com página aberta"}
               </span>
               <span class="text-[#5B2953]">|</span>
               <span>${tag}</span>
