@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, safeStorage, session, shell, Tray } from "electron";
 import { execFile } from "node:child_process";
 import type { EventEmitter } from "node:events";
-import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { hostLabel, identifyHost } from "./host-kind.js";
@@ -23,6 +23,7 @@ import { startUbuntuPanel } from "./remote/ubuntu-panel.js";
 import { IdleterinoChannels } from "./channels/idleterino-adapter.js";
 import { sumWorkingSetMiB } from "./process-memory.js";
 import { nextPokeIdlePassRun } from "./games/pokeidle-pass-schedule.js";
+import { POKEIDLE_PASS_MAX_ATTEMPTS, POKEIDLE_PASS_RETRY_DELAY_MS, shouldRetryPokeIdlePassRun } from "./games/pokeidle-pass-retry.js";
 
 const host = identifyHost();
 let runtime: RuntimeCoordinator;
@@ -42,6 +43,8 @@ const rotomCockpitWindows = new Map<string, BrowserWindow>();
 let isQuitting = false;
 let showWindowWhenReady = false;
 let pokeIdlePassTimer: ReturnType<typeof setTimeout> | undefined;
+let pokeIdlePassRunCount = 0;
+let pokeIdlePassStartupCatchUp = true;
 const backgroundLaunch = process.env.IDLE_FRANCIS_BACKGROUND === "1" || process.argv.includes("--background");
 const execFileAsync = promisify(execFile);
 const originalUserAgent = app.userAgentFallback;
@@ -85,30 +88,70 @@ function canStartGameSessions(): boolean {
     : windowsHostControl?.canStartSessions() === true;
 }
 
-function schedulePokeIdlePassAutomation(): void {
+function schedulePokeIdlePassAutomation(retryDelayMs?: number): void {
   if (isQuitting) return;
   if (pokeIdlePassTimer) clearTimeout(pokeIdlePassTimer);
   const now = new Date();
-  const next = nextPokeIdlePassRun(now);
+  const dailyNext = nextPokeIdlePassRun(now);
+  const startupCatchUp = retryDelayMs === undefined
+    && pokeIdlePassStartupCatchUp
+    && dailyNext.getTime() - now.getTime() > 12 * 60 * 60 * 1000;
+  const next = retryDelayMs === undefined
+    ? startupCatchUp ? new Date(now.getTime() + 1000) : dailyNext
+    : new Date(now.getTime() + retryDelayMs);
   pokeIdlePassTimer = setTimeout(() => {
     pokeIdlePassTimer = undefined;
-    void runPokeIdlePassAutomation().catch((error) => {
+    pokeIdlePassStartupCatchUp = false;
+    pokeIdlePassRunCount += 1;
+    void runPokeIdlePassAutomation(pokeIdlePassRunCount).then((results) => {
+      if (shouldRetryPokeIdlePassRun(results) && pokeIdlePassRunCount < POKEIDLE_PASS_MAX_ATTEMPTS) {
+        console.info(`Passe diário PokéIdle: nova tentativa em 5 minutos (${pokeIdlePassRunCount}/${POKEIDLE_PASS_MAX_ATTEMPTS}).`);
+        schedulePokeIdlePassAutomation(POKEIDLE_PASS_RETRY_DELAY_MS);
+        return;
+      }
+      if (shouldRetryPokeIdlePassRun(results)) {
+        console.warn(`Passe diário PokéIdle: limite de ${POKEIDLE_PASS_MAX_ATTEMPTS} tentativas atingido.`);
+      }
+      pokeIdlePassRunCount = 0;
+      schedulePokeIdlePassAutomation();
+    }).catch((error) => {
       console.error("Falha na automação diária do Passe grátis do PokéIdle:", error);
-    }).finally(schedulePokeIdlePassAutomation);
+      if (pokeIdlePassRunCount < POKEIDLE_PASS_MAX_ATTEMPTS) {
+        schedulePokeIdlePassAutomation(POKEIDLE_PASS_RETRY_DELAY_MS);
+      } else {
+        pokeIdlePassRunCount = 0;
+        schedulePokeIdlePassAutomation();
+      }
+    });
   }, next.getTime() - Date.now());
   pokeIdlePassTimer.unref?.();
 }
 
-async function runPokeIdlePassAutomation(): Promise<void> {
+async function logPokeIdlePassAttempt(attempt: number, message: string): Promise<void> {
+  try {
+    await appendFile(
+      join(app.getPath("userData"), "pokeidle-pass-attempts.log"),
+      `${new Date().toISOString()}\tattempt=${attempt}\t${message}\n`,
+      { encoding: "utf8", mode: 0o600 },
+    );
+  } catch (error) {
+    console.error("Não foi possível registrar o resultado do Passe diário:", error);
+  }
+}
+
+async function runPokeIdlePassAutomation(attempt: number): Promise<string[]> {
   const accounts = library.snapshot()
     .filter((group) => getGameIntegration(group.url)?.id === "pokeidle")
     .flatMap((group) => group.accounts.map((account) => ({ group: group.name, ...account })));
   if (!canStartGameSessions()) {
     console.info("Passe diário PokéIdle: execução ignorada neste computador porque ele não é o computador ativo.");
-    return;
+    await logPokeIdlePassAttempt(attempt, "skipped=inactive-host");
+    return [];
   }
 
-  for (const account of accounts) {
+  const results: string[] = [];
+  await logPokeIdlePassAttempt(attempt, `started accounts=${accounts.length}`);
+  for (const [index, account] of accounts.entries()) {
     let result: string;
     try {
       result = await gameSessions.claimPokeIdlePass(account.id);
@@ -116,8 +159,12 @@ async function runPokeIdlePassAutomation(): Promise<void> {
       result = `failed: ${error instanceof Error ? error.message : String(error)}`;
     }
     console.info(`Passe diário PokéIdle · ${account.group} · ${account.name}: ${result}`);
+    await logPokeIdlePassAttempt(attempt, `session=${index + 1} result=${result.split(":")[0]}`);
+    results.push(result);
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
+  await logPokeIdlePassAttempt(attempt, `finished retry=${shouldRetryPokeIdlePassRun(results)}`);
+  return results;
 }
 
 function gameHostActions(): HostControlActions {
