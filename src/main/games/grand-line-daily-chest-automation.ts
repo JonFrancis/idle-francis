@@ -8,15 +8,19 @@ export type GrandLineDailyChestClaimResult =
   | "unavailable:multiple-daily-targets"
   | "unavailable:daily-button-disabled"
   | `unavailable:cost-or-choice${string}`
+  | "unavailable:choice-required"
+  | "unavailable:unexpected-reward"
+  | "unavailable:unexpected-modal-action"
+  | "unavailable:modal-not-opened"
+  | "unavailable:claim-not-confirmed"
   | "unavailable:click-error"
-  | "unavailable:button-unchanged"
   | "not-ready"
   | "not-running"
   | "failed";
 
-/** Finds and claims only the free daily chest shown by the game's regular UI. */
+/** Finds only a free berry reward and completes its chest and collect steps. */
 export function grandLineDailyChestClaimScript(): string {
-  return `(() => {
+  return `(async () => {
     const key = "idle-francis:grandline:daily-chest:last-attempt:v1";
     let today;
     try {
@@ -35,8 +39,13 @@ export function grandLineDailyChestClaimScript(): string {
 
     const normalize = (value) => String(value ?? "").normalize("NFD")
       .replace(/[\\u0300-\\u036f]/g, "").replace(/\\s+/g, " ").trim().toLowerCase();
+    const textOf = (element) => normalize(element?.innerText || element?.textContent || "");
+    const queryAll = (root, selector) => {
+      try { return [...root.querySelectorAll(selector)]; }
+      catch { return []; }
+    };
     const rendered = (element) => {
-      if (!element) return false;
+      if (!element || element.hidden) return false;
       const rect = element.getBoundingClientRect();
       const style = window.getComputedStyle(element);
       return element.getClientRects().length > 0 && rect.width > 0 && rect.height > 0
@@ -44,9 +53,9 @@ export function grandLineDailyChestClaimScript(): string {
     };
     const visible = (element) => rendered(element) && !element.disabled
       && element.getAttribute?.("aria-disabled") !== "true";
-    const isDailyOpenLabel = (element) => /^abrir\\s*[-–—:·]?\\s*dia\\s+\\d{1,2}$/.test(
-      normalize(element.innerText || element.textContent),
-    );
+    const hasClass = (element, className) => String(element?.className?.baseVal ?? element?.className ?? "")
+      .split(/\\s+/).includes(className);
+    const isDailyOpenLabel = (element) => /^abrir\\s*[-–—:·]?\\s*dia\\s+\\d{1,2}$/.test(textOf(element));
     const isSupportedTarget = (element) => {
       if (String(element.tagName ?? "").toUpperCase() !== "A") return true;
       try {
@@ -54,105 +63,147 @@ export function grandLineDailyChestClaimScript(): string {
         return target.origin === window.location.origin && target.pathname.startsWith("/play");
       } catch { return false; }
     };
-    const hasClass = (element, className) => String(element.className?.baseVal ?? element.className ?? "")
-      .split(/\\s+/).includes(className);
-    const dailyChestContext = (button) => {
-      for (let current = button; current && current !== document.body; current = current.parentElement) {
-        if (!visible(current)) continue;
-        if (!hasClass(current, "gla-rota-pe")) continue;
-        const text = normalize(current.innerText || current.textContent);
-        if (text.length > 1000) return null;
-        for (let route = current.parentElement; route && route !== document.body; route = route.parentElement) {
-          if (!visible(route) || !hasClass(route, "gla-rota")) continue;
-          const routeText = normalize(route.innerText || route.textContent);
-          if (routeText.length <= 5000 && /\\bberries?\\b/.test(routeText)) return { current, text };
-          return null;
-        }
-        return null;
+    const waitFor = async (find, checks = 100) => {
+      for (let index = 0; index < checks; index += 1) {
+        const found = find();
+        if (found) return found;
+        await new Promise((resolve) => setTimeout(resolve, 100));
       }
       return null;
     };
-    const summarizeAncestors = (element) => {
-      const path = [];
-      for (let current = element, depth = 0; current && current !== document.body && depth < 5; current = current.parentElement, depth += 1) {
-        const text = normalize(current.innerText || current.textContent);
-        const className = String(current.className?.baseVal ?? current.className ?? "")
-          .split(/\\s+/).filter(Boolean).slice(0, 2).join(".") || "?";
-        const unsafe = [...new Set(text.match(/\\b(custo|comprar|pagar|gastar|chaves?|gemas?|escolher|escolha|selecionar)\\b/g) ?? [])];
-        path.push(String(depth) + ":" + className + ":"
-          + (text.includes("bau diario") ? "d" : "-")
-          + (/\\bberries?\\b/.test(text) ? "b" : "-")
-          + ":" + (unsafe.join(",") || "-"));
-      }
-      return path.join("/") || "none";
-    };
-    const describeMissingTarget = () => {
-      const bodyText = normalize(document.body?.innerText || document.body?.textContent);
-      const labels = [...document.querySelectorAll('button,[role="button"],a[href],[tabindex]')]
-        .filter((element) => rendered(element))
-        .map((element) => normalize(element.innerText || element.textContent))
-        .filter((label) => /abrir|bau|daily|berries?/.test(label))
-        .slice(0, 5)
-        .map((label) => label.slice(0, 80));
-      const contexts = [...document.querySelectorAll('button,[role="button"],a[href],[tabindex]')]
-        .filter((element) => rendered(element) && isDailyOpenLabel(element) && isSupportedTarget(element))
-        .slice(0, 3)
-        .map((element) => {
-          const levels = [];
-          for (let current = element.parentElement, depth = 1; current && current !== document.body && depth <= 4; current = current.parentElement, depth += 1) {
-            const text = normalize(current.innerText || current.textContent);
-            levels.push(String(depth) + ":" + (text.includes("bau diario") ? "d" : "-")
-              + (/\\bberries?\\b/.test(text) ? "b" : "-") + ":" + text.length);
-          }
-          return levels.join("/") || "none";
-        });
-      const hasDailyText = bodyText.includes("bau diario");
-      const hasBerriesText = /\\bberries?\\b/.test(bodyText);
-      if (!hasDailyText && !hasBerriesText) {
-        return "unavailable:no-visible-daily-target";
-      }
-      return "unavailable:no-visible-daily-target:daily-text=" + hasDailyText
-        + ":berries-text=" + hasBerriesText + ":controls=" + (labels.join("|") || "none")
-        + ":contexts=" + (contexts.join(",") || "none");
-    };
+    const unsafeTerms = (value) => [...new Set(
+      textOf({ innerText: value }).match(/\\b(custo|comprar|pagar|gastar|escolher|escolha|selecionar|fragmentos?)\\b/g) ?? [],
+    )];
 
     let previousAttempt;
     try {
       const saved = localStorage.getItem(key);
       previousAttempt = saved ? JSON.parse(saved) : null;
-    }
-    catch { return "not-ready"; }
+    } catch { return "not-ready"; }
 
-    const buttons = [...document.querySelectorAll('button,[role="button"],a[href],[tabindex]')]
-      .filter((element) => rendered(element) && isDailyOpenLabel(element) && isSupportedTarget(element));
-    const matches = buttons.map((button) => ({ button, context: dailyChestContext(button) }))
-      .filter((item) => item.context);
-    if (previousAttempt?.date === today) {
-      if (matches.length !== 1) return "already-attempted";
-      const currentLabel = normalize(matches[0].button.innerText || matches[0].button.textContent);
-      if (currentLabel !== normalize(previousAttempt.label)) return "already-attempted";
-      if (matches[0].button.disabled || matches[0].button.getAttribute?.("aria-disabled") === "true") {
-        return "claim-sent";
+    const visibleModal = () => queryAll(document, ".gla-rota-r").filter(rendered);
+    const modalResult = async (modal, dayNumber) => {
+      const title = queryAll(modal, ".gla-rota-r-titulo").find(rendered);
+      if (!title || !textOf(title).includes("bau do dia")) return "unavailable:unexpected-reward";
+      const unsafeModalTerms = unsafeTerms(modal.innerText || modal.textContent);
+      if (unsafeModalTerms.length > 0) {
+        return "unavailable:cost-or-choice:" + unsafeModalTerms.join(",");
       }
-      // The same enabled reward is still visible, so the prior click did not change the UI.
-      try { localStorage.removeItem(key); } catch { return "already-attempted"; }
+
+      const chestButtons = queryAll(modal, ".gla-rota-r-bau").filter(rendered);
+      if (chestButtons.length > 1) return "unavailable:multiple-daily-targets";
+      const readRewardTiles = () => queryAll(modal, ".gla-rota-r-tile").filter(rendered);
+      let tiles = readRewardTiles();
+      if (tiles.length === 0) {
+        const chest = chestButtons[0];
+        if (!chest) return "unavailable:unexpected-reward";
+        if (!chest.disabled && chest.getAttribute?.("aria-disabled") !== "true") {
+          try { chest.click(); }
+          catch { return "unavailable:click-error"; }
+        }
+        tiles = await waitFor(() => {
+          const current = readRewardTiles();
+          return current.length > 0 ? current : null;
+        });
+      }
+      if (!tiles || tiles.length === 0) return "unavailable:claim-not-confirmed";
+
+      const actionContainers = queryAll(modal, ".gla-rota-r-acoes").filter(rendered);
+      const actions = actionContainers.length === 1
+        ? queryAll(actionContainers[0], ".gla-rota-btn").filter(rendered)
+        : [];
+      const choiceAction = actions.some((action) => hasClass(action, "azul")
+        || /escolher|escolha/.test(textOf(action)));
+      if (choiceAction || tiles.some((tile) => tile.dataset?.k === "fragmentos"
+        || /fragmentos?/.test(textOf(tile)))) return "unavailable:choice-required";
+      if (!tiles.some((tile) => tile.dataset?.k === "berries") || actions.length !== 1) {
+        return "unavailable:unexpected-reward";
+      }
+      const collect = actions[0];
+      if (!/^coletar(?:\\s|$)/.test(textOf(collect))) return "unavailable:unexpected-modal-action";
+
+      try { collect.click(); }
+      catch { return "unavailable:click-error"; }
+      const completed = await waitFor(() => {
+        const stillOpen = visibleModal().some((item) => item === modal);
+        const routeClaimed = queryAll(document, ".gla-rota-d").some((item) =>
+          String(item.dataset?.d ?? "") === String(dayNumber ?? "") && hasClass(item, "resgatado"));
+        const footerClaimed = queryAll(document, ".gla-rota-pe-in")
+          .flatMap((footer) => queryAll(footer, ".gla-rota-btn"))
+          .some((button) => /coletad|resgatad/.test(textOf(button)));
+        return !stillOpen && (routeClaimed || footerClaimed);
+      });
+      return completed ? "claimed" : "unavailable:claim-not-confirmed";
+    };
+
+    const openModals = visibleModal();
+    if (openModals.length > 1) return "unavailable:multiple-daily-targets";
+    if (openModals.length === 1) {
+      const dayFromMarker = String(previousAttempt?.label ?? "").match(/\\d{1,2}$/)?.[0];
+      const currentDay = queryAll(document, ".gla-rota-d").find((item) => hasClass(item, "hoje"));
+      return modalResult(openModals[0], dayFromMarker ?? currentDay?.dataset?.d);
     }
-    if (matches.length === 0) return describeMissingTarget();
+
+    const buttonSelector = 'button,[role="button"],a[href],[tabindex]';
+    const dailyButtons = queryAll(document, buttonSelector)
+      .filter((element) => rendered(element) && isDailyOpenLabel(element) && isSupportedTarget(element));
+    const routeContext = (button) => {
+      for (let current = button.parentElement; current && current !== document.body; current = current.parentElement) {
+        if (!hasClass(current, "gla-rota")) continue;
+        if (!rendered(current)) return null;
+        const descriptions = queryAll(current, ".gla-rota-texto").filter(rendered);
+        if (descriptions.length !== 1) return null;
+        const rewardText = textOf(descriptions[0]);
+        if (rewardText.length > 1000) return null;
+        return { route: current, rewardText };
+      }
+      return null;
+    };
+    const matches = dailyButtons.map((button) => ({ button, context: routeContext(button) }));
+    if (matches.length === 0) {
+      const bodyText = textOf(document.body?.innerText || document.body?.textContent);
+      const labels = queryAll(document, buttonSelector)
+        .filter(rendered)
+        .map(textOf)
+        .filter((label) => /abrir|bau|daily|berries/.test(label))
+        .slice(0, 5)
+        .map((label) => label.slice(0, 80));
+      const parents = dailyButtons.slice(0, 2).map((button) => {
+        const path = [];
+        for (let current = button, depth = 0; current && current !== document.body && depth < 5;
+          current = current.parentElement, depth += 1) {
+          const className = String(current.className?.baseVal ?? current.className ?? "")
+            .split(/\\s+/).filter(Boolean).slice(0, 2).join(".") || "?";
+          path.push(String(depth) + ":" + className + ":" + textOf(current).slice(0, 60));
+        }
+        return path.join("/");
+      });
+      if (bodyText.includes("coletado") || queryAll(document, ".gla-rota-d")
+        .some((item) => hasClass(item, "resgatado") && hasClass(item, "hoje"))) return "already-claimed";
+      if (!bodyText.includes("bau") && !/\\bberries?\\b/.test(bodyText)) return "unavailable:no-visible-daily-target";
+      return "unavailable:no-visible-daily-target:daily-text=" + bodyText.includes("bau")
+        + ":berries-text=" + /\\bberries?\\b/.test(bodyText) + ":controls=" + (labels.join("|") || "none")
+        + ":contexts=" + (parents.join(",") || "none");
+    }
     if (matches.length > 1) return "unavailable:multiple-daily-targets";
 
     const { button, context } = matches[0];
+    if (!context) return "unavailable:no-visible-daily-target";
+    const terms = unsafeTerms(context.rewardText);
+    if (terms.length > 0) return "unavailable:cost-or-choice:" + terms.join(",");
+    if (!/\\bberries?\\b/.test(context.rewardText)) return "unavailable:unexpected-reward";
     if (button.disabled || button.getAttribute?.("aria-disabled") === "true") {
       return "unavailable:daily-button-disabled";
     }
-    // Skip any chest UI that indicates a cost, currency spend, or a user choice.
-    const unsafeTerms = context.text.match(/\\b(custo|comprar|pagar|gastar|chaves?|gemas?|escolher|escolha|selecionar)\\b/g) ?? [];
-    if (unsafeTerms.length > 0) {
-      return "unavailable:cost-or-choice:" + [...new Set(unsafeTerms)].join(",")
-        + ":ancestors=" + summarizeAncestors(button);
-    }
 
-    const label = normalize(button.innerText || button.textContent);
-    try { localStorage.setItem(key, JSON.stringify({ date: today, label })); }
+    const label = textOf(button);
+    const dayNumber = label.match(/\\d{1,2}$/)?.[0];
+    if (previousAttempt?.date === today) {
+      if (label !== normalize(previousAttempt.label)) return "already-attempted";
+      // A visible chest modal was handled above. If the same button remains, retry once.
+      try { localStorage.removeItem(key); } catch { return "already-attempted"; }
+    }
+    try { localStorage.setItem(key, JSON.stringify({ date: today, label, phase: "opening-chest" })); }
     catch { return "not-ready"; }
     try { button.click(); }
     catch {
@@ -160,16 +211,15 @@ export function grandLineDailyChestClaimScript(): string {
       return "unavailable:click-error";
     }
 
-    return new Promise((resolve) => setTimeout(() => {
-      const stillOpen = visible(button) && isDailyOpenLabel(button) && dailyChestContext(button);
-      if (!stillOpen) { resolve("claimed"); return; }
-      if (button.disabled || button.getAttribute?.("aria-disabled") === "true") {
-        resolve("claim-sent");
-        return;
-      }
-      // The UI did not change, so permit a later bounded retry.
-      try { localStorage.removeItem(key); } catch { /* A repeat is still blocked by the game per day. */ }
-      resolve("unavailable:button-unchanged");
-    }, 3000));
+    const modal = await waitFor(() => {
+      const current = visibleModal();
+      return current.length === 1 ? current[0] : null;
+    }, 80);
+    if (modal) return modalResult(modal, dayNumber);
+    if (visible(button) && isDailyOpenLabel(button)) {
+      try { localStorage.removeItem(key); } catch { /* The daily game state still limits duplicate claims. */ }
+      return "unavailable:button-unchanged";
+    }
+    return "unavailable:modal-not-opened";
   })()`;
 }

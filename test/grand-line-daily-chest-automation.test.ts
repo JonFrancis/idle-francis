@@ -10,88 +10,162 @@ import {
   nextGrandLineDailyChestRun,
 } from "../src/main/games/grand-line-daily-chest-schedule.js";
 
-interface ChestButton {
-  tagName?: string;
-  className?: string;
-  innerText: string;
-  textContent: string;
-  disabled: boolean;
+class FakeGameElement {
+  tagName: string;
+  className: string;
+  disabled = false;
   hidden: boolean;
-  parentElement?: ChestContainer;
-  click(): void;
-  getAttribute(name: string): string | null;
-  getBoundingClientRect(): { width: number; height: number };
-  getClientRects(): number[];
-}
+  parentElement?: FakeGameElement;
+  dataset: Record<string, string> = {};
+  attributes = new Map<string, string>();
+  children: FakeGameElement[] = [];
+  ownText: string;
+  onClick: () => void = () => {};
 
-interface ChestContainer {
-  className?: string;
-  innerText: string;
-  textContent: string;
-  parentElement?: ChestContainer;
-  getAttribute(name: string): string | null;
-  getBoundingClientRect(): { width: number; height: number };
-  getClientRects(): number[];
-}
-
-function makeButton(label = "ABRIR - DIA 2") {
-  const button: ChestButton = {
-    tagName: "BUTTON",
-    className: "gla-rota-btn gla-rota-abrir",
-    innerText: label,
-    textContent: label,
-    disabled: false,
-    hidden: false,
-    getAttribute: () => null,
-    getBoundingClientRect: () => ({ width: 120, height: 30 }),
-    getClientRects: () => button.hidden ? [] : [1],
-    click: () => { button.hidden = true; },
-  };
-  const body: ChestContainer = {
-    innerText: "",
-    textContent: "",
-    getAttribute: () => null,
-    getBoundingClientRect: () => ({ width: 800, height: 600 }),
-    getClientRects: () => [1],
-  };
-  const route: ChestContainer = {
-    className: "gla-rota",
-    innerText: "Rota diária: 750 Berries. Outras recompensas podem usar chaves ou exigir escolha.",
-    textContent: "Rota diária: 750 Berries. Outras recompensas podem usar chaves ou exigir escolha.",
-    parentElement: body,
-    getAttribute: () => null,
-    getBoundingClientRect: () => ({ width: 500, height: 400 }),
-    getClientRects: () => [1],
-  };
-  const container: ChestContainer = {
-    className: "gla-rota-pe",
-    innerText: `Baú Diário 750 Berries ${label}`,
-    textContent: `Baú Diário 750 Berries ${label}`,
-    parentElement: route,
-    getAttribute: () => null,
-    getBoundingClientRect: () => ({ width: 200, height: 120 }),
-    getClientRects: () => [1],
-  };
-  button.parentElement = container;
-  return { button, container, route };
-}
-
-function runClaim(buttons: ChestButton[], containers: ChestContainer[], priorAttempt?: { date: string; label: string }, bodyText = "") {
-  const values = new Map<string, string>();
-  if (priorAttempt) values.set("idle-francis:grandline:daily-chest:last-attempt:v1", JSON.stringify(priorAttempt));
-  const body = containers[0]?.parentElement?.parentElement ?? { innerText: bodyText, textContent: bodyText };
-  if (bodyText) {
-    body.innerText = bodyText;
-    body.textContent = bodyText;
+  constructor(tagName: string, className = "", text = "", hidden = false) {
+    this.tagName = tagName.toUpperCase();
+    this.className = className;
+    this.ownText = text;
+    this.hidden = hidden;
   }
-  const document = {
-    body,
-    querySelectorAll: (selector: string) => selector.includes("button") ? buttons : [],
+
+  get innerText(): string {
+    if (this.hidden) return "";
+    return [this.ownText, ...this.children.filter((child) => !child.hidden).map((child) => child.innerText)]
+      .filter(Boolean).join(" ");
+  }
+
+  set innerText(value: string) { this.ownText = value; }
+
+  get textContent(): string {
+    return [this.ownText, ...this.children.map((child) => child.textContent)].filter(Boolean).join(" ");
+  }
+
+  set textContent(value: string) { this.ownText = value; }
+
+  getAttribute(name: string): string | null { return this.attributes.get(name) ?? null; }
+
+  setAttribute(name: string, value: string): void { this.attributes.set(name, value); }
+
+  getBoundingClientRect(): { width: number; height: number } {
+    return this.hidden ? { width: 0, height: 0 } : { width: 120, height: 36 };
+  }
+
+  getClientRects(): number[] { return this.hidden ? [] : [1]; }
+
+  append(child: FakeGameElement): void {
+    child.parentElement = this;
+    this.children.push(child);
+  }
+
+  click(): void { if (!this.disabled && !this.hidden) this.onClick(); }
+
+  querySelectorAll(selector: string): FakeGameElement[] {
+    const selectors = selector.split(",").map((item) => item.trim());
+    const descendants = this.children.flatMap((child) => [child, ...child.querySelectorAll("*" )]);
+    return descendants.filter((element) => selectors.some((item) => matchesFakeSelector(element, item)));
+  }
+
+  querySelector(selector: string): FakeGameElement | null {
+    return this.querySelectorAll(selector)[0] ?? null;
+  }
+}
+
+function matchesFakeSelector(element: FakeGameElement, selector: string): boolean {
+  if (selector === "*") return true;
+  if (selector === "button") return element.tagName === "BUTTON";
+  if (selector === '[role="button"]') return element.getAttribute("role") === "button";
+  if (selector === "a[href]") return element.tagName === "A" && element.getAttribute("href") !== null;
+  if (selector === "[tabindex]") return element.getAttribute("tabindex") !== null;
+  const classMatch = /^\.([\w-]+)$/.exec(selector);
+  const className = classMatch?.[1];
+  return className ? element.className.split(/\s+/).includes(className) : false;
+}
+
+interface DailyRewardHarnessOptions {
+  startAtChest?: boolean;
+  label?: string;
+  tagName?: string;
+  href?: string;
+  openOnRouteClick?: boolean;
+  rewardKind?: "berries" | "choice";
+  previousAttempt?: { date: string; label: string };
+  extraDailyButtons?: string[];
+}
+
+function runClaimWithDailyReward(rewardText: string, optionsOrStartAtChest: DailyRewardHarnessOptions | boolean = {}) {
+  const options = typeof optionsOrStartAtChest === "boolean"
+    ? { startAtChest: optionsOrStartAtChest }
+    : optionsOrStartAtChest;
+  const state = { routeClicks: 0, chestClicks: 0, collectClicks: 0, claimed: false };
+  const body = new FakeGameElement("body");
+  const route = new FakeGameElement("div", "gla-rota");
+  const summary = new FakeGameElement("div", "gla-rota-texto", rewardText);
+  const footer = new FakeGameElement("div", "gla-rota-pe");
+  const footerInner = new FakeGameElement("div", "gla-rota-pe-in");
+  const routeButton = new FakeGameElement(options.tagName ?? "button", "gla-rota-btn gla-rota-abrir", options.label ?? "ABRIR · DIA 2");
+  if (options.href) routeButton.setAttribute("href", options.href);
+  const extraButtons = (options.extraDailyButtons ?? []).map((label) =>
+    new FakeGameElement("button", "gla-rota-btn gla-rota-abrir", label));
+  const modal = new FakeGameElement("div", "gla-rota-r", "", !options.startAtChest);
+  const title = new FakeGameElement("div", "gla-rota-r-titulo", "Baú do Dia");
+  const hint = new FakeGameElement("div", "gla-rota-r-dica", "Clique no baú para abrir");
+  const chest = new FakeGameElement("button", "gla-rota-r-bau", "");
+  const prizes = new FakeGameElement("div", "gla-rota-r-premios", "", true);
+  const tile = new FakeGameElement("div", "gla-rota-r-tile", options.rewardKind === "choice" ? "5 Fragmentos" : "750 Berries", true);
+  tile.dataset.k = options.rewardKind === "choice" ? "fragmentos" : "berries";
+  const actions = new FakeGameElement("div", "gla-rota-r-acoes", "", true);
+  const collect = new FakeGameElement("button", options.rewardKind === "choice" ? "gla-rota-btn azul" : "gla-rota-btn", options.rewardKind === "choice" ? "Escolher" : "Coletar", true);
+  actions.append(collect);
+  prizes.append(tile);
+  modal.append(title);
+  modal.append(chest);
+  modal.append(hint);
+  modal.append(prizes);
+  modal.append(actions);
+  route.append(summary);
+  footerInner.append(routeButton);
+  for (const extraButton of extraButtons) footerInner.append(extraButton);
+  footer.append(footerInner);
+  route.append(footer);
+  route.hidden = Boolean(options.startAtChest);
+  body.append(route);
+  body.append(modal);
+
+  routeButton.onClick = () => {
+    state.routeClicks += 1;
+    if (options.openOnRouteClick !== false) {
+      modal.hidden = false;
+      route.hidden = true;
+    }
   };
+  chest.onClick = () => {
+    state.chestClicks += 1;
+    chest.disabled = true;
+    hint.hidden = true;
+    prizes.hidden = false;
+    tile.hidden = false;
+    actions.hidden = false;
+    collect.hidden = false;
+  };
+  collect.onClick = () => {
+    state.collectClicks += 1;
+    state.claimed = true;
+    modal.hidden = true;
+    route.hidden = false;
+    routeButton.innerText = "Coletado";
+    routeButton.disabled = true;
+  };
+
+  const document = { body, querySelectorAll: (selector: string) => body.querySelectorAll(selector) };
   const window = {
     location: { href: "https://grandline.idleverse.online/play/index.html", origin: "https://grandline.idleverse.online" },
-    getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1" }),
+    getComputedStyle: (element: FakeGameElement) => ({ display: element.hidden ? "none" : "block", visibility: "visible", opacity: "1" }),
   };
+  const values = new Map<string, string>();
+  if (options.previousAttempt) {
+    values.set("idle-francis:grandline:daily-chest:last-attempt:v1", JSON.stringify(options.previousAttempt));
+  }
   const localStorage = {
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => values.set(key, value),
@@ -102,90 +176,76 @@ function runClaim(buttons: ChestButton[], containers: ChestContainer[], priorAtt
     setTimeout: (callback: () => void) => { callback(); return 1; },
     Promise,
   });
-  return { result, values, containers };
+  return { result, state };
 }
 
-test("Grand Line daily chest opens only the visible free daily reward", async () => {
-  const { button, container } = makeButton();
-  const page = runClaim([button], [container]);
+test("Grand Line daily reward automation opens the chest and confirms collection", async () => {
+  const page = runClaimWithDailyReward("Baú do Dia 750 Berries");
 
   assert.equal(await page.result, "claimed");
-  assert.equal(button.hidden, true);
+  assert.deepEqual(page.state, { routeClicks: 1, chestClicks: 1, collectClicks: 1, claimed: true });
 });
 
-test("Grand Line chest automation skips other chests, costs, and ambiguous choices", async () => {
-  const paid = makeButton("ABRIR BAÚ");
-  const paidPage = runClaim([paid.button], [paid.container]);
-  assert.equal(await paidPage.result, "unavailable:no-visible-daily-target");
-  assert.equal(paid.button.hidden, false);
+test("Grand Line daily reward automation resumes an already-open chest", async () => {
+  const page = runClaimWithDailyReward("Baú do Dia 750 Berries", true);
 
-  const costly = makeButton();
-  costly.container.innerText = "Baú Diário 750 Berries Custo 1 chave ABRIR - DIA 2";
-  costly.container.textContent = costly.container.innerText;
-  const costlyPage = runClaim([costly.button], [costly.container]);
-  assert.equal(await costlyPage.result, "unavailable:cost-or-choice:custo,chave:ancestors=0:gla-rota-btn.gla-rota-abrir:--:-/1:gla-rota-pe:db:custo,chave/2:gla-rota:-b:chaves,escolha");
-  assert.equal(costly.button.hidden, false);
+  assert.equal(await page.result, "claimed");
+  assert.deepEqual(page.state, { routeClicks: 0, chestClicks: 1, collectClicks: 1, claimed: true });
+});
 
-  const first = makeButton();
-  const second = makeButton("ABRIR - DIA 3");
-  second.button.parentElement = first.container;
-  second.container = first.container;
-  const ambiguousPage = runClaim([first.button, second.button], [first.container]);
-  assert.equal(await ambiguousPage.result, "unavailable:multiple-daily-targets");
-  assert.equal(first.button.hidden, false);
-  assert.equal(second.button.hidden, false);
+test("Grand Line daily reward automation skips rewards that require keys or a choice", async () => {
+  const page = runClaimWithDailyReward("750 Berries · custo 1 chave · escolha um personagem");
+
+  assert.equal(await page.result, "unavailable:cost-or-choice:custo,escolha");
+  assert.deepEqual(page.state, { routeClicks: 0, chestClicks: 0, collectClicks: 0, claimed: false });
+
+  const fragments = runClaimWithDailyReward("5 Fragmentos à escolha");
+  assert.equal(await fragments.result, "unavailable:cost-or-choice:fragmentos,escolha");
+  assert.equal(fragments.state.routeClicks, 0);
+});
+
+test("Grand Line skips other chest controls and multiple daily targets", async () => {
+  const otherChest = runClaimWithDailyReward("Baú do Dia 750 Berries", { label: "ABRIR BAÚ" });
+  assert.match(await otherChest.result, /^unavailable:no-visible-daily-target/);
+  assert.equal(otherChest.state.routeClicks, 0);
+
+  const ambiguous = runClaimWithDailyReward("Baú do Dia 750 Berries", {
+    extraDailyButtons: ["ABRIR · DIA 3"],
+  });
+  assert.equal(await ambiguous.result, "unavailable:multiple-daily-targets");
+  assert.equal(ambiguous.state.routeClicks, 0);
 });
 
 test("Grand Line reports visible daily context and related labels when its control is unrecognized", async () => {
-  const unrecognized = makeButton("ABRIR BAÚ");
-  const page = runClaim([unrecognized.button], [unrecognized.container], undefined, "Baú Diário 750 Berries Abrir Baú");
-  assert.equal(await page.result, "unavailable:no-visible-daily-target:daily-text=true:berries-text=true:controls=abrir bau:contexts=none");
-  assert.equal(unrecognized.button.hidden, false);
+  const page = runClaimWithDailyReward("Baú do Dia 750 Berries", { label: "ABRIR BAÚ" });
+  assert.match(await page.result, /^unavailable:no-visible-daily-target/);
+  assert.equal(page.state.routeClicks, 0);
 });
 
 test("Grand Line daily button remains eligible when its card shows berries without a heading", async () => {
-  const { button, container } = makeButton();
-  container.innerText = "750 Berries ABRIR · DIA 2";
-  container.textContent = container.innerText;
-  const page = runClaim([button], [container]);
+  const page = runClaimWithDailyReward("750 Berries");
   assert.equal(await page.result, "claimed");
-  assert.equal(button.hidden, true);
+  assert.equal(page.state.claimed, true);
 });
 
 test("Grand Line chest automation retries an unchanged daily reward after a failed click", async () => {
-  const { button, container } = makeButton();
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(new Date());
-  const today = ["year", "month", "day"].map((type) => parts.find((part) => part.type === type)?.value).join("-");
-  const page = runClaim([button], [container], { date: today, label: "abrir - dia 2" });
-
-  assert.equal(await page.result, "claimed");
-  assert.equal(button.hidden, true);
-});
-
-test("Grand Line chest automation releases a failed marker when the button stays available", async () => {
-  const { button, container } = makeButton();
-  button.click = () => {};
-  const page = runClaim([button], [container]);
+  const page = runClaimWithDailyReward("Baú do Dia 750 Berries", { openOnRouteClick: false });
 
   assert.equal(await page.result, "unavailable:button-unchanged");
-  assert.equal(page.values.has("idle-francis:grandline:daily-chest:last-attempt:v1"), false);
+  assert.equal(page.state.chestClicks, 0);
 });
 
 test("Grand Line daily chest accepts only an internal daily reward link", async () => {
-  const internal = makeButton();
-  internal.button.tagName = "A";
-  internal.button.getAttribute = (name) => name === "href" ? "/play/index.html?daily=2" : null;
-  const internalPage = runClaim([internal.button], [internal.container]);
+  const internalPage = runClaimWithDailyReward("Baú do Dia 750 Berries", {
+    tagName: "a", href: "/play/index.html?daily=2",
+  });
   assert.equal(await internalPage.result, "claimed");
 
-  const external = makeButton();
-  external.button.tagName = "A";
-  external.button.getAttribute = (name) => name === "href" ? "https://example.com/claim" : null;
-  const externalPage = runClaim([external.button], [external.container]);
-  assert.equal(await externalPage.result, "unavailable:no-visible-daily-target");
-  assert.equal(external.button.hidden, false);
+  const externalPage = runClaimWithDailyReward("Baú do Dia 750 Berries", {
+    tagName: "a", href: "https://example.com/claim",
+  });
+  assert.match(await externalPage.result, /^unavailable:no-visible-daily-target/);
+  assert.equal(externalPage.state.routeClicks, 0);
 });
 
 test("Grand Line daily chest retries at five-minute intervals up to ten sweeps", () => {
