@@ -24,12 +24,12 @@ import { IdleterinoChannels } from "./channels/idleterino-adapter.js";
 import { sumWorkingSetMiB } from "./process-memory.js";
 import { nextPokeIdlePassRun } from "./games/pokeidle-pass-schedule.js";
 import {
-  GRAND_LINE_DAILY_CHEST_INITIAL_DELAY_MS,
   GRAND_LINE_DAILY_CHEST_MAX_ATTEMPTS,
   GRAND_LINE_DAILY_CHEST_RETRY_MS,
   grandLineDailyChestDateKey,
-  grandLineDailyChestRetryDelayMs,
-  nextGrandLineDailyChestRun,
+  grandLineDailyChestScheduleDelayMs,
+  shouldResetGrandLineDailyChestState,
+  type GrandLineDailyChestScheduleState,
 } from "./games/grand-line-daily-chest-schedule.js";
 
 const host = identifyHost();
@@ -130,14 +130,6 @@ async function runPokeIdlePassAutomation(): Promise<void> {
   }
 }
 
-interface GrandLineDailyChestScheduleState {
-  date: string;
-  attempts: number;
-  lastAttemptAt: number | null;
-  status: "pending" | "complete" | "exhausted";
-  outcomes: Record<string, string>;
-}
-
 const grandLineDailyChestTerminalResults = new Set([
   "claimed", "claim-sent", "already-claimed", "already-attempted",
 ]);
@@ -152,7 +144,7 @@ async function readGrandLineDailyChestState(): Promise<GrandLineDailyChestSchedu
     if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
     const state = value as Partial<GrandLineDailyChestScheduleState>;
     if (typeof state.date !== "string" || !Number.isInteger(state.attempts)
-      || typeof state.status !== "string" || !["pending", "complete", "exhausted"].includes(state.status)
+      || typeof state.status !== "string" || !["pending", "complete", "exhausted", "paused"].includes(state.status)
       || !state.outcomes || typeof state.outcomes !== "object" || Array.isArray(state.outcomes)
       || (state.lastAttemptAt !== null && typeof state.lastAttemptAt !== "number")) return undefined;
     return state as GrandLineDailyChestScheduleState;
@@ -170,15 +162,13 @@ async function scheduleGrandLineDailyChestAutomation(): Promise<void> {
   const now = new Date();
   const today = grandLineDailyChestDateKey(now);
   let state = await readGrandLineDailyChestState();
-  if (!state || state.date !== today) {
+  if (!state || shouldResetGrandLineDailyChestState(state, today)) {
     state = { date: today, attempts: 0, lastAttemptAt: null, status: "pending", outcomes: {} };
     await writeGrandLineDailyChestState(state);
   }
 
-  let delay: number;
-  if (state.status !== "pending") delay = nextGrandLineDailyChestRun(now).getTime() - now.getTime();
-  else if (state.attempts === 0) delay = GRAND_LINE_DAILY_CHEST_INITIAL_DELAY_MS;
-  else delay = grandLineDailyChestRetryDelayMs(state.lastAttemptAt ?? now.getTime(), now);
+  const delay = grandLineDailyChestScheduleDelayMs(state, now);
+  if (delay === undefined) return;
 
   grandLineDailyChestTimer = setTimeout(() => {
     grandLineDailyChestTimer = undefined;
@@ -199,9 +189,10 @@ async function runGrandLineDailyChestAutomation(): Promise<void> {
     const now = new Date();
     const today = grandLineDailyChestDateKey(now);
     let state = await readGrandLineDailyChestState();
-    if (!state || state.date !== today) {
+    if (!state || shouldResetGrandLineDailyChestState(state, today)) {
       state = { date: today, attempts: 0, lastAttemptAt: null, status: "pending", outcomes: {} };
     }
+    if (state.status === "paused") return;
     if (state.status !== "pending" || state.attempts >= GRAND_LINE_DAILY_CHEST_MAX_ATTEMPTS) {
       if (state.status === "pending") state.status = "exhausted";
       await writeGrandLineDailyChestState(state);

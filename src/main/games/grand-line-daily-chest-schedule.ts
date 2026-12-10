@@ -3,6 +3,16 @@ export const GRAND_LINE_DAILY_CHEST_RETRY_MS = 5 * 60 * 1000;
 export const GRAND_LINE_DAILY_CHEST_MAX_ATTEMPTS = 10;
 export const GRAND_LINE_DAILY_CHEST_INITIAL_DELAY_MS = 5 * 60 * 1000;
 
+export type GrandLineDailyChestScheduleStatus = "pending" | "complete" | "exhausted" | "paused";
+
+export interface GrandLineDailyChestScheduleState {
+  date: string;
+  attempts: number;
+  lastAttemptAt: number | null;
+  status: GrandLineDailyChestScheduleStatus;
+  outcomes: Record<string, string>;
+}
+
 const timeFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: TIME_ZONE,
   year: "numeric",
@@ -54,4 +64,21 @@ export function nextGrandLineDailyChestRun(now: Date): Date {
 
 export function grandLineDailyChestRetryDelayMs(lastAttemptAt: number, now: Date): number {
   return Math.max(0, GRAND_LINE_DAILY_CHEST_RETRY_MS - (now.getTime() - lastAttemptAt));
+}
+
+export function shouldResetGrandLineDailyChestState(
+  state: GrandLineDailyChestScheduleState,
+  today: string,
+): boolean {
+  return state.date !== today && state.status !== "paused";
+}
+
+export function grandLineDailyChestScheduleDelayMs(
+  state: GrandLineDailyChestScheduleState,
+  now: Date,
+): number | undefined {
+  if (state.status === "paused") return undefined;
+  if (state.status !== "pending") return nextGrandLineDailyChestRun(now).getTime() - now.getTime();
+  if (state.attempts === 0) return GRAND_LINE_DAILY_CHEST_INITIAL_DELAY_MS;
+  return grandLineDailyChestRetryDelayMs(state.lastAttemptAt ?? now.getTime(), now);
 }

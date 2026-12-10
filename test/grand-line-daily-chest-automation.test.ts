@@ -15,6 +15,7 @@ class FakeGameElement {
   className: string;
   disabled = false;
   hidden: boolean;
+  noBox = false;
   parentElement?: FakeGameElement;
   dataset: Record<string, string> = {};
   attributes = new Map<string, string>();
@@ -48,10 +49,10 @@ class FakeGameElement {
   setAttribute(name: string, value: string): void { this.attributes.set(name, value); }
 
   getBoundingClientRect(): { width: number; height: number } {
-    return this.hidden ? { width: 0, height: 0 } : { width: 120, height: 36 };
+    return this.hidden || this.noBox ? { width: 0, height: 0 } : { width: 120, height: 36 };
   }
 
-  getClientRects(): number[] { return this.hidden ? [] : [1]; }
+  getClientRects(): number[] { return this.hidden || this.noBox ? [] : [1]; }
 
   append(child: FakeGameElement): void {
     child.parentElement = this;
@@ -89,8 +90,13 @@ interface DailyRewardHarnessOptions {
   href?: string;
   openOnRouteClick?: boolean;
   rewardKind?: "berries" | "choice";
+  cardText?: string;
   previousAttempt?: { date: string; label: string };
   extraDailyButtons?: string[];
+  orphanDailyButton?: boolean;
+  cardHasNoBox?: boolean;
+  openOnDayTileClick?: boolean;
+  dayTileHasNoBox?: boolean;
 }
 
 function runClaimWithDailyReward(rewardText: string, optionsOrStartAtChest: DailyRewardHarnessOptions | boolean = {}) {
@@ -102,8 +108,13 @@ function runClaimWithDailyReward(rewardText: string, optionsOrStartAtChest: Dail
   const route = new FakeGameElement("div", "gla-rota");
   const summary = new FakeGameElement("div", "gla-rota-texto", rewardText);
   const footer = new FakeGameElement("div", "gla-rota-pe");
+  footer.noBox = Boolean(options.cardHasNoBox);
   const footerInner = new FakeGameElement("div", "gla-rota-pe-in");
+  const cardDescription = new FakeGameElement("div", "gla-rota-card-text", options.cardText ?? "");
   const routeButton = new FakeGameElement(options.tagName ?? "button", "gla-rota-btn gla-rota-abrir", options.label ?? "ABRIR · DIA 2");
+  const dayTile = new FakeGameElement("div", "gla-rota-d hoje clicavel", "Dia 2");
+  dayTile.noBox = Boolean(options.dayTileHasNoBox);
+  dayTile.dataset.d = "2";
   if (options.href) routeButton.setAttribute("href", options.href);
   const extraButtons = (options.extraDailyButtons ?? []).map((label) =>
     new FakeGameElement("button", "gla-rota-btn gla-rota-abrir", label));
@@ -124,17 +135,26 @@ function runClaimWithDailyReward(rewardText: string, optionsOrStartAtChest: Dail
   modal.append(prizes);
   modal.append(actions);
   route.append(summary);
+  route.append(dayTile);
+  footer.append(cardDescription);
   footerInner.append(routeButton);
   for (const extraButton of extraButtons) footerInner.append(extraButton);
   footer.append(footerInner);
   route.append(footer);
   route.hidden = Boolean(options.startAtChest);
-  body.append(route);
+  if (options.orphanDailyButton) body.append(routeButton);
+  else body.append(route);
   body.append(modal);
 
   routeButton.onClick = () => {
     state.routeClicks += 1;
     if (options.openOnRouteClick !== false) {
+      modal.hidden = false;
+      route.hidden = true;
+    }
+  };
+  dayTile.onClick = () => {
+    if (options.openOnDayTileClick) {
       modal.hidden = false;
       route.hidden = true;
     }
@@ -179,9 +199,25 @@ function runClaimWithDailyReward(rewardText: string, optionsOrStartAtChest: Dail
   return { result, state };
 }
 
+function runClaimOnPageWithoutDailyReward(bodyText: string, pageTitle: string) {
+  const body = { innerText: bodyText, textContent: bodyText };
+  const document = { body, title: pageTitle, querySelectorAll: () => [] };
+  const window = {
+    location: { href: "https://grandline.idleverse.online/play/index.html", origin: "https://grandline.idleverse.online" },
+  };
+  const localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  return runInNewContext(grandLineDailyChestClaimScript(), { window, document, localStorage, URL, Intl, Date, Promise });
+}
+
 test("Grand Line daily reward automation opens the chest and confirms collection", async () => {
   const page = runClaimWithDailyReward("Baú do Dia 750 Berries");
 
+  assert.equal(await page.result, "claimed");
+  assert.deepEqual(page.state, { routeClicks: 1, chestClicks: 1, collectClicks: 1, claimed: true });
+});
+
+test("Grand Line allows a visible daily button inside a layout-only reward container", async () => {
+  const page = runClaimWithDailyReward("750 Berries", { cardHasNoBox: true });
   assert.equal(await page.result, "claimed");
   assert.deepEqual(page.state, { routeClicks: 1, chestClicks: 1, collectClicks: 1, claimed: true });
 });
@@ -194,14 +230,17 @@ test("Grand Line daily reward automation resumes an already-open chest", async (
 });
 
 test("Grand Line daily reward automation skips rewards that require keys or a choice", async () => {
-  const page = runClaimWithDailyReward("750 Berries · custo 1 chave · escolha um personagem");
+  const page = runClaimWithDailyReward("750 Berries", { cardText: "custo 1 chave · escolha um personagem" });
 
-  assert.equal(await page.result, "unavailable:cost-or-choice:custo,escolha");
+  assert.equal(await page.result, "unavailable:cost-or-choice:custo,chave,escolha");
   assert.deepEqual(page.state, { routeClicks: 0, chestClicks: 0, collectClicks: 0, claimed: false });
 
-  const fragments = runClaimWithDailyReward("5 Fragmentos à escolha");
-  assert.equal(await fragments.result, "unavailable:cost-or-choice:fragmentos,escolha");
-  assert.equal(fragments.state.routeClicks, 0);
+  const choice = runClaimWithDailyReward("750 Berries", { cardText: "escolha um personagem" });
+  assert.equal(await choice.result, "unavailable:cost-or-choice:escolha");
+  assert.equal(choice.state.routeClicks, 0);
+
+  const otherRewardChoice = runClaimWithDailyReward("750 Berries · outros dias exigem fragmentos à escolha");
+  assert.equal(await otherRewardChoice.result, "claimed");
 });
 
 test("Grand Line skips other chest controls and multiple daily targets", async () => {
@@ -222,6 +261,22 @@ test("Grand Line reports visible daily context and related labels when its contr
   assert.equal(page.state.routeClicks, 0);
 });
 
+test("Grand Line reports the button ancestry when its daily control is outside the reward route", async () => {
+  const page = runClaimWithDailyReward("Baú do Dia 750 Berries", { orphanDailyButton: true });
+  assert.equal(
+    await page.result,
+    "unavailable:no-visible-daily-target:button=abrir · dia 2:ancestors=0:gla-rota-btn.gla-rota-abrir:abrir · dia 2:diagnostic=card=missing",
+  );
+  assert.equal(page.state.routeClicks, 0);
+});
+
+test("Grand Line reports a short page diagnostic when no daily reward text is visible", async () => {
+  assert.equal(
+    await runClaimOnPageWithoutDailyReward("Entre no jogo para continuar", "Grand Line"),
+    "unavailable:no-visible-daily-target:path=/play/index.html:title=grand line:text=entre no jogo para continuar:controls=none",
+  );
+});
+
 test("Grand Line daily button remains eligible when its card shows berries without a heading", async () => {
   const page = runClaimWithDailyReward("750 Berries");
   assert.equal(await page.result, "claimed");
@@ -233,6 +288,16 @@ test("Grand Line chest automation retries an unchanged daily reward after a fail
 
   assert.equal(await page.result, "unavailable:button-unchanged");
   assert.equal(page.state.chestClicks, 0);
+});
+
+test("Grand Line opens the daily reward from its clickable current-day tile when the footer button does not respond", async () => {
+  const page = runClaimWithDailyReward("750 Berries", {
+    openOnRouteClick: false,
+    openOnDayTileClick: true,
+    dayTileHasNoBox: true,
+  });
+  assert.equal(await page.result, "claimed");
+  assert.deepEqual(page.state, { routeClicks: 1, chestClicks: 1, collectClicks: 1, claimed: true });
 });
 
 test("Grand Line daily chest accepts only an internal daily reward link", async () => {

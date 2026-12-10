@@ -72,7 +72,7 @@ export function grandLineDailyChestClaimScript(): string {
       return null;
     };
     const unsafeTerms = (value) => [...new Set(
-      textOf({ innerText: value }).match(/\\b(custo|comprar|pagar|gastar|escolher|escolha|selecionar|fragmentos?)\\b/g) ?? [],
+      normalize(value).match(/\\b(custo|comprar|pagar|gastar|chaves?|gemas?|moedas?|escolher|escolha|selecionar|fragmentos?)\\b/g) ?? [],
     )];
 
     let previousAttempt;
@@ -147,51 +147,82 @@ export function grandLineDailyChestClaimScript(): string {
     const buttonSelector = 'button,[role="button"],a[href],[tabindex]';
     const dailyButtons = queryAll(document, buttonSelector)
       .filter((element) => rendered(element) && isDailyOpenLabel(element) && isSupportedTarget(element));
+    const buttonAncestors = (button) => {
+      const path = [];
+      for (let current = button, depth = 0; current && current !== document.body && depth < 5;
+        current = current.parentElement, depth += 1) {
+        const className = String(current.className?.baseVal ?? current.className ?? "")
+          .split(/\\s+/).filter(Boolean).slice(0, 2).join(".") || "?";
+        path.push(String(depth) + ":" + className + ":" + textOf(current).slice(0, 60));
+      }
+      return path.join("/") || "none";
+    };
+    const visibleControls = () => {
+      const labels = [...new Set(queryAll(document, buttonSelector)
+      .filter(rendered)
+      .map(textOf)
+      .filter((label) => label.length > 0 && label.length <= 60))];
+      const rewardControls = labels.filter((label) => /rota|recompensa|diari|bau|mes|menu|colet|abrir/.test(label));
+      return [...new Set([...rewardControls, ...labels.slice(0, 8)])].slice(0, 16);
+    };
     const routeContext = (button) => {
-      for (let current = button.parentElement; current && current !== document.body; current = current.parentElement) {
-        if (!hasClass(current, "gla-rota")) continue;
-        if (!rendered(current)) return null;
-        const descriptions = queryAll(current, ".gla-rota-texto").filter(rendered);
-        if (descriptions.length !== 1) return null;
-        const rewardText = textOf(descriptions[0]);
-        if (rewardText.length > 1000) return null;
-        return { route: current, rewardText };
+      let card = button;
+      while (card && card !== document.body && !hasClass(card, "gla-rota-pe")) card = card.parentElement;
+      if (!card || card === document.body) return null;
+      const rewardText = textOf(card);
+      if (rewardText.length > 1000) return null;
+      for (let route = card.parentElement; route && route !== document.body; route = route.parentElement) {
+        if (!hasClass(route, "gla-rota")) continue;
+        const routeText = textOf(route);
+        if (routeText.length > 5000 || !/\\bberries?\\b/.test(routeText)) return null;
+        return { route, rewardText, routeText };
       }
       return null;
     };
+    const contextDiagnostic = (button) => {
+      let card = button;
+      while (card && card !== document.body && !hasClass(card, "gla-rota-pe")) card = card.parentElement;
+      if (!card || card === document.body) return "card=missing";
+      const cardText = textOf(card);
+      if (cardText.length > 1000) return "card-text-too-long:" + cardText.length;
+      for (let route = card.parentElement; route && route !== document.body; route = route.parentElement) {
+        if (!hasClass(route, "gla-rota")) continue;
+        const routeText = textOf(route);
+        if (routeText.length > 5000) return "route-text-too-long:" + routeText.length;
+        if (!/\\bberries?\\b/.test(routeText)) return "route-has-no-berries";
+        return "context-present";
+      }
+      return "route=missing";
+    };
     const matches = dailyButtons.map((button) => ({ button, context: routeContext(button) }));
     if (matches.length === 0) {
-      const bodyText = textOf(document.body?.innerText || document.body?.textContent);
-      const labels = queryAll(document, buttonSelector)
-        .filter(rendered)
-        .map(textOf)
-        .filter((label) => /abrir|bau|daily|berries/.test(label))
-        .slice(0, 5)
-        .map((label) => label.slice(0, 80));
-      const parents = dailyButtons.slice(0, 2).map((button) => {
-        const path = [];
-        for (let current = button, depth = 0; current && current !== document.body && depth < 5;
-          current = current.parentElement, depth += 1) {
-          const className = String(current.className?.baseVal ?? current.className ?? "")
-            .split(/\\s+/).filter(Boolean).slice(0, 2).join(".") || "?";
-          path.push(String(depth) + ":" + className + ":" + textOf(current).slice(0, 60));
-        }
-        return path.join("/");
-      });
+      const bodyText = normalize(document.body?.innerText || document.body?.textContent || "");
+      const controls = visibleControls();
+      const contexts = dailyButtons.slice(0, 2).map(buttonAncestors);
       if (bodyText.includes("coletado") || queryAll(document, ".gla-rota-d")
         .some((item) => hasClass(item, "resgatado") && hasClass(item, "hoje"))) return "already-claimed";
-      if (!bodyText.includes("bau") && !/\\bberries?\\b/.test(bodyText)) return "unavailable:no-visible-daily-target";
+      if (!bodyText.includes("bau") && !/\\bberries?\\b/.test(bodyText)) {
+        const pagePath = (() => {
+          try { return new URL(window.location.href).pathname; }
+          catch { return "unknown"; }
+        })();
+        const pageTitle = textOf({ innerText: document.title ?? "" }).slice(0, 60) || "untitled";
+        const pageSummary = bodyText.slice(0, 140).replace(/[|:]/g, " ") || "empty";
+        return "unavailable:no-visible-daily-target:path=" + pagePath + ":title=" + pageTitle
+          + ":text=" + pageSummary + ":controls=" + (controls.join("|") || "none");
+      }
       return "unavailable:no-visible-daily-target:daily-text=" + bodyText.includes("bau")
-        + ":berries-text=" + /\\bberries?\\b/.test(bodyText) + ":controls=" + (labels.join("|") || "none")
-        + ":contexts=" + (parents.join(",") || "none");
+        + ":berries-text=" + /\\bberries?\\b/.test(bodyText) + ":controls=" + (controls.join("|") || "none")
+        + ":contexts=" + (contexts.join(",") || "none");
     }
     if (matches.length > 1) return "unavailable:multiple-daily-targets";
 
     const { button, context } = matches[0];
-    if (!context) return "unavailable:no-visible-daily-target";
+    if (!context) return "unavailable:no-visible-daily-target:button=" + textOf(button).slice(0, 60)
+      + ":ancestors=" + buttonAncestors(button) + ":diagnostic=" + contextDiagnostic(button);
     const terms = unsafeTerms(context.rewardText);
     if (terms.length > 0) return "unavailable:cost-or-choice:" + terms.join(",");
-    if (!/\\bberries?\\b/.test(context.rewardText)) return "unavailable:unexpected-reward";
+    if (!/\\bberries?\\b/.test(context.routeText)) return "unavailable:unexpected-reward";
     if (button.disabled || button.getAttribute?.("aria-disabled") === "true") {
       return "unavailable:daily-button-disabled";
     }
@@ -217,6 +248,18 @@ export function grandLineDailyChestClaimScript(): string {
     }, 80);
     if (modal) return modalResult(modal, dayNumber);
     if (visible(button) && isDailyOpenLabel(button)) {
+      const currentDayTiles = queryAll(context.route, ".gla-rota-d").filter((element) =>
+        hasClass(element, "hoje") && hasClass(element, "clicavel")
+        && String(element.dataset?.d ?? "") === String(dayNumber ?? ""));
+      if (currentDayTiles.length === 1) {
+        try { currentDayTiles[0].click(); }
+        catch { return "unavailable:click-error"; }
+        const tileModal = await waitFor(() => {
+          const current = visibleModal();
+          return current.length === 1 ? current[0] : null;
+        }, 80);
+        if (tileModal) return modalResult(tileModal, dayNumber);
+      }
       try { localStorage.removeItem(key); } catch { /* The daily game state still limits duplicate claims. */ }
       return "unavailable:button-unchanged";
     }

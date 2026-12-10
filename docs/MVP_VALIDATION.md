@@ -641,7 +641,7 @@ No Windows, o executável canônico `release/Idle Francis-win32-x64/IdleFrancis.
 
 ## Baú Diário do Grand Line — issue #19 — 10 de dezembro de 2026
 
-**Escopo:** coletar somente o Baú Diário gratuito que mostra berries e o botão **Abrir — Dia N**, nas duas contas Grand Line cadastradas. A automação pula outros baús e qualquer janela que indique custo, moeda ou escolha. O guia oficial diz que a recompensa diária vira à meia-noite de Brasília; após este primeiro teste, o horário recorrente será 00h05.
+**Escopo:** coletar somente o Baú Diário gratuito que mostra berries e o botão **Abrir — Dia N**, nas duas contas Grand Line cadastradas. A automação pula outros baús e qualquer janela que indique custo, moeda ou escolha. O guia oficial diz que a recompensa diária vira à meia-noite de Brasília; a rotina de 00h05 está pausada até decisão do proprietário após as duas rodadas de teste.
 
 **Implementação:** o primeiro teste está agendado para cinco minutos após o serviço iniciar. Se a interface não confirmar a mudança esperada, o app tenta novamente a cada cinco minutos, até dez rodadas por conta/dia. O estado e o resultado por conta são persistidos em `userData/grand-line-daily-chest-schedule.json`; cada página Grand Line mantém um marcador local para evitar cliques duplicados no mesmo dia.
 
@@ -655,4 +655,16 @@ No Windows, o executável canônico `release/Idle Francis-win32-x64/IdleFrancis.
 
 **Deploy corrigido — 10 de dezembro:** a release `grandline-daily-chest-multistep-20261210-01` foi implantada pelo script Ubuntu. Passou em 68/68 testes, typecheck, `test:game-load` e `test:game-shutdown`; `idle-francis.service` está ativo/habilitado, health `ready` e `check-panel.py` passou. O deploy preservou os dados e o estado persistido `attempts: 10`, `status: exhausted`; não houve 11ª tentativa. Nenhuma coleta está confirmada nas duas contas.
 
-**Próximo passo:** a próxima execução automática está agendada para 00h05 de Brasília após a virada diária. Confirmar, separadamente em cada conta, o dia marcado como **resgatado** antes de declarar sucesso e manter a issue #19 aberta até haver evidência de uso real.
+**Próximo passo após a primeira rodada:** o proprietário autorizou uma segunda rodada e, ao final, pediu para decidir se mantém, adia ou cancela a automação. O registro atualizado está abaixo; não há nova execução às 00h05 enquanto o estado persistido estiver pausado.
+
+### Segunda rodada de tentativas — 10 de dezembro de 2026
+
+**Pedido e limite:** foram feitas até dez novas tentativas, em intervalos de cinco minutos, nas contas Grand Line **mAin** e **JaoFrango**. O contador chegou a 10/10. Nenhuma conta retornou `claimed` ou `already-claimed`; portanto, nenhuma coleta está confirmada.
+
+**Mapeamento e resultados:** as primeiras tentativas ainda mostravam um diagnóstico genérico porque o texto da página era passado para um leitor que esperava um elemento DOM. A extração foi corrigida e passou a mostrar texto, rota e controles reais. Em **mAin**, o botão `Abrir · Dia 2` foi localizado na rota com berries. A automação tentou o botão do rodapé e, como não abriu a etapa seguinte, também o bloco clicável do dia atual. Ambos deixaram a página inalterada (`unavailable:button-unchanged`). Em **JaoFrango**, a página aberta era o evento da entrevista do Morgans, sem controle ou texto do Baú Diário (`unavailable:no-visible-daily-target`); nenhum controle não relacionado foi clicado.
+
+**Avaliação:** mAin ainda parece investigável: o alvo e a rota foram identificados, mas é preciso descobrir por que o clique não abre o modal. JaoFrango precisa chegar à **Rota do Mês** antes da coleta; o caminho de navegação ainda não foi mapeado. A automação não está pronta para execução diária nas duas contas.
+
+**Pausa persistente:** a tentativa 10 ficou registrada com `status: paused`, `attempts: 10` e os dois resultados por conta. O JSON original foi preservado em `/home/jonfrancis/idle-francis/data/grand-line-daily-chest-schedule-20261210-paused-backup.json`, modo `600`. O agendador agora preserva a pausa na virada do dia e não cria um timer enquanto pausado. O acompanhamento periódico do chat também foi pausado. A próxima ação depende da decisão do proprietário; a issue #19 continua aberta.
+
+**Validação da pausa e deploy — 10 de dezembro:** `npm test` passou em 74/74 testes, `npm run typecheck` passou e `git diff --check` passou. A release `/home/jonfrancis/idle-francis/releases/grandline-daily-chest-paused-20261210-01` foi implantada pelo script documentado: testes, typecheck, carga e encerramento do Electron passaram. `idle-francis.service` ficou ativo e habilitado, `/health` retornou `ready`, `current` aponta para a release nova e `check-panel.py` passou. A validação técnica do serviço não confirma coleta dentro do jogo.
