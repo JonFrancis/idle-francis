@@ -62,6 +62,20 @@ export function grandLineDailyChestClaimScript(): string {
       }
       return null;
     };
+    const summarizeAncestors = (element) => {
+      const path = [];
+      for (let current = element, depth = 0; current && current !== document.body && depth < 5; current = current.parentElement, depth += 1) {
+        const text = normalize(current.innerText || current.textContent);
+        const className = String(current.className?.baseVal ?? current.className ?? "")
+          .split(/\\s+/).filter(Boolean).slice(0, 2).join(".") || "?";
+        const unsafe = [...new Set(text.match(/\\b(custo|comprar|pagar|gastar|chaves?|gemas?|escolher|escolha|selecionar)\\b/g) ?? [])];
+        path.push(String(depth) + ":" + className + ":"
+          + (text.includes("bau diario") ? "d" : "-")
+          + (/\\bberries?\\b/.test(text) ? "b" : "-")
+          + ":" + (unsafe.join(",") || "-"));
+      }
+      return path.join("/") || "none";
+    };
     const describeMissingTarget = () => {
       const bodyText = normalize(document.body?.innerText || document.body?.textContent);
       const labels = [...document.querySelectorAll('button,[role="button"],a[href],[tabindex]')]
@@ -123,7 +137,8 @@ export function grandLineDailyChestClaimScript(): string {
     // Skip any chest UI that indicates a cost, currency spend, or a user choice.
     const unsafeTerms = context.text.match(/\\b(custo|comprar|pagar|gastar|chaves?|gemas?|escolher|escolha|selecionar)\\b/g) ?? [];
     if (unsafeTerms.length > 0) {
-      return "unavailable:cost-or-choice:" + [...new Set(unsafeTerms)].join(",");
+      return "unavailable:cost-or-choice:" + [...new Set(unsafeTerms)].join(",")
+        + ":ancestors=" + summarizeAncestors(button);
     }
 
     const label = normalize(button.innerText || button.textContent);

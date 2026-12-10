@@ -100,7 +100,7 @@ test("Grand Line chest automation skips other chests, costs, and ambiguous choic
   costly.container.innerText = "Baú Diário 750 Berries Custo 1 chave ABRIR - DIA 2";
   costly.container.textContent = costly.container.innerText;
   const costlyPage = runClaim([costly.button], [costly.container]);
-  assert.equal(await costlyPage.result, "unavailable:cost-or-choice:custo,chave");
+  assert.equal(await costlyPage.result, "unavailable:cost-or-choice:custo,chave:ancestors=0:?:--:-/1:?:db:custo,chave/2:?:--:-");
   assert.equal(costly.button.hidden, false);
 
   const first = makeButton();
