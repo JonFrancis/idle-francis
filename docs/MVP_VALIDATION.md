@@ -624,3 +624,9 @@ Os testes automatizados não foram executados. A conferência de uso real pelo p
 **Deploy e validação Ubuntu:** a release `~/idle-francis/releases/grandline-summary-20261210-test` foi implantada pelo script documentado. Passaram 56/56 testes, typecheck, `test:game-load` e `test:game-shutdown`. `idle-francis.service` está ativo e habilitado, `/health` retornou `ready`, e o snapshot autenticado confirmou host Ubuntu com 6/6 páginas abertas após a restauração. `check-panel.py` passou pelo HTTPS privado e handshake WebSocket/VNC sem enviar teclado ou mouse; a visualização retornou ao segundo plano e as 6 sessões continuaram abertas. A configuração de restauração permaneceu ligada. A revisão visual pelo proprietário ainda está pendente.
 
 **Próximo passo:** o proprietário deve abrir a home pelo painel Ubuntu e conferir o nível e os estados de uma conta caçando e outra sem Hunt. Manter #32 aberta até essa confirmação.
+
+### Confirmação da publicação dos resumos — 10 de dezembro de 2026
+
+O código dos resumos está no commit `387ff3d` de `main`, já publicado em `origin/main`. A release atual do Ubuntu é `~/idle-francis/releases/grandline-summary-20261210-test`; o SHA-256 de `src/main/games/grand-line-summary.ts` na release coincide com o arquivo em `main`. `idle-francis.service` está ativo e habilitado, `/health` respondeu `ready`, e a consulta autenticada confirmou o computador ativo Ubuntu com 6/6 sessões `running` e sem visualizador conectado. A configuração de computador ativo foi restaurada para Ubuntu após a checagem do pacote Windows.
+
+No Windows, o executável canônico `release/Idle Francis-win32-x64/IdleFrancis.exe` existe, e os atalhos da Área de Trabalho e do Menu Iniciar apontam para ele. Não foi necessário gerar outro pacote nem repetir deploys; esta conferência não executou testes automatizados. A revisão visual e a confirmação de Hunt real continuam pendentes nas issues #32 e #33.
