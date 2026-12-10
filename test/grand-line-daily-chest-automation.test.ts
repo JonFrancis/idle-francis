@@ -11,6 +11,7 @@ import {
 } from "../src/main/games/grand-line-daily-chest-schedule.js";
 
 interface ChestButton {
+  tagName?: string;
   innerText: string;
   textContent: string;
   disabled: boolean;
@@ -33,6 +34,7 @@ interface ChestContainer {
 
 function makeButton(label = "ABRIR - DIA 2") {
   const button: ChestButton = {
+    tagName: "BUTTON",
     innerText: label,
     textContent: label,
     disabled: false,
@@ -64,7 +66,7 @@ function runClaim(buttons: ChestButton[], containers: ChestContainer[], priorAtt
     querySelectorAll: (selector: string) => selector.includes("button") ? buttons : [],
   };
   const window = {
-    location: { href: "https://grandline.idleverse.online/play/index.html" },
+    location: { href: "https://grandline.idleverse.online/play/index.html", origin: "https://grandline.idleverse.online" },
     getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1" }),
   };
   const localStorage = {
@@ -91,14 +93,14 @@ test("Grand Line daily chest opens only the visible free daily reward", async ()
 test("Grand Line chest automation skips other chests, costs, and ambiguous choices", async () => {
   const paid = makeButton("ABRIR BAÚ");
   const paidPage = runClaim([paid.button], [paid.container]);
-  assert.equal(await paidPage.result, "unavailable");
+  assert.equal(await paidPage.result, "unavailable:no-visible-daily-target");
   assert.equal(paid.button.hidden, false);
 
   const costly = makeButton();
   costly.container.innerText = "Baú Diário 750 Berries Custo 1 chave ABRIR - DIA 2";
   costly.container.textContent = costly.container.innerText;
   const costlyPage = runClaim([costly.button], [costly.container]);
-  assert.equal(await costlyPage.result, "unavailable");
+  assert.equal(await costlyPage.result, "unavailable:cost-or-choice");
   assert.equal(costly.button.hidden, false);
 
   const first = makeButton();
@@ -106,7 +108,7 @@ test("Grand Line chest automation skips other chests, costs, and ambiguous choic
   second.button.parentElement = first.container;
   second.container = first.container;
   const ambiguousPage = runClaim([first.button, second.button], [first.container]);
-  assert.equal(await ambiguousPage.result, "unavailable");
+  assert.equal(await ambiguousPage.result, "unavailable:multiple-daily-targets");
   assert.equal(first.button.hidden, false);
   assert.equal(second.button.hidden, false);
 });
@@ -128,8 +130,23 @@ test("Grand Line chest automation releases a failed marker when the button stays
   button.click = () => {};
   const page = runClaim([button], [container]);
 
-  assert.equal(await page.result, "unavailable");
+  assert.equal(await page.result, "unavailable:button-unchanged");
   assert.equal(page.values.has("idle-francis:grandline:daily-chest:last-attempt:v1"), false);
+});
+
+test("Grand Line daily chest accepts only an internal daily reward link", async () => {
+  const internal = makeButton();
+  internal.button.tagName = "A";
+  internal.button.getAttribute = (name) => name === "href" ? "/play/index.html?daily=2" : null;
+  const internalPage = runClaim([internal.button], [internal.container]);
+  assert.equal(await internalPage.result, "claimed");
+
+  const external = makeButton();
+  external.button.tagName = "A";
+  external.button.getAttribute = (name) => name === "href" ? "https://example.com/claim" : null;
+  const externalPage = runClaim([external.button], [external.container]);
+  assert.equal(await externalPage.result, "unavailable:no-visible-daily-target");
+  assert.equal(external.button.hidden, false);
 });
 
 test("Grand Line daily chest retries at five-minute intervals up to ten sweeps", () => {

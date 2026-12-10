@@ -4,7 +4,12 @@ export type GrandLineDailyChestClaimResult =
   | "claim-sent"
   | "already-claimed"
   | "already-attempted"
-  | "unavailable"
+  | "unavailable:no-visible-daily-target"
+  | "unavailable:multiple-daily-targets"
+  | "unavailable:daily-button-disabled"
+  | "unavailable:cost-or-choice"
+  | "unavailable:click-error"
+  | "unavailable:button-unchanged"
   | "not-ready"
   | "not-running"
   | "failed";
@@ -30,16 +35,25 @@ export function grandLineDailyChestClaimScript(): string {
 
     const normalize = (value) => String(value ?? "").normalize("NFD")
       .replace(/[\\u0300-\\u036f]/g, "").replace(/\\s+/g, " ").trim().toLowerCase();
-    const visible = (element) => {
-      if (!element || element.disabled || element.getAttribute?.("aria-disabled") === "true") return false;
+    const rendered = (element) => {
+      if (!element) return false;
       const rect = element.getBoundingClientRect();
       const style = window.getComputedStyle(element);
       return element.getClientRects().length > 0 && rect.width > 0 && rect.height > 0
         && style.display !== "none" && style.visibility !== "hidden" && Number(style.opacity) !== 0;
     };
+    const visible = (element) => rendered(element) && !element.disabled
+      && element.getAttribute?.("aria-disabled") !== "true";
     const isDailyOpenLabel = (element) => /^abrir\\s*[-–—:·]?\\s*dia\\s+\\d{1,2}$/.test(
       normalize(element.innerText || element.textContent),
     );
+    const isSupportedTarget = (element) => {
+      if (String(element.tagName ?? "").toUpperCase() !== "A") return true;
+      try {
+        const target = new URL(element.getAttribute("href") ?? "", window.location.href);
+        return target.origin === window.location.origin && target.pathname.startsWith("/play");
+      } catch { return false; }
+    };
     const dailyChestContext = (button) => {
       for (let current = button; current && current !== document.body; current = current.parentElement) {
         if (!visible(current)) continue;
@@ -56,23 +70,30 @@ export function grandLineDailyChestClaimScript(): string {
     }
     catch { return "not-ready"; }
 
-    const buttons = [...document.querySelectorAll('button,[role="button"],[tabindex]')]
-      .filter((element) => visible(element) && isDailyOpenLabel(element));
+    const buttons = [...document.querySelectorAll('button,[role="button"],a[href],[tabindex]')]
+      .filter((element) => rendered(element) && isDailyOpenLabel(element) && isSupportedTarget(element));
     const matches = buttons.map((button) => ({ button, context: dailyChestContext(button) }))
       .filter((item) => item.context);
     if (previousAttempt?.date === today) {
       if (matches.length !== 1) return "already-attempted";
       const currentLabel = normalize(matches[0].button.innerText || matches[0].button.textContent);
       if (currentLabel !== normalize(previousAttempt.label)) return "already-attempted";
+      if (matches[0].button.disabled || matches[0].button.getAttribute?.("aria-disabled") === "true") {
+        return "claim-sent";
+      }
       // The same enabled reward is still visible, so the prior click did not change the UI.
       try { localStorage.removeItem(key); } catch { return "already-attempted"; }
     }
-    if (matches.length !== 1) return "unavailable";
+    if (matches.length === 0) return "unavailable:no-visible-daily-target";
+    if (matches.length > 1) return "unavailable:multiple-daily-targets";
 
     const { button, context } = matches[0];
+    if (button.disabled || button.getAttribute?.("aria-disabled") === "true") {
+      return "unavailable:daily-button-disabled";
+    }
     // Skip any chest UI that indicates a cost, currency spend, or a user choice.
     if (/\\b(custo|comprar|pagar|gastar|chaves?|gemas?|escolher|escolha|selecionar)\\b/.test(context.text)) {
-      return "unavailable";
+      return "unavailable:cost-or-choice";
     }
 
     const label = normalize(button.innerText || button.textContent);
@@ -81,7 +102,7 @@ export function grandLineDailyChestClaimScript(): string {
     try { button.click(); }
     catch {
       try { localStorage.removeItem(key); } catch { /* Keep the game available if storage fails. */ }
-      return "unavailable";
+      return "unavailable:click-error";
     }
 
     return new Promise((resolve) => setTimeout(() => {
@@ -93,7 +114,7 @@ export function grandLineDailyChestClaimScript(): string {
       }
       // The UI did not change, so permit a later bounded retry.
       try { localStorage.removeItem(key); } catch { /* A repeat is still blocked by the game per day. */ }
-      resolve("unavailable");
+      resolve("unavailable:button-unchanged");
     }, 3000));
   })()`;
 }
