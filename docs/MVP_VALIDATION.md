@@ -555,4 +555,6 @@ Os testes automatizados não foram executados. A conferência de uso real pelo p
 
 **Pacote e validação técnica:** `npm run package:windows -- --preview=settings-home-header-copy-20261210` gerou `release/settings-home-header-copy-20261210/Idle Francis-win32-x64/IdleFrancis.exe`, e os atalhos do Desktop e do Menu Iniciar foram atualizados. Build, `node --check src/renderer/renderer.js` e `git diff --check` passaram; testes automatizados não foram executados. O novo pacote aguarda reabertura e revisão visual do proprietário; a janela já aberta pode continuar carregando o pacote anterior.
 
-**Próximo passo:** reabrir pelo atalho atualizado, confirmar o cabeçalho igual à home e verificar se o contorno intermitente desapareceu. Manter a issue aberta até a confirmação.
+**Aprovação:** em 10 de dezembro, o proprietário aprovou a tela e pediu que o trabalho fosse para `main`. O commit `bc1550b` foi publicado em `origin/main`; a issue #31 foi encerrada. Este registro substitui a pendência visual anterior.
+
+**Próxima tarefa:** definir quais dados ficam no resumo de cada jogo, separando PokéIdle e Grand Line. A decisão está registrada na [issue #32](https://github.com/JonFrancis/idle-francis/issues/32); não implementar alterações até o proprietário aprovar o conteúdo.
