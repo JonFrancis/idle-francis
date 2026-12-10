@@ -1,6 +1,14 @@
 # Execução no Ubuntu Server
 
-Destino: `jonfrancisserver`, usuário `jonfrancis`, Ubuntu 26.04.1, alias SSH `eduterino-server`. Confirme `hostname` e `hostname -I` ao conectar, sem assumir um IP fixo. Preserve a cópia Windows e os dados existentes do Idleterino.
+Destino: `jonfrancisserver`, usuário `jonfrancis`, Ubuntu 26.04.1, alias SSH `eduterino-server`. Confirme `hostname` e `hostname -I` ao conectar, sem assumir um IP fixo. Preserve a cópia Windows e os dados do Idle Francis.
+
+## Remoção do Idleterino independente — 9 de dezembro de 2026
+
+A pedido do proprietário, a instalação independente do Idleterino 0.3.44, o desktop XFCE e o acesso remoto `xrdp`/`xorgxrdp` usados para operá-la foram removidos. Também foram apagados o autostart, o perfil `~/.config/Idleterino` (cerca de 387 MB), uma cópia em `~/.local/opt/Idleterino-0.3.32` (278 MB), as preferências XFCE, três scripts antigos de suporte e a conta Linux dedicada `idleterino` com seu diretório pessoal vazio. Não foi encontrado repositório APT, pacote `.deb` em cache ou cadastro de inicialização remanescente com esse nome.
+
+Uma remoção direcionada adicional purgou 41 pacotes restantes do desktop e de suporte, incluindo bibliotecas XFCE, temas, integração de menus, `dbus-x11`, ferramentas X11 e dependências de compilador. Não foi executado `apt autoremove` de forma ampla. Foram mantidos como instalação manual `libnotify4`, `xdg-utils`, `libpulse-mainloop-glib0`, `libflac12t64` e `libllvm20`, que podem ser compartilhados com o Idle Francis ou o navegador.
+
+Essa limpeza não inclui o visualizador remoto do Idle Francis: `idle-francis.service` continua ativo no display Xvfb `:99`, com x11vnc em `127.0.0.1:5909`, noVNC/websockify em `127.0.0.1:6089` e painel em `127.0.0.1:43178`. Após a remoção final, `/health` retornou `ready` e o Tailscale Serve manteve o painel HTTPS privado encaminhado para `127.0.0.1:43178`. `check-panel.py` foi iniciado, mas parou com segurança porque já havia um visualizador conectado (`viewing=true`); não desconectou nem interrompeu o usuário. O script havia passado após a primeira remoção, antes da limpeza adicional de pacotes. Os módulos `src/vendor/idleterino` permanecem porque são usados pela integração Twitch/Kick do Idle Francis. Registro operacional: [issue #27](https://github.com/JonFrancis/idle-francis/issues/27).
 
 ## Organização
 

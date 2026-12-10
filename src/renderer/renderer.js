@@ -1,8 +1,8 @@
 const byId = (id) => document.getElementById(id);
 const groupList = byId("group-list");
-const welcome = byId("welcome");
+const homeScreen = byId("home-screen");
+const shell = document.querySelector(".shell");
 const gameView = byId("game-view");
-const emptyGroups = byId("empty-groups");
 const groupDialog = byId("group-dialog");
 const accountDialog = byId("account-dialog");
 const messageDialog = byId("message-dialog");
@@ -22,7 +22,14 @@ let extensionSessions = [];
 let settingsOpen = false;
 let settingsTab = "general";
 let extensionGroupId = null;
+let gameSearchQuery = "";
 const ROTOM_SNIPER_EXTENSION_ID = "olccbpdjdkbfgondiiaicmlifhbcggmk";
+const HOME_SPRITES = {
+  pokeball: `<svg class="w-10 h-10 pixel-art" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5" y="1" width="6" height="2" fill="#130A14"/><rect x="3" y="3" width="10" height="2" fill="#D94862"/><rect x="2" y="5" width="12" height="2" fill="#D94862"/><rect x="5" y="4" width="2" height="1" fill="#F8A5B4"/><rect x="2" y="7" width="12" height="2" fill="#130A14"/><rect x="6" y="6" width="4" height="4" fill="#130A14"/><rect x="7" y="7" width="2" height="2" fill="#F0C05A"/><rect x="2" y="9" width="12" height="2" fill="#E8DCE7"/><rect x="3" y="11" width="10" height="2" fill="#C9B3C7"/><rect x="5" y="13" width="6" height="2" fill="#130A14"/></svg>`,
+  ship: `<svg class="w-10 h-10 pixel-art" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="7" y="1" width="2" height="9" fill="#B87A4B"/><rect x="9" y="2" width="4" height="3" fill="#D94862"/><rect x="4" y="4" width="3" height="5" fill="#F6EEF5"/><rect x="9" y="5" width="3" height="4" fill="#E2D2E0"/><rect x="2" y="10" width="12" height="2" fill="#8C5230"/><rect x="3" y="12" width="10" height="2" fill="#63351C"/><rect x="1" y="14" width="14" height="1" fill="#38BDF8"/></svg>`,
+  sword: `<svg class="w-10 h-10 pixel-art" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="11" y="2" width="3" height="3" fill="#E2E8F0"/><rect x="9" y="4" width="3" height="3" fill="#CBD5E1"/><rect x="7" y="6" width="3" height="3" fill="#94A3B8"/><rect x="5" y="8" width="3" height="3" fill="#F0C05A"/><rect x="3" y="7" width="2" height="2" fill="#F0C05A"/><rect x="7" y="11" width="2" height="2" fill="#F0C05A"/><rect x="3" y="11" width="3" height="3" fill="#8C5230"/><rect x="2" y="12" width="2" height="2" fill="#D94862"/></svg>`,
+  gem: `<svg class="w-10 h-10 pixel-art" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5" y="2" width="6" height="2" fill="#F0C05A"/><rect x="3" y="4" width="10" height="3" fill="#A8467A"/><rect x="5" y="4" width="3" height="2" fill="#F8BBD0"/><rect x="2" y="7" width="12" height="2" fill="#83295F"/><rect x="4" y="9" width="8" height="3" fill="#6D214F"/><rect x="6" y="12" width="4" height="2" fill="#47223F"/></svg>`,
+};
 let lastViewLayout = "";
 let lastRenderedState = "";
 let latestRefresh = 0;
@@ -103,14 +110,9 @@ function renderGroups() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = `group-item${group.id === selectedGroupId ? " selected" : ""}`;
+    button.dataset.groupId = group.id;
     button.setAttribute("aria-label", `${group.name}: ${runningCount} de ${group.accounts.length} contas rodando, ${formatMemoryMiB(group.memoryMiB)} de RAM`);
     button.title = `${runningCount} de ${group.accounts.length} contas com a página aberta. RAM residente somada dos renderizadores dessas contas; memória compartilhada do Chromium pode aparecer em mais de um processo.`;
-    button.addEventListener("click", () => runAction(async () => {
-      selectedGroupId = group.id;
-      settingsOpen = false;
-      selectedAccountId = await window.idleFrancis.selectGroup(group.id);
-      render();
-    }));
     const icon = document.createElement("span");
     icon.className = `group-icon${runningCount > 0 ? " has-running" : ""}`;
     icon.textContent = group.name.slice(0, 1).toUpperCase();
@@ -126,6 +128,168 @@ function renderGroups() {
     button.append(icon, details);
     groupList.append(button);
   }
+}
+
+function openGameGroup(group) {
+  return runAction(async () => {
+    selectedGroupId = group.id;
+    settingsOpen = false;
+    selectedAccountId = await window.idleFrancis.selectGroup(group.id) ?? group.accounts[0]?.id ?? null;
+    render();
+  });
+}
+
+function escapeHtml(value) {
+  return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+}
+
+function homeGameMode(group) {
+  if (group.integration?.id === "grand-line-idleverse") return "Modo Light";
+  if (group.integration?.id !== "pokeidle") return "Modo padrão";
+  const labels = { scene: "Cena", optimized: "Otimizado", economy: "Economia", ultra: "Ultra Economia" };
+  const modes = new Set(group.accounts.map((account) => account.backgroundMode).filter((mode) => labels[mode]));
+  if (modes.size > 1) return "Modos variados";
+  const [mode] = modes;
+  return mode ? `Modo ${labels[mode]}` : "Modo padrão";
+}
+
+function homeGameSprite(group) {
+  if (group.integration?.id === "pokeidle") return HOME_SPRITES.pokeball;
+  if (group.integration?.id === "grand-line-idleverse") return HOME_SPRITES.ship;
+  if (group.integration?.id === "valor-idle") return HOME_SPRITES.gem;
+  return HOME_SPRITES.sword;
+}
+
+function renderHome() {
+  const gameList = byId("gameList");
+  const searchInput = byId("gameSearchInput");
+  if (searchInput.value !== gameSearchQuery) searchInput.value = gameSearchQuery;
+
+  const runningSessions = sessions.filter((session) => session.status === "running");
+  byId("runningCount").textContent = String(runningSessions.length);
+
+  const hasCompleteMemory = groups.every((group) => Number.isFinite(group.memoryMiB));
+  const totalMemoryMiB = groups.reduce((sum, group) => sum + (Number.isFinite(group.memoryMiB) ? group.memoryMiB : 0), 0);
+  byId("totalRamReadout").textContent = hasCompleteMemory ? formatMemoryMiB(totalMemoryMiB) : "indisponível";
+
+  const economyButton = byId("globalEcoToggle");
+  const economyDot = byId("ecoDot");
+  const economyLabel = byId("ecoLabel");
+  if (globalEconomy) {
+    economyButton.className = "flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded border-2 border-[#3E7A56] bg-[#142D20] text-[#4ADE80] text-xs transition-all cursor-pointer";
+    economyDot.className = "w-2 h-2 rounded-sm bg-[#4ADE80]";
+    economyLabel.textContent = "ON";
+    economyButton.title = "Reduz o trabalho do navegador nas sessões sem foco e aplica os modos de segundo plano confirmados para cada jogo.";
+    byId("home-eco-help").textContent = "Ligado: reduz o trabalho do navegador sem foco e aplica os modos de segundo plano confirmados para cada jogo.";
+  } else {
+    economyButton.className = "flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded border-2 border-[#6D214F] bg-[#241227] text-[#B69DB3] text-xs transition-all cursor-pointer";
+    economyDot.className = "w-2 h-2 rounded-sm bg-[#7D647A]";
+    economyLabel.textContent = "OFF";
+    economyButton.title = "Para o throttling e novas seleções automáticas. Modos já aplicados dentro de um jogo permanecem.";
+    byId("home-eco-help").textContent = "Desligado: sem throttling nem novas seleções. Modos já aplicados dentro de um jogo permanecem.";
+  }
+
+  const query = gameSearchQuery.trim().toLocaleLowerCase("pt-BR");
+  const visibleGroups = groups.filter((group) => group.name.toLocaleLowerCase("pt-BR").includes(query));
+  if (visibleGroups.length === 0) {
+    const message = groups.length === 0 ? "Nenhum jogo cadastrado." : "Nenhum jogo encontrado.";
+    gameList.innerHTML = `<div class="pixel-panel p-8 text-center"><p class="font-pixel text-sm text-[#B69DB3]">${message}</p></div>`;
+    return;
+  }
+
+  gameList.innerHTML = visibleGroups.map((group) => {
+    const openAccountIds = new Set(runningSessions.map((session) => session.accountId));
+    const openCount = group.accounts.filter((account) => openAccountIds.has(account.id)).length;
+    const accountLimit = group.integration?.accountLimit ?? group.accounts.length;
+    const ramAvailable = Number.isFinite(group.memoryMiB);
+    const ramMiB = ramAvailable ? Math.max(0, group.memoryMiB) : 0;
+    const ramPct = Math.min(100, Math.round((ramMiB / 1200) * 100));
+    const ramColor = ramMiB > 800 ? "text-[#F0C05A]" : "text-[#4ADE80]";
+    const mode = escapeHtml(homeGameMode(group));
+    const groupName = escapeHtml(group.name);
+    const groupId = escapeHtml(group.id);
+    const tag = group.integration?.id === "pokeidle"
+      ? "Economia por conta"
+      : group.integration?.id === "grand-line-idleverse"
+        ? "Modo Light ao perder foco"
+        : escapeHtml(group.integration?.name || "Jogo cadastrado");
+    const accounts = group.accounts.length > 0
+      ? group.accounts.map((account) => {
+        const session = sessions.find((item) => item.accountId === account.id);
+        const running = session?.status === "running";
+        const failed = session?.status === "failed";
+        const statusLabels = { running: "Página aberta", starting: "Abrindo…", stopping: "Fechando…", failed: "Falha ao abrir" };
+        const statusLabel = statusLabels[session?.status] || "Sessão parada";
+        const slotClass = running ? "" : failed ? "offline has-error" : "offline";
+        const dotColor = running ? "bg-[#4ADE80]" : failed ? "bg-[#FBBF24]" : "bg-[#5E435C]";
+        const accountMemory = session && session.status !== "stopped" ? formatMemoryMiB(session.memoryMiB) : "0 MiB";
+        return `<div class="instance-slot ${slotClass} px-2.5 py-1.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-sm ${dotColor} shrink-0"></span>
+              <span class="text-xs font-semibold text-[#F6EEF5] truncate">${escapeHtml(account.name)}</span>
+            </div>
+            <div class="text-[11px] text-[#B69DB3] truncate pl-3">${statusLabel}</div>
+          </div>
+          ${session && session.status !== "stopped" ? `<span class="font-pixel text-[10px] text-[#D8B4D4] shrink-0">${escapeHtml(accountMemory)}</span>` : ""}
+        </div>`;
+      }).join("")
+      : `<p class="text-[11px] text-[#7D647A] px-2.5 py-1.5">Adicione uma conta para este jogo.</p>`;
+
+    return `<article data-game-row="${groupId}" class="pixel-game-row p-4 cursor-pointer group" aria-label="Jogo: ${groupName}">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div class="w-14 h-14 rounded bg-[#160A18] border-2 border-[#59264E] flex items-center justify-center shrink-0 group-hover:border-[#F0C05A] transition-colors">${homeGameSprite(group)}</div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <h2 class="font-pixel text-base sm:text-lg text-[#F6EEF5] group-hover:text-[#F0C05A] transition-colors truncate">${groupName}</h2>
+              <span class="font-pixel text-[10px] px-2 py-0.5 rounded bg-[#3A1935] text-[#D8B4D4] border border-[#5B2953]">${mode}</span>
+            </div>
+            <div class="flex items-center gap-3 mt-1 text-xs text-[#B69DB3]">
+              <span class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-sm ${openCount > 0 ? "bg-[#4ADE80]" : "bg-[#7D647A]"}"></span>
+                <strong class="text-[#F6EEF5]">${openCount}/${accountLimit}</strong> contas com página aberta
+              </span>
+              <span class="text-[#5B2953]">|</span>
+              <span>${tag}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+          <div class="w-36">
+            <div class="flex items-center justify-between text-[11px] mb-1">
+              <span class="text-[#B69DB3]">RAM</span>
+              <span class="font-pixel ${ramColor}">${ramAvailable ? formatMemoryMiB(ramMiB) : "indisponível"}</span>
+            </div>
+            <div class="pixel-bar-bg h-2 w-full" role="meter" aria-label="RAM das contas abertas de ${groupName}" aria-valuemin="0" aria-valuemax="1200" aria-valuenow="${Math.round(ramMiB)}"${ramAvailable ? "" : " aria-valuetext=\"indisponível\""}>
+              <div class="pixel-bar-fill h-full ${ramColor}" style="width: ${ramAvailable ? ramPct : 0}%"></div>
+            </div>
+          </div>
+          <button type="button" data-open-game="${groupId}" class="home-open-game px-2.5 py-1.5 rounded bg-[#231126] border border-[#5B2953] group-hover:border-[#F0C05A] group-hover:bg-[#6D214F] transition-colors flex items-center gap-1.5">
+            <span class="font-pixel text-[11px] text-[#F6EEF5]">ABRIR</span>
+            <span class="font-pixel text-xs text-[#F0C05A]">▶</span>
+          </button>
+          <button type="button" data-delete-group="${groupId}" class="home-group-delete" title="Excluir ${groupName}" aria-label="Excluir o grupo ${groupName}">
+            <svg class="w-4 h-4 pixel-art" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <rect x="5" y="1" width="6" height="2"/><rect x="3" y="3" width="10" height="2"/>
+              <rect x="4" y="5" width="8" height="9"/><rect x="2" y="3" width="2" height="3"/><rect x="12" y="3" width="2" height="3"/>
+              <rect x="6" y="7" width="1" height="5" fill="#130A14"/><rect x="9" y="7" width="1" height="5" fill="#130A14"/>
+            </svg>
+          </button>
+          <button type="button" data-edit-group="${groupId}" class="home-group-edit" title="Editar ${groupName}" aria-label="Editar o grupo ${groupName}">
+            <svg class="w-4 h-4 pixel-art" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <rect x="10" y="1" width="4" height="2"/><rect x="12" y="3" width="2" height="2"/>
+              <rect x="4" y="9" width="8" height="2"/><rect x="3" y="11" width="8" height="2"/>
+              <rect x="2" y="13" width="3" height="2"/><rect x="5" y="7" width="7" height="2"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-3.5 pt-3 border-t border-[#3B1D36]/80 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">${accounts}</div>
+    </article>`;
+  }).join("");
 }
 
 function renderAccounts(group) {
@@ -150,67 +314,68 @@ function renderAccounts(group) {
     identity.className = "account-identity";
     identity.setAttribute("aria-label", `${running ? "Selecionar" : "Abrir"} conta ${account.name}`);
     identity.setAttribute("aria-pressed", String(selected));
-    identity.disabled = !running && !canOpenGameSessions();
-    identity.title = selected ? "Esta conta está em exibição" : running ? "Clique para selecionar esta conta" : "Clique para abrir esta conta";
+    identity.title = selected ? "Esta conta está em exibição" : running ? "Clique para selecionar esta conta" : "Clique para abrir esta conta. Dê duplo clique no nome para renomear.";
     const icon = document.createElement("span");
     icon.className = "account-icon";
     icon.textContent = account.name.slice(0, 1).toUpperCase();
     const copy = document.createElement("span");
     copy.className = "account-copy";
     const title = document.createElement("strong");
+    title.className = "account-name";
+    title.title = "Dê duplo clique para renomear";
     title.textContent = account.name;
+    const stateLabels = { running: "Página aberta", starting: "Abrindo", stopping: "Fechando", failed: "Falha ao abrir" };
+    const state = session?.status ?? "stopped";
+    const stateClass = state === "running" ? "running" : state === "starting" || state === "stopping" ? "starting" : "stopped";
+    const stateIndicator = document.createElement("span");
+    stateIndicator.className = `account-status-indicator ${stateClass}`;
+    stateIndicator.setAttribute("role", "img");
+    stateIndicator.setAttribute("aria-label", stateLabels[state] ?? "Sessão parada");
+    stateIndicator.title = stateLabels[state] ?? "Sessão parada";
+    const nameLine = document.createElement("span");
+    nameLine.className = "account-name-line";
+    nameLine.append(title, stateIndicator);
     const status = document.createElement("span");
     status.className = `account-status${running ? " running" : ""}`;
-    const statusLabel = selected && running ? "Em exibição" : ({ running: "Página aberta", starting: "Abrindo…", stopping: "Fechando…", failed: "Falha ao abrir" })[session?.status] || "Sessão parada";
     const memoryLabel = session?.status === "stopped" || !session ? "0 MiB" : formatMemoryMiB(session.memoryMiB);
-    status.textContent = `${statusLabel} · ${memoryLabel} RAM`;
+    status.textContent = `${memoryLabel} RAM`;
     status.title = `${session?.error || "Página aberta não confirma login ou conexão com o servidor do jogo."} RAM residente do processo de renderização desta conta.`;
-    copy.append(title, status);
+    copy.append(nameLine, status);
     identity.append(icon, copy);
     const contents = document.createElement("div");
     contents.className = "account-card-content";
     contents.append(identity);
-    if (group.integration?.id === "grand-line-idleverse") {
-      const control = document.createElement("label");
-      control.className = "account-automation-toggle";
-      control.title = "Quando ativado, clica em Jogar apenas na tela de uma sessão já autenticada.";
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.checked = account.autoGrandLineEnter === true;
-      checkbox.setAttribute("aria-label", `Entrar automaticamente após restaurar ${account.name}`);
-      checkbox.addEventListener("change", () => runAction(async () => {
-        checkbox.disabled = true;
-        try {
-          await window.idleFrancis.setGrandLineAutoEnter(group.id, account.id, checkbox.checked);
-        } finally {
-          await refresh();
-        }
-      }));
-      const label = document.createElement("span");
-      label.textContent = "Entrar automaticamente após restaurar";
-      control.append(checkbox, label);
-      contents.append(control);
-    }
-
     const actions = document.createElement("div");
     actions.className = "account-actions";
     const selectAccount = () => runAction(async () => {
       await window.idleFrancis.startAccount(group.id, account.id);
       await refresh();
     });
-    identity.addEventListener("click", selectAccount);
+    let accountClickTimer = null;
+    identity.addEventListener("click", (event) => {
+      const clickedName = event.target instanceof Element && event.target.closest(".account-name");
+      if (!clickedName) {
+        if (accountClickTimer !== null) clearTimeout(accountClickTimer);
+        accountClickTimer = null;
+        selectAccount();
+        return;
+      }
+      if (event.detail >= 2) {
+        if (accountClickTimer !== null) clearTimeout(accountClickTimer);
+        accountClickTimer = null;
+        openAccountDialog(group.id, account);
+        return;
+      }
+      if (accountClickTimer !== null) clearTimeout(accountClickTimer);
+      accountClickTimer = setTimeout(() => {
+        accountClickTimer = null;
+        selectAccount();
+      }, 500);
+    });
     card.addEventListener("click", (event) => {
       if (event.target instanceof Element && event.target.closest("button, input, select, label")) return;
       selectAccount();
     });
-    const renameButton = document.createElement("button");
-    renameButton.type = "button";
-    renameButton.className = "icon-button";
-    renameButton.title = `Renomear ${account.name}`;
-    renameButton.textContent = "✎";
-    renameButton.addEventListener("click", () => runAction(async () => {
-      openAccountDialog(group.id, account);
-    }));
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
     deleteButton.className = "icon-button danger-text";
@@ -221,7 +386,7 @@ function renderAccounts(group) {
       await window.idleFrancis.deleteAccount(group.id, account.id);
       await refresh();
     }));
-    actions.append(renameButton, deleteButton);
+    actions.append(deleteButton);
     card.append(contents, actions);
     list.append(card);
   }
@@ -247,7 +412,7 @@ function renderRotomButton(group) {
 
 function render() {
   requestAnimationFrame(updateGameViewLayout);
-  const state = JSON.stringify([groups, sessions, selectedGroupId, selectedAccountId, globalEconomy, localHost, hostControlStatus, extensions, extensionSessions, settingsOpen, settingsTab, extensionGroupId, Math.floor(Date.now() / 60_000)]);
+  const state = JSON.stringify([groups, sessions, selectedGroupId, selectedAccountId, globalEconomy, localHost, hostControlStatus, extensions, extensionSessions, settingsOpen, settingsTab, extensionGroupId, gameSearchQuery, Math.floor(Date.now() / 60_000)]);
   if (state === lastRenderedState) return;
   lastRenderedState = state;
   const economyButton = byId("economy-toggle");
@@ -260,24 +425,35 @@ function render() {
   byId("economy-help").textContent = globalEconomy
     ? "Ligado: menos trabalho do navegador sem foco; modo salvo por conta no PokéIdle e Modo Light no Grand Line quando ele perde foco."
     : "Desligado: sem throttling nem novas seleções. Modos já aplicados no jogo permanecem.";
+  const group = groups.find((item) => item.id === selectedGroupId);
+  const isHome = !settingsOpen && !group;
+  homeScreen.hidden = false;
+  homeScreen.classList.toggle("header-only", !isHome && !settingsOpen);
+  homeScreen.classList.toggle("settings-mode", settingsOpen);
+  shell.hidden = isHome;
+  shell.classList.toggle("game-mode", !settingsOpen && Boolean(group));
+  shell.classList.toggle("settings-mode", settingsOpen);
+  shell.classList.remove("home-mode");
+  byId("game-context-header").hidden = settingsOpen || !group;
+  const currentLocationLabel = settingsOpen ? "Configurações" : group?.name ?? "Início";
+  byId("current-location-label").textContent = currentLocationLabel;
+  byId("current-location-icon").textContent = settingsOpen ? "⚙" : group ? group.name.slice(0, 1).toUpperCase() : "⌂";
+  byId("current-location-nav").setAttribute("aria-label", `Local atual: ${currentLocationLabel}`);
+  const headerGroup = settingsOpen ? null : group;
+  byId("openAddGameLabel").textContent = headerGroup ? "Adicionar conta" : "Adicionar Jogo";
+  byId("openAddGameBtn").setAttribute("aria-label", headerGroup ? `Adicionar conta para ${headerGroup.name}` : "Adicionar jogo");
   renderGroups();
   byId("open-settings").setAttribute("aria-pressed", String(settingsOpen));
   byId("settings-view").hidden = !settingsOpen;
-  const group = groups.find((item) => item.id === selectedGroupId);
-  byId("group-actions").hidden = settingsOpen || !group;
-  welcome.hidden = settingsOpen || groups.length > 0;
   gameView.hidden = settingsOpen || !group;
-  emptyGroups.hidden = settingsOpen || groups.length === 0 || Boolean(group);
+  renderHome();
   if (settingsOpen) {
     renderSettings();
     return;
   }
-  if (!group) return;
-  const integrationCount = group.integration
-    ? groups.filter((item) => item.integration?.id === group.integration.id).reduce((sum, item) => sum + item.accounts.length, 0)
-    : 0;
-  byId("new-account").disabled = group.integration?.accountLimit !== undefined && integrationCount >= group.integration.accountLimit;
-  byId("new-account").textContent = byId("new-account").disabled ? "Limite de contas" : "＋ Conta";
+  if (!group) {
+    return;
+  }
   renderAccounts(group);
   renderRotomButton(group);
 }
@@ -306,11 +482,12 @@ async function refresh() {
   extensionSessions = extensionSnapshot.sessions;
   selectedAccountId = library.selectedAccountId;
   globalEconomy = library.globalEconomy;
-  if (!groups.some((group) => group.id === selectedGroupId)) {
-    selectedGroupId = groups[0]?.id ?? null;
-  }
-  if (selectedGroupId) selectedAccountId = await window.idleFrancis.selectGroup(selectedGroupId);
-  else selectedAccountId = null;
+  if (!groups.some((group) => group.id === selectedGroupId)) selectedGroupId = null;
+  if (selectedGroupId) {
+    const focusedAccountId = await window.idleFrancis.selectGroup(selectedGroupId);
+    const selectedGroup = groups.find((group) => group.id === selectedGroupId);
+    selectedAccountId = focusedAccountId ?? selectedGroup?.accounts[0]?.id ?? null;
+  } else selectedAccountId = null;
   render();
 }
 
@@ -430,6 +607,17 @@ async function runAction(action) {
   }
 }
 
+async function deleteGameGroup(groupId) {
+  const group = groups.find((item) => item.id === groupId);
+  if (!group || !window.confirm(`Excluir o grupo “${group.name}” e suas ${group.accounts.length} contas?`)) return;
+  await window.idleFrancis.deleteGroup(group.id);
+  if (selectedGroupId === group.id) {
+    selectedGroupId = null;
+    selectedAccountId = null;
+  }
+  await refresh();
+}
+
 function openGroupDialog(group = null) {
   editingGroupId = group?.id ?? null;
   const form = byId("group-form");
@@ -462,6 +650,24 @@ function openAccountDialog(groupId, account = null) {
   accountDialog.showModal();
 }
 
+function openAddGameOrAccount() {
+  const group = settingsOpen ? null : groups.find((item) => item.id === selectedGroupId);
+  if (!group) {
+    openGroupDialog();
+    return;
+  }
+
+  const integration = group.integration;
+  const integrationCount = integration?.id
+    ? groups.filter((item) => item.integration?.id === integration.id).reduce((sum, item) => sum + item.accounts.length, 0)
+    : group.accounts.length;
+  if (integration?.accountLimit !== undefined && integrationCount >= integration.accountLimit) {
+    showError(`${integration.name} permite até ${integration.accountLimit} contas por pessoa neste aplicativo.`);
+    return;
+  }
+  openAccountDialog(group.id);
+}
+
 async function updateGroupRuleNote() {
   const input = byId("group-form").elements.url;
   const url = input.value;
@@ -479,6 +685,64 @@ for (const button of document.querySelectorAll("[data-close-dialog]")) {
 }
 
 byId("new-group").addEventListener("click", () => openGroupDialog());
+byId("openAddGameBtn").addEventListener("click", openAddGameOrAccount);
+byId("gameSearchInput").addEventListener("input", (event) => {
+  gameSearchQuery = event.currentTarget.value;
+  renderHome();
+});
+const showHome = () => {
+  selectedGroupId = null;
+  selectedAccountId = null;
+  settingsOpen = false;
+  render();
+};
+byId("brand-home").addEventListener("click", showHome);
+byId("home-brand").addEventListener("click", showHome);
+homeScreen.addEventListener("click", (event) => {
+  const navigationButton = event.target instanceof Element ? event.target.closest("[data-nav]") : null;
+  if (navigationButton) {
+    switch (navigationButton.dataset.nav) {
+      case "home":
+        showHome();
+        break;
+      case "twitch":
+      case "kick":
+        void runAction(() => window.idleFrancis.openChannels());
+        break;
+      case "settings":
+        settingsOpen = true;
+        render();
+        break;
+    }
+    return;
+  }
+
+  const editGroupButton = event.target instanceof Element ? event.target.closest("[data-edit-group]") : null;
+  if (editGroupButton) {
+    const group = groups.find((item) => item.id === editGroupButton.dataset.editGroup);
+    if (group) openGroupDialog(group);
+    return;
+  }
+
+  const deleteButton = event.target instanceof Element ? event.target.closest("[data-delete-group]") : null;
+  if (deleteButton) {
+    event.preventDefault();
+    event.stopPropagation();
+    void runAction(() => deleteGameGroup(deleteButton.dataset.deleteGroup));
+    return;
+  }
+
+  const row = event.target instanceof Element ? event.target.closest("[data-open-game], [data-game-row]") : null;
+  const groupId = row?.dataset.openGame ?? row?.dataset.gameRow;
+  const group = groups.find((item) => item.id === groupId);
+  if (group) void openGameGroup(group);
+});
+byId("group-list").addEventListener("click", (event) => {
+  const button = event.target instanceof Element ? event.target.closest(".group-item") : null;
+  if (!button) return;
+  const group = groups.find((item) => item.id === button.dataset.groupId);
+  if (group) void openGameGroup(group);
+});
 byId("open-channels").addEventListener("click", () => runAction(() => window.idleFrancis.openChannels()));
 byId("open-settings").addEventListener("click", () => {
   settingsOpen = !settingsOpen;
@@ -547,8 +811,13 @@ for (const [id, key] of [["launch-at-startup", "launchAtSystemStartup"], ["resto
     }
   }));
 }
-byId("welcome-new-group").addEventListener("click", () => openGroupDialog());
 byId("economy-toggle").addEventListener("click", () => runAction(async () => {
+  const enabled = !globalEconomy;
+  await window.idleFrancis.setGlobalEconomy(enabled);
+  globalEconomy = enabled;
+  render();
+}));
+byId("globalEcoToggle").addEventListener("click", () => runAction(async () => {
   const enabled = !globalEconomy;
   await window.idleFrancis.setGlobalEconomy(enabled);
   globalEconomy = enabled;
@@ -559,11 +828,6 @@ byId("rotom-sniper-button").addEventListener("click", () => runAction(async () =
   if (!group) return;
   await window.idleFrancis.openRotomCockpit(group.id);
 }));
-byId("edit-group").addEventListener("click", () => openGroupDialog(groups.find((group) => group.id === selectedGroupId)));
-byId("new-account").addEventListener("click", () => {
-  openAccountDialog(selectedGroupId);
-});
-
 byId("group-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -597,14 +861,6 @@ byId("account-form").addEventListener("submit", (event) => {
     }
   });
 });
-
-byId("delete-group").addEventListener("click", () => runAction(async () => {
-  const group = groups.find((item) => item.id === selectedGroupId);
-  if (!group || !window.confirm(`Excluir o grupo “${group.name}” e suas ${group.accounts.length} contas?`)) return;
-  await window.idleFrancis.deleteGroup(group.id);
-  selectedGroupId = null;
-  await refresh();
-}));
 
 void refresh().catch(showError);
 setInterval(() => { void refresh().catch(() => {}); }, 3000);

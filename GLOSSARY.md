@@ -28,7 +28,7 @@ _Evitar_: suporte genérico (quando houver ajuste específico do jogo)
 Um complemento de navegador vinculado a um grupo de jogo e disponível nas sessões das contas desse grupo.
 _Evitar_: extensão global
 
-No Grand Line IdleVerse, a integração mantém grupos e sessões isoladas e, com a economia global ligada, seleciona **Modo Light** quando a sessão perde o foco. A entrada no jogo após restaurar a sessão é uma automação separada, configurada por conta.
+No Grand Line IdleVerse, a integração mantém grupos e sessões isoladas e, com a economia global ligada, seleciona **Modo Light** quando a sessão perde o foco. A entrada automática em **Jogar** fica ativa para todas as contas e só age quando a sessão já está autenticada.
 
 **Automação de jogo**:
 Uma ação dentro de um jogo executada pelo Idle Francis para uma conta de jogo. Cada automação precisa ser estudada para o jogo correspondente e define as contas, o gatilho e o controle próprios; uma integração não implica autorização para executar ações.

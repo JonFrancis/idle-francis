@@ -156,7 +156,23 @@ O proprietário confirmou que validou todos os critérios da validação geral e
 
 **Validação técnica e implantação — 9 de dezembro:** `node --check` passou nos dois arquivos alterados, `npm test` passou (49/49), `npm run typecheck` passou e `git diff --check` não encontrou problemas. A release `/home/jonfrancis/idle-francis/releases/twitch-chrome-login-9976c95` passou o deploy: 49 testes, typecheck, três cenários de carga e três de encerramento do Electron. `idle-francis.service` está ativo e habilitado, `/health` retorna `ready`, e `current` aponta para essa release.
 
-**Validação de uso real pendente:** no painel Ubuntu, o proprietário precisa abrir **Twitch e Kick**, selecionar Twitch e a conta 1, clicar em **Entrar** e completar o login na janela oficial do Chrome. A senha e qualquer código devem ser digitados somente na Twitch. O aceite final exige que o nome correto apareça e os canais carreguem sem HTTP 401. O cadastro de desenvolvedor existente permanece intacto; esta rota de sessão web não exige que o proprietário crie um cadastro por conta. A API oficial Helix de Channel Points documenta recompensas e resgates de broadcasters, mas não o saldo do espectador. Se a sessão web não autenticar a consulta, a alternativa suportada é limitar Helix a dados públicos. Não usar Client IDs de terceiros. A issue #29 continua aberta até a validação real.
+**Reprodução real com Chrome oficial — 9 de dezembro:** o proprietário abriu **Twitch e Kick → Twitch → Conta 1 → Entrar** no painel Ubuntu. O app abriu `google-chrome-stable 159.0.8154.58`, e a página oficial carregou; depois do envio do e-mail, a Twitch mostrou novamente o aviso de navegador não suportado. A captura restrita registrou respostas de `passport.twitch.tv` com `status=400 code=5025` (além de respostas 200); não guardou caminho, corpo ou credenciais. Um tópico no fórum de desenvolvedores da Twitch associa o mesmo código a `integrity failed`, mas não é um diagnóstico oficial nem prova qual sinal foi rejeitado. O resultado torna improvável que a causa seja apenas uma versão antiga do navegador: o Chrome 159 foi promovido por Google ao canal estável para Linux em 8 de dezembro, e a Twitch declara suporte às duas versões mais recentes do Chrome.
+
+**Comparação no Chrome normal — 9 de dezembro:** depois, o proprietário repetiu o login em Chrome normal no mesmo Ubuntu, iniciado fora do Idle Francis e sem `--remote-debugging-pipe`; a Twitch mostrou o mesmo aviso. Essa tentativa visual não teve captura HTTP, então não há código 5025 confirmado para ela. O resultado reduz a hipótese de que o pipe seja a causa única, mas os testes continuam compartilhando host Ubuntu, Xvfb e rota de rede.
+
+**Comparação com desktops — 9 de dezembro:** o proprietário relata que Chrome e Firefox normais funcionam em Windows e Linux desktop. O Linux desktop usa a mesma rede doméstica do servidor; VPN/proxy não está ativo nos navegadores que funcionam. Portanto, não é necessário repetir os logins nesses dispositivos. O servidor usa rota IPv4 direta pelo roteador, sem exit node Tailscale, e `www.twitch.tv` responde HTTP 200 por IPv4; isso confirma só a conectividade básica.
+
+**Checagem do host:** o DNS do Ubuntu usa o roteador doméstico; o Tailscale não fornece DNS nessa interface. `idle-francis.service` não tem sandbox de rede nem regras de endereço IP do systemd, e o relógio está sincronizado por NTP. Isso afasta configurações óbvias de proxy, DNS alternativo, isolamento de rede ou horário incorreto.
+
+**Pista do ambiente gráfico:** o serviço atual executa em Xvfb `:99`, enquanto o servidor tem NVIDIA GTX 1050 Ti e driver 580.196.07. O Chromium interno registra WebGL 1/2 bloqueado; não há sessão Xorg ativa. Isso é uma hipótese testável, não um diagnóstico: a mensagem também ocorreu no Idleterino no servidor, e não foi confirmado se aquela sessão usava Xvfb.
+
+**Teste com NVIDIA real — 9 de dezembro:** após iniciar uma unidade temporária isolada, o proprietário tentou no Chrome oficial 159 em Xorg `:100`, ligado à GTX 1050 Ti. O Chrome registrou que selecionou o adapter NVIDIA via Vulkan; o log do Xorg confirmou driver NVIDIA e DRI2. Mesmo assim, o proprietário viu novamente o aviso de navegador não suportado após enviar o e-mail. Essa tentativa não teve captura HTTP, então não atribuir a ela novo código 5025. A troca de Xvfb por GPU real não corrigiu o problema.
+
+**Login social pelo Google — 9 de dezembro:** ao clicar **Continuar com Google** na tela Twitch aberta pelo app, o Google mostrou “Este navegador ou esta aplicação podem não ser seguros”. O app inicia o Chrome com `--remote-debugging-pipe` e controla a sessão para detectar o fim do login. A orientação oficial do Google diz que sign-ins podem ser bloqueados quando o browser é controlado por automação; isso explica provavelmente o botão Google nessa janela e não o erro 5025 do login Twitch direto. Não repetir o fluxo Google no Chrome controlado.
+
+**Limpeza:** a janela e o perfil temporário do Chrome foram encerrados/apagados; a rota Tailscale de teste e os serviços VNC/websockify foram removidos. `idle-francis.service` permaneceu ativo. A unidade Xorg temporária tem expiração automática de 20 minutos; não altera o display `:99` nem as sessões de jogo.
+
+**Próximo passo:** não repetir o login no Ubuntu até haver uma hipótese nova. A versão oficial do Chrome, o pipe de depuração, Xvfb e a ausência de GPU já foram afastados como causa única; account/network-wide block também é menos provável porque os desktops funcionam na mesma rede sem VPN. A causa interna da Twitch continua desconhecida. Abrir chamado no [suporte oficial da Twitch](https://help.twitch.tv/s/contactsupport?language=en_US) com versão, sistema, passos de reprodução e o código 5025 da captura anterior; ocultar o e-mail antes de anexar a captura. Um projeto separado no mesmo servidor não muda o host e não é recomendado. O Ubuntu Server permanece o alvo da correção. A pesquisa está em [twitch-ubuntu-login-investigation.md](research/twitch-ubuntu-login-investigation.md). A sessão da Conta 1 e os canais seguem pendentes; a issue #29 permanece aberta.
 
 ### Atualização da lista de canais
 
@@ -319,9 +335,9 @@ O deploy Ubuntu ficou pendente enquanto a API mostrava um visualizador conectado
 
 ### Entrada automática no Grand Line após restaurar sessão — deploy 8 de dezembro
 
-O usuário autorizou prosseguir ciente do risco dos termos oficiais, que proíbem automação externa não autorizada. Essa aceitação do proprietário foi registrada; não há autorização expressa do operador do jogo. A preferência é por conta e começa desligada em contas existentes sem valor salvo e em contas novas.
+O usuário autorizou prosseguir ciente do risco dos termos oficiais, que proíbem automação externa não autorizada. Essa aceitação do proprietário foi registrada; não há autorização expressa do operador do jogo. Em 10 de dezembro, por pedido do proprietário, a preferência individual foi removida: todas as contas Grand Line existentes são migradas para ativa, e contas novas ou grupos convertidos para Grand Line também ficam ativas.
 
-Quando ativada, a automação só tenta entrar na origem HTTPS exata `grandline.idleverse.online`, se `sessionStorage` contiver o token restaurado `gla.token`, o formulário `.auth-card` não estiver visível e houver exatamente um controle visível, habilitado e com texto normalizado exatamente igual a **Jogar**. Aceita um botão ou um link interno para `/play/index.html`; ignora links externos, **Jogar agora**, login e cadastro. A tentativa é limitada a 60 verificações de 500 ms após o carregamento; ao desligar a opção, o temporizador é cancelado.
+Em todas as contas Grand Line, a automação só tenta entrar na origem HTTPS exata `grandline.idleverse.online`, se `sessionStorage` contiver o token restaurado `gla.token`, o formulário `.auth-card` não estiver visível e houver exatamente um controle visível, habilitado e com texto normalizado exatamente igual a **Jogar**. Aceita um botão ou um link interno para `/play/index.html`; ignora links externos, **Jogar agora**, login e cadastro. A tentativa é limitada a 60 verificações de 500 ms após o carregamento; não há mais controle individual para desligar essa entrada na interface.
 
 **Validação técnica:** `npm run typecheck`, `node --check src/renderer/renderer.js`, `git diff --check` e validação de sintaxe/caminho autenticado do script injetado passaram. No Ubuntu, a release `/home/jonfrancis/idle-francis/releases/grand-line-entry-20261208` passou `npm test` (46/46), typecheck, três cenários de carregamento e três de encerramento do Electron. `idle-francis.service` ficou ativo e habilitado, `/health` retornou `ready`, `current` aponta para a release e `check-panel.py` passou. No Windows, o pacote está em `release/grand-line-entry-20261208/Idle Francis-win32-x64/IdleFrancis.exe` e o atalho da Área de Trabalho aponta para ele. Os processos que já estavam abertos continuam usando `release/hunt-xp-retry-20261208` até o encerramento normal e a reabertura do aplicativo.
 
@@ -339,6 +355,60 @@ O pacote Windows está em `release/grand-line-entry-link-20261208/Idle Francis-w
 
 Depois da correção, o proprietário confirmou no chat que a automação funcionou. Não informou a conta usada nem detalhes adicionais do teste; o registro limita-se à confirmação recebida. O aceite do risco dos termos permanece distinto de qualquer autorização do operador do jogo.
 
+## Remoção do Idleterino independente e do desktop legado — 9 de dezembro de 2026
+
+**Pedido e confirmação do proprietário:** o proprietário informou que não usa mais a instalação independente do Idleterino no Ubuntu e pediu a remoção dela e do ambiente visual usado especificamente para acessá-la.
+
+**Alteração operacional:** foram removidos o pacote Idleterino 0.3.44, os aplicativos centrais do XFCE e `xrdp`/`xorgxrdp`. Também foram apagados o autostart, o perfil `~/.config/Idleterino` (cerca de 387 MB), a cópia `~/.local/opt/Idleterino-0.3.32` (278 MB), as preferências XFCE, três scripts de suporte e a conta Linux dedicada `idleterino`, cujo diretório pessoal estava vazio. Não restaram repositório APT, pacote `.deb` em cache ou cadastro de inicialização. A simulação e o histórico do APT confirmaram a remoção direcionada de outros 41 pacotes antigos de XFCE, menus, X11 e compilador. Foram preservadas como instalação manual as dependências compartilhadas `libnotify4`, `xdg-utils`, `libpulse-mainloop-glib0`, `libflac12t64` e `libllvm20`.
+
+**Validação técnica:** `dpkg-query` não encontrou os pacotes antigos; a conta e seu grupo foram removidos. `idle-francis.service` permaneceu ativo, `/health` retornou `ready`, o Tailscale Serve manteve o encaminhamento HTTPS privado e as portas 5909, 6089 e 43178 continuaram abertas em loopback. A execução final de `scripts/ubuntu/check-panel.py` parou no pré-requisito porque já havia um visualizador conectado (`viewing=true`); ela não desconectou nem alterou a sessão. O script havia passado após a primeira remoção, antes da purga adicional. A validação confirma a saúde operacional observada, não login ou progresso em jogos.
+
+**Limite da limpeza:** não foi executado `apt autoremove` amplo; a simulação anterior listava 126 pacotes, inclusive utilitários sem relação direta com o desktop antigo. As pastas `src/vendor/idleterino` continuam no projeto porque atendem à integração Twitch/Kick do próprio Idle Francis. A issue [#27](https://github.com/JonFrancis/idle-francis/issues/27) registra o resultado operacional.
+
+## Diagnóstico de consumo de RAM no Windows — 9 de dezembro de 2026
+
+**Medição inicial:** com quatro contas PokéIdle e duas contas Grand Line em execução, a soma de `WorkingSet64` dos processos do Idle Francis ficou em 5,05–5,08 GB e a soma de `PrivateMemorySize64` em 4,23–4,26 GB durante seis amostras em 16 segundos. A soma de working sets pode contar memória compartilhada mais de uma vez, e memória privada comprometida não equivale à RAM física residente. A amostra posterior de `Private Working Set` abaixo é melhor para estimar RAM física privada. O Brave ficou em 3,35–3,43 GB de working set somado e 2,75–2,81 GB privado; além da mesma ressalva de soma, os workloads não são equivalentes.
+
+**Distribuição observada:** 17 processos renderer somaram cerca de 4,11 GB de working set; o processo GPU, 0,65 GB; o processo principal, 0,24 GB. A amostra curta não mostrou crescimento, então não confirma vazamento. O CSV de FPS da AMD não identificou processo nem FPS (todas as amostras `N/A`) e não relaciona a pausa ao Idle Francis.
+
+**Mapeamento por conta em amostra posterior:** um renderizador principal por conta somou 2,35 GB de working set e 2,07 GB privados (0,27–0,65 GB residentes por conta). Os 11 renderizadores restantes somaram 1,41 GB residentes e 0,58 GB privados. O total residente mudou entre as capturas, enquanto a soma privada dos renderizadores permaneceu perto de 2,65 GB; as linhas de comando não identificaram os 11 processos como processos de extensão, o que não exclui scripts de extensão nos renderizadores das contas.
+
+**Fatores de arquitetura confirmados:** existe um `WebContentsView` por conta ativa, com uma partição persistente isolada por conta. Ao alternar, o app remove a view do layout e mantém o `WebContents`; parar a conta é que o fecha. Cada grupo PokéIdle recebe duas extensões por padrão, e o gerenciador carrega as extensões em cada sessão/partição. As quatro contas PokéIdle, portanto, carregam as duas extensões em quatro contextos. Isso é custo que cresce com as contas e extensões ativas, mas os tamanhos dos pacotes no disco não medem sua memória em execução.
+
+**Candidato para a pausa na Hunt, ainda sem perfil:** a automação interna da Hunt instala uma `MutationObserver` em toda a árvore do documento em cada sessão PokéIdle; a cada lote de mutações, agenda uma verificação por `requestAnimationFrame`. A verificação mede layout e tenta posicionar o controle. Isso pode acrescentar trabalho quando a página do jogo atualiza o DOM, mas ainda não há perfil que demonstre que cause a pausa de um segundo ou explique o consumo de RAM.
+
+O throttling em segundo plano limita timers/animações, mas não descarrega a memória da página. Isso explica a retenção observada, sem provar que ela cause a pausa. O tamanho da memória do processo principal continua pequeno frente aos renderizadores e GPU.
+
+**Validação e próximo passo:** foi feita amostragem passiva de processos e revisão de código; não houve mudança de código nem teste funcional. O proprietário confirmou que as sessões do Windows precisam continuar progredindo em segundo plano; descarregar ou fechar os `WebContents` contraria o objetivo do app. A janela estava oculta na bandeja, então foi possível medir os processos ativos sem alterar as sessões. A issue [#30](https://github.com/JonFrancis/idle-francis/issues/30) acompanha a identificação e redução de overhead por conta, extensão e renderização sem interromper sessões.
+
+### Janela oculta na bandeja — 9 de dezembro, 19:11
+
+**Correção de estado:** fechar a janela do Windows esconde o Idle Francis na bandeja; não encerra o processo nem as sessões. A árvore de processos confirmou uma instância principal e as seis contas em execução. Portanto, a amostra abaixo foi feita enquanto o app já estava oculto, sem reabri-lo.
+
+**RAM física privada e memória comprometida:** quatro capturas ao longo de 10 segundos encontraram 26 processos do Idle Francis, `Private Working Set` de 2,67–2,70 GB, soma do `Working Set` de 5,59–5,61 GB e `Private Bytes` de 4,91–4,94 GB. A soma do `Working Set` inclui páginas compartilhadas em vários processos e pode contar a mesma RAM mais de uma vez; o `Private Working Set` (cerca de 2,7 GB) é a medida mais útil aqui para RAM física privada. O número de processos variou em relação à amostra anterior, então as duas séries não são comparação controlada.
+
+**Efeito de congelar páginas:** hoje, ao esconder a janela, o app já aplica throttling de timers/animações aos `WebContents` e mantém as sessões vivas. O estado congelado do Chromium para timers e callbacks de rede/JavaScript; o estado descartado é que remove a página da memória e exige recarga. Congelar pode reduzir atividade de CPU, mas não há base para esperar uma redução grande de RAM mantendo a lógica local do jogo ativa. Não foi aplicado congelamento.
+
+**Próximo passo:** perfilar memória e tarefas longas com todas as sessões ativas; avaliar otimizações que preservem a execução em segundo plano.
+
+### Twitch e Kick ocultas — verificação de memória, 9 de dezembro
+
+**Comportamento no código:** não abrir a janela **Twitch e Kick** não desliga a coleta. Quando uma plataforma está habilitada, cada módulo pode manter uma janela API e até duas janelas ocultas por conta para canais ao vivo; essas janelas carregam Twitch/Kick de verdade e usam `backgroundThrottling: false` para continuar reproduzindo e contabilizar o acompanhamento. Fechar a janela de controle também a esconde, em vez de destruí-la. Desabilitar a plataforma chama `stop()`, que fecha os watchers e a janela API.
+
+**Configuração encontrada:** `channels.json` atualmente marca Twitch e Kick como desabilitadas, com duas contas por plataforma. Os arquivos individuais ainda guardam `farming=true`, 17 canais e limite de dois watchers; essas preferências não iniciam as janelas enquanto o módulo global está desabilitado. O arquivo global foi gravado às 19:15:24, depois do início do processo às 18:18:52.
+
+**Medição antes/depois no mesmo processo:** às 19:11, antes da gravação da configuração global, havia 26 processos (21 renderizadores), 2,67–2,70 GB de `Private Working Set` e 4,91–4,94 GB de `Private Bytes`. Às 19:20, com a configuração global desabilitada, havia 13 processos (8 renderizadores), 1,55–1,56 GB de `Private Working Set` e 3,21–3,22 GB de `Private Bytes`. Os mesmos seis renderizadores das contas de jogo continuaram ativos, com os mesmos PIDs; a maior parte da queda ocorreu entre renderizadores sem ID de conta. A queda de cerca de 1,1 GB de RAM privada residente e 1,7 GB de memória comprometida coincide com a desativação e indica que os módulos/visualizadores Twitch e Kick eram um grande contribuinte. As duas plataformas foram desligadas juntas e a configuração anterior não foi capturada, então a divisão por plataforma e a causalidade exata ainda não estão isoladas.
+
+**Estado atual e implicação:** o app mantém os seis jogos rodando em segundo plano; Twitch e Kick estão desabilitadas globalmente. Se o usuário quiser voltar a farmar canais, fechar a janela de controle não basta para interromper os players ocultos; é preciso desligar o módulo da plataforma. A contribuição da janela local de controle que fica escondida na bandeja não foi medida separadamente.
+
+### Indicador de memória na aba Twitch/Kick — correção de leitura, 9 de dezembro
+
+**Captura do proprietário:** o painel mostra `0 lives acompanhadas · 3026 MiB no aplicativo`, enquanto `Acompanhar automaticamente` está marcado. A interface calcula esses dois valores separadamente: as lives são `s.channels.filter(c => c.watching).length`; `memoryMB` vem de `app.getAppMetrics()` somando os working sets de todos os processos Electron. O mesmo número global é mostrado em Twitch e Kick; não é RAM daquela plataforma nem da aba.
+
+**Conferência no Windows:** a soma atual dos `Working Set` dos processos do Idle Francis foi 3005 MiB, praticamente o valor da captura. O `Private Working Set` somou 1585 MiB; `Private Bytes`, 3276 MiB. Seis renderizadores de contas de jogo responderam por cerca de 1929 MiB de `Working Set` (1228 MiB privados residentes). Assim, os ~3 GB mostrados não significam que Twitch/Kick estejam usando ~3 GB; o indicador inclui jogos, GPU, interface, processos de Chromium e memória compartilhada.
+
+**Estado dos controles:** a caixa `Acompanhar automaticamente` exibe a preferência persistida `config.farming`, não a quantidade de viewers ativos. A configuração global `channels.json` está com Twitch e Kick desabilitadas; o adaptador para os módulos, enquanto os arquivos por conta preservam `farming=true`. Por isso a caixa pode continuar marcada com zero lives. `Conectado como ...` indica a sessão autenticada salva, não que exista uma live sendo acompanhada. O agente não alterou nem reativou esses controles.
+
 ### RAM por conta e plataforma — pacote local de teste, 9 de dezembro
 
 **Correção do indicador:** o total antigo da Twitch/Kick somava todos os working sets de `app.getAppMetrics()`, incluindo jogos, GPU e interface. Agora os jogos são associados ao PID do processo de renderização de cada `WebContentsView`; o total ao lado do grupo soma somente as contas daquele jogo que estão abertas. A linha de status de cada cartão mostra a conta individual. Os cartões mantêm a altura e a linha já existentes.
@@ -352,3 +422,137 @@ Os valores são a soma do working set residente dos renderizadores associados, e
 **Conferência visual da build — 9 de dezembro:** a primeira abertura pelo seletor do Windows apontou para o pacote antigo; depois de encerrar a instância, o executável do pacote novo foi iniciado pelo caminho completo e a janela confirmou o `app.asar` de `ram-metrics-20261209`. A lista exibiu as quatro contas PokéIdle em execução com aproximadamente 991 MiB (1,0 GiB) e as duas Grand Line com aproximadamente 1,1 GiB. Os cartões mostraram cerca de 234–271 MiB por conta nessa amostra; o valor varia entre atualizações. Twitch e Kick exibiram 0 MiB em cada plataforma e conta porque ambas estão globalmente desativadas e não mantêm janelas de acompanhamento. Nenhuma opção foi alterada.
 
 Os testes automatizados não foram executados. A conferência de uso real pelo proprietário ainda está pendente. A investigação de pausas na Hunt e de oportunidades de reduzir memória continua na issue #30; esta entrega melhora a atribuição dos números, sem reduzir a RAM consumida.
+
+## Estudo visual da home genérica — issue #31 — 9 de dezembro de 2026
+
+**Direção escolhida para explorar:** o proprietário prefere seleção de jogos, composição assimétrica e um roxo mais forte. Não quer a convenção de tela de título com nome do aplicativo e descrição genérica, pois já conhece o próprio app. Uma peça pixel art pode ser o único foco visual, desde que não torne a composição quadrada; uma proposta também deve testar a ausência de arte.
+
+**Protótipo:** três variações estão na worktree local `codex/home-phase-prototype`, em `src/renderer/home-prototype.html`, servidas em `http://127.0.0.1:4179/` pelo script `npm run prototype:home`. A página oferece A — seleção lateral com arte pixelada; B — pôster editorial assimétrico com arte; C — composição aberta assimétrica sem arte. Todas usam nomes, contas, níveis, estados e métricas fictícios; a prévia não consulta nem altera a biblioteca real e não decide os campos finais dos jogos. Nenhuma tela do app foi alterada.
+
+**Conferência visual:** as três variações foram observadas em desktop a 1366 × 900 e em celular a 390 × 844. Nos três estados móveis, `document.documentElement.scrollWidth` mediu 375 px para viewport de 390 px, sem rolagem horizontal. A navegação entre propostas funciona. A prévia sugere uma home de consulta; não há ações de jogo ligadas aos dados fictícios.
+
+**Limites naquele momento:** a conferência validava apenas o protótipo e suas dimensões, sem testar a home real nem dados de sessão, nível ou RAM. Nenhuma tela do app tinha sido alterada; a escolha da direção e a implementação continuavam pendentes. Em 9 de dezembro, o proprietário enviou a referência HTML e pediu que ela se tornasse a home. A pesquisa de referências está em [home-visual-directions.md](research/home-visual-directions.md).
+
+**Histórico:** as três propostas anteriores foram rejeitadas por parecerem genéricas e quadradas, com excesso de caixas, degradês, fontes e cores que não agradaram. A worktree, branch e servidor daquelas prévias foram removidos sem alterar o app.
+
+## Implementação da home a partir do HTML — issue #31 — 9 de dezembro de 2026
+
+**Resultado:** a home do renderer agora apresenta a biblioteca real em linhas selecionáveis, com nome e integração do jogo, contas cadastradas, quais sessões têm a página aberta e RAM residente por jogo e conta. A busca filtra os jogos cadastrados; os botões para adicionar um jogo e abrir suas contas usam os fluxos existentes. A home abre ao iniciar sem selecionar automaticamente um grupo. O nome do app e o item **Início (Jogos)** retornam à biblioteca.
+
+**Escopo visual:** o tratamento roxo/vinho, a hierarquia compacta, a barra de memória e os itens de conta são usados na home. Na tela de jogo, a barra superior e o menu lateral repetem a navegação da home; a lista de contas e o botão Rotom Sniper ocupam a faixa central do cabeçalho. Configurações e a janela Twitch/Kick mantêm o design anterior.
+
+**Pacote Windows e atalhos:** `npm run package:windows -- --preview=home-review-20261209` concluiu o build e gerou `release/home-review-20261209/Idle Francis-win32-x64/IdleFrancis.exe`. Os atalhos do Desktop e Menu Iniciar apontam para essa release. A preferência existente para iniciar com o Windows estava ligada; o registro de inicialização agora aponta para o novo executável com `--background`.
+
+**Conferência visual do pacote:** abri o executável gerado com um perfil separado em `%TEMP%\idle-francis-home-review-package-20261209`. Esse perfil contém três jogos fictícios e nove contas de demonstração, sem cookies nem sessões reais; a restauração de sessões está desligada nele. A home do pacote abriu e exibiu as linhas de jogos, contas, busca, memória e navegação. O processo real que já estava usando a release `ram-metrics-20261209` permaneceu aberto; nenhuma sessão foi encerrada ou migrada.
+
+**Validação técnica:** o build do pacote, `node --check src/renderer/renderer.js` e `git diff --check` passaram. Testes automatizados não foram executados. A conferência visual confirma a renderização do pacote com dados fictícios, não autenticação ou progresso de jogo.
+
+**Próximo passo:** o proprietário pode revisar a janela de demonstração que está aberta. Para usar a nova versão com os dados reais, encerre a instância antiga normalmente quando puder interromper as sessões e reabra pelo atalho atualizado; os dados reais permanecem no perfil original. O nível da conta (#22), o redesign das abas Twitch (#23) e a investigação de RAM (#30) continuam sendo tarefas separadas.
+
+### Correção de responsividade da home em tela cheia — issue #31 — 9 de dezembro de 2026
+
+**Captura do proprietário:** em tela cheia, o trilho de navegação e a lista de jogos se sobrepunham, e a barra superior continuava limitada ao centro. A causa foi a ordem dos estilos: o CSS específico da home carregava antes das utilidades Tailwind, que voltavam a aplicar `max-w-7xl`; ao mesmo tempo, o deslocamento da lista permanecia ativo.
+
+**Correção:** `home-tailwind.css` agora carrega antes de `home.css`. Em janelas largas, a barra superior e o trilho ocupam a largura disponível, os controles globais ficam à direita, e a lista fica centralizada sem invadir a navegação. A largura da lista acompanha o espaço restante entre o trilho e as bordas.
+
+**Pacote Windows:** `npm run package:windows -- --preview=home-responsive-fixed-20261209` concluiu o build e gerou `release/home-responsive-fixed-20261209/Idle Francis-win32-x64/IdleFrancis.exe`. Os atalhos do Desktop e Menu Iniciar e a entrada de inicialização do Windows apontam para esse executável.
+
+**Validação técnica e limite:** `node --check src/renderer/renderer.js` e `git diff --check` passaram. O novo pacote foi iniciado com uma cópia isolada de `games.json`, sem cookies e com restauração de sessões desligada; as sessões da instalação normal não foram encerradas. A captura anterior foi usada para corrigir a causa, mas a conferência visual em tela cheia após a correção ainda depende da confirmação do proprietário.
+
+### Menu da home na tela de jogo — issue #31 — 9 de dezembro de 2026
+
+**Pedido do proprietário:** ao abrir um jogo, repetir o menu superior e o menu lateral roxo da home. Mostrar o nome do jogo, as contas e o botão Rotom Sniper na faixa entre a marca da home e os indicadores globais de RAM/economia. Manter **Editar grupo**, **Excluir grupo** e a ação de conta/limite no cabeçalho da área do jogo.
+
+**Implementação:** a navegação lateral da home permanece visível junto do cabeçalho superior compartilhado; a antiga lateral do shell é substituída nesse modo. A lista de contas e o Rotom Sniper ficam no centro do cabeçalho, preservando seleção/abertura de conta, renomear, remover, entrada automática do Grand Line e a abertura do Cockpit para a conta em foco. Em janelas estreitas o cabeçalho usa duas linhas e o conteúdo do jogo começa abaixo dele. Configurações e Twitch/Kick não foram redesenhadas.
+
+**Pacote Windows:** `npm run package:windows -- --preview=game-header-sidebar-20261209` concluiu o build e gerou `release/game-header-sidebar-20261209/Idle Francis-win32-x64/IdleFrancis.exe`. Os atalhos do Desktop e Menu Iniciar apontam para esse executável.
+
+**Prévia e validação técnica:** a prévia foi iniciada com cópia isolada dos dois jogos e seis contas do `games.json`, sem cookies nem tokens, com restauração de sessões e inicialização do Windows desligadas nesse perfil. As sessões da instalação normal não foram encerradas. `node --check src/renderer/renderer.js`, `git diff --check` e o build do pacote passaram; testes automatizados não foram executados. O proprietário parou a inspeção automatizada e pediu para revisar a prévia diretamente. A revisão visual da lateral e a confirmação do proprietário seguem pendentes.
+
+**Próximo passo:** o proprietário deve conferir a janela da versão `game-header-sidebar-20261209` e dizer se a navegação e a faixa de ações ficaram no lugar esperado. Manter a issue aberta até essa revisão.
+
+### Ações da home e do jogo — issue #31 — 9 de dezembro de 2026
+
+**Ajustes pedidos:** remover o status “Runtime local” e suas indicações de Windows/economia; remover o lápis de renomeação, usando duplo clique no nome da conta para abrir o formulário atual; deixar a exclusão do grupo somente na home, com uma lixeira pequena junto de **Abrir**; e trocar o botão **Adicionar Jogo** para **Adicionar conta** na tela de jogo. O botão de adicionar conta permanece disponível; quando o limite aplicável já tiver sido atingido, ele mostra o aviso ao ser acionado. **Editar grupo** continua na faixa de ações do jogo.
+
+**Pacote Windows:** `npm run package:windows -- --preview=game-header-actions-20261209` concluiu o build e gerou `release/game-header-actions-20261209/Idle Francis-win32-x64/IdleFrancis.exe`. Os atalhos do Desktop e Menu Iniciar apontam para essa versão.
+
+**Prévia e validação técnica:** a janela foi aberta com dois jogos e seis contas em perfil isolado, sem cookies/tokens, com restauração de sessões e inicialização desligadas nesse perfil. Nenhuma sessão real foi encerrada. `node --check src/renderer/renderer.js`, `git diff --check` e o build passaram; testes automatizados não foram executados. A revisão visual desta rodada está pendente com o proprietário.
+
+**Próximo passo:** o proprietário deve abrir um jogo na prévia e conferir o botão **Adicionar conta**, as ações do grupo e a renomeação por duplo clique. Manter a issue aberta até confirmar.
+
+### Seleção e edição pelo menu lateral — issue #31 — 9 de dezembro de 2026
+
+**Ajustes pedidos:** mover **Editar grupo** do detalhe do jogo para um lápis junto de cada grupo nos menus laterais; marcar como ativo somente **Início (Jogos)** na biblioteca e o jogo escolhido no detalhe; e selecionar a primeira conta cadastrada como padrão quando o jogo ainda não tem uma conta em foco. O cartão da conta selecionada usa o mesmo destaque vinho/dourado da navegação. O nome da conta e o estado da sessão parada/aberta cresceram para aproveitar melhor o cabeçalho. Selecionar o jogo não inicia uma sessão automaticamente; abrir a conta continua sendo uma ação explícita.
+
+**Pacote Windows:** `npm run package:windows -- --preview=game-sidebar-edits-20261209` concluiu o build e gerou `release/game-sidebar-edits-20261209/Idle Francis-win32-x64/IdleFrancis.exe`. Os atalhos do Desktop e Menu Iniciar apontam para essa versão.
+
+**Prévia e validação técnica:** a prévia foi aberta com dois jogos e seis contas num perfil isolado, sem cookies/tokens e sem restauração de sessões. `node --check src/renderer/renderer.js`, `git diff --check` e o build passaram; testes automatizados não foram executados. A conferência da seleção do jogo e da conta padrão ainda depende da revisão manual do proprietário.
+
+**Próximo passo:** abrir um jogo pela lista lateral na janela da prévia e confirmar os destaques, o lápis e a leitura dos nomes/estados das contas. Manter a issue aberta até confirmar.
+
+### Local atual, contas e ações na home — issue #31 — 10 de dezembro de 2026
+
+**Correção pedida pelo proprietário:** o único item selecionado no menu lateral passa a identificar a tela atual: **Início** na biblioteca ou o nome do jogo na tela de jogo. Os jogos não aparecem também como links individuais na navegação, e não há um botão separado para voltar ao início. O logotipo continua levando à home.
+
+**Ajustes entregues:** o cabeçalho de jogo mostra até quatro contas sem rolagem horizontal em janelas largas. O cartão selecionado mantém o destaque; os outros só mostram contorno e fundo ao passar o mouse. Os cartões ficaram mais baixos, com a barra de rolagem preservada para janelas estreitas. **Editar grupo** fica agora num lápis junto das ações **Abrir** e excluir na linha do jogo, somente na home; não aparece na lateral.
+
+**Pacote Windows:** `npm run package:windows -- --preview=game-current-nav-20261210` gerou `release/game-current-nav-20261210/Idle Francis-win32-x64/IdleFrancis.exe`. Os atalhos do Desktop e Menu Iniciar foram atualizados e verificados contra esse executável.
+
+**Validação técnica:** o build, `node --check src/renderer/renderer.js` e `git diff --check` passaram. A prévia maximizada foi aberta com uma cópia isolada do `games.json` de demonstração (dois jogos e seis contas), sem cookies/tokens e com restauração de sessões desligada. Nenhuma sessão real foi encerrada. Testes automatizados não foram executados.
+
+**Próximo passo:** o proprietário deve conferir visualmente o item de local atual, as quatro contas, o hover e as ações na home. A aceitação visual ainda está pendente; manter a issue aberta.
+
+### Posição fixa e estado das contas — issue #31 — 10 de dezembro de 2026
+
+**Novo ajuste pedido:** ao abrir um jogo, o menu lateral deve manter a mesma posição e largura da home, e o fundo deve continuar com a mesma aparência roxa. Nos cartões de conta, substituir o texto de sessão por um quadrado ao lado do nome: verde para sessão aberta, amarelo durante abertura/fechamento e vermelho para parada ou falha. A linha abaixo continua mostrando a RAM.
+
+**Implementação:** o trilho usa o mesmo ponto de alinhamento e a mesma largura da navegação da home nos tamanhos de janela suportados. A camada e a área vazia do jogo ficaram transparentes para preservar o fundo da home. Os cartões mostram o indicador de estado junto ao nome e apenas a leitura de RAM na linha inferior; o estado permanece acessível no rótulo e na dica do quadrado.
+
+**Pacote e validação técnica:** o pacote `release/game-current-nav-20261210/Idle Francis-win32-x64/IdleFrancis.exe` foi atualizado. O build, `node --check src/renderer/renderer.js` e `git diff --check` passaram. A prévia maximizada foi reaberta com dois jogos e seis contas num perfil isolado, sem cookies/tokens e com restauração desligada. Nenhuma sessão real foi encerrada; testes automatizados não foram executados.
+
+**Próximo passo:** o proprietário deve conferir manualmente a posição da lateral, o fundo e as cores dos indicadores. A aceitação visual segue pendente; manter a issue aberta.
+
+### Fundo quadriculado fixo em todas as telas — issue #31 — 10 de dezembro de 2026
+
+**Correção pedida:** manter o fundo quadriculado roxo da home em todas as telas do app, inclusive atrás da navegação lateral e da seção **Streams & Drops** ao abrir um jogo.
+
+**Implementação:** o fundo foi movido para a raiz do documento, com fixação à janela. A home, o shell e a lateral deixam o fundo global aparecer, em vez de pintarem outra camada sólida sobre ele.
+
+**Pacote e validação técnica:** `npm run package:windows -- --preview=home-static-background-20261210` gerou `release/home-static-background-20261210/Idle Francis-win32-x64/IdleFrancis.exe`. Os atalhos do Desktop e Menu Iniciar foram atualizados e verificados. Build, `node --check src/renderer/renderer.js` e `git diff --check` passaram. A prévia maximizada está aberta em perfil isolado, com dois jogos de demonstração e restauração de sessões desligada; nenhuma sessão real foi encerrada. Testes automatizados não foram executados.
+
+**Próximo passo:** o proprietário deve confirmar visualmente que o quadriculado continua atrás da lateral e das áreas das demais telas. Manter a issue aberta até essa confirmação.
+
+### Seleção simplificada e entrada do Grand Line — issue #31 — 10 de dezembro de 2026
+
+**Ajustes pedidos:** remover a barra amarela da seleção, não repetir o nome do jogo no cabeçalho e retirar o controle individual **Entrar automaticamente após restaurar** dos cartões do Grand Line.
+
+**Implementação:** o destaque selecionado conserva a borda e o fundo roxos, sem barra lateral amarela. O nome do jogo fica só no item de local atual da navegação. A entrada automática em **Jogar** fica ativa para contas Grand Line existentes e novas; a biblioteca migra contas salvas e também ativa a regra ao converter um grupo para Grand Line. O controle visual e o endpoint de alteração individual foram removidos. O clique continua condicionado a sessão autenticada, origem oficial e botão **Jogar** esperado. A integração mantém o aviso de termos.
+
+**Termos do jogo:** os [termos oficiais do Grand Line](https://grandline.idleverse.online/termos.html) proíbem automação externa não autorizada. O código conserva as verificações de sessão já autenticada e botão exato; isso não representa confirmação de autorização pelo jogo.
+
+**Pacote e validação técnica:** `npm run package:windows -- --preview=game-simplified-header-20261210` gerou `release/game-simplified-header-20261210/Idle Francis-win32-x64/IdleFrancis.exe`. Os atalhos do Desktop e Menu Iniciar foram atualizados. Build, `node --check src/renderer/renderer.js` e `git diff --check` passaram. A prévia maximizada está aberta em perfil isolado com dois jogos e seis contas de demonstração e restauração desligada; nenhuma sessão real foi encerrada. Testes automatizados não foram executados.
+
+**Próximo passo:** o proprietário deve confirmar visualmente a simplificação do cabeçalho e dos destaques. Manter a issue aberta até a revisão.
+
+### Configurações com a moldura da home — issue #31 — 10 de dezembro de 2026
+
+**Pedido:** reaproveitar em Configurações o fundo quadriculado, o cabeçalho, a navegação lateral e as fontes da home, mantendo as funções e os conteúdos atuais da tela.
+
+**Implementação:** Configurações usa a mesma moldura fixa; o local atual da lateral passa a mostrar **Configurações**, e a linha duplicada do item de sistema some enquanto essa tela está aberta. Abas, cartões, campos e estados de extensão receberam as cores e a tipografia da home. **Adicionar Jogo** no cabeçalho continua abrindo o cadastro de jogo, mesmo se a tela tiver sido aberta a partir de um jogo selecionado. A última correção mantém a lateral aprovada e prende RAM, economia global e **Adicionar Jogo** no lado direito do cabeçalho, deixando a marca à esquerda.
+
+**Pacote Windows:** `npm run package:windows -- --preview=settings-topbar-right-20261210` gerou `release/settings-topbar-right-20261210/Idle Francis-win32-x64/IdleFrancis.exe`. Os atalhos do Desktop e do Menu Iniciar apontam para esse pacote.
+
+**Validação técnica e visual:** build, `node --check src/renderer/renderer.js` e `git diff --check` passaram; testes automatizados não foram executados. A primeira prévia abriu em perfil isolado com apenas a estrutura de jogos copiada e restauração de sessões desligada. A captura da aba **Geral** confirmou fundo, lateral, cabeçalho e tipografia; ela também revelou o grupo de RAM/economia/Adicionar Jogo à esquerda, corrigido no pacote mais recente. Essa última versão não foi reaberta após o proprietário interromper a inspeção por computador; a janela já aberta ainda pode mostrar o pacote anterior. Nenhuma sessão real foi iniciada ou encerrada.
+
+**Próximo passo:** reabrir pelo atalho atualizado e confirmar a posição dos itens no cabeçalho, além das abas **Computador ativo** e **Extensões**. Manter a issue aberta até essa revisão.
+
+### Cópia literal do cabeçalho da home em Configurações — issue #31 — 10 de dezembro de 2026
+
+**Correção pedida:** o cabeçalho de Configurações deve ser o mesmo da home, com a marca à esquerda e RAM, economia e **Adicionar Jogo** no lado direito. A lateral foi aprovada e permanece igual. Remover também o contorno extra que piscava ao mover o mouse.
+
+**Implementação:** Configurações deixou de usar a classe compacta da tela de jogo. A mesma marcação e as regras normais do cabeçalho da home agora são usadas sem os ajustes responsivos extras de `header-only`; a lateral fixa foi mantida com a mesma posição. Removi a regra ampla de `:focus-visible` que acrescentava contornos aos controles de Configurações.
+
+**Pacote e validação técnica:** `npm run package:windows -- --preview=settings-home-header-copy-20261210` gerou `release/settings-home-header-copy-20261210/Idle Francis-win32-x64/IdleFrancis.exe`, e os atalhos do Desktop e do Menu Iniciar foram atualizados. Build, `node --check src/renderer/renderer.js` e `git diff --check` passaram; testes automatizados não foram executados. O novo pacote aguarda reabertura e revisão visual do proprietário; a janela já aberta pode continuar carregando o pacote anterior.
+
+**Próximo passo:** reabrir pelo atalho atualizado, confirmar o cabeçalho igual à home e verificar se o contorno intermitente desapareceu. Manter a issue aberta até a confirmação.

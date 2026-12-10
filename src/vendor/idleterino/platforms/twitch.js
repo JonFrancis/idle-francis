@@ -497,6 +497,7 @@ function createChromeDevToolsPipe(child) {
   let nextId = 0;
   let buffered = '';
   let closed = false;
+  let eventHandler = () => {};
   const failPending = () => {
     closed = true;
     for (const request of pending.values()) {
@@ -516,7 +517,10 @@ function createChromeDevToolsPipe(child) {
       end = buffered.indexOf('\0');
       let message;
       try { message = JSON.parse(frame); } catch { continue; }
-      if (!Number.isInteger(message.id)) continue;
+      if (!Number.isInteger(message.id)) {
+        try { eventHandler(message); } catch {}
+        continue;
+      }
       const request = pending.get(message.id);
       if (!request) continue;
       pending.delete(message.id);
@@ -530,6 +534,7 @@ function createChromeDevToolsPipe(child) {
   child.once('exit', failPending);
   child.once('error', failPending);
   return {
+    onEvent(handler) { eventHandler = typeof handler === 'function' ? handler : () => {}; },
     send(method, params = {}, sessionId = '') {
       return new Promise((resolve, reject) => {
         if (closed) { reject(new Error('A conexão privada com o navegador foi encerrada.')); return; }
@@ -549,6 +554,64 @@ function createChromeDevToolsPipe(child) {
         }
       });
     },
+  };
+}
+
+// Captura temporária autorizada: o arquivo contém somente status HTTP e error_code.
+function resetTwitchLoginCapture() {
+  if (process.platform !== 'linux') return;
+  const file = path.join(app.getPath('userData'), 'twitch-login-capture.log');
+  try { fs.writeFileSync(file, '', { mode: 0o600 }); fs.chmodSync(file, 0o600); } catch {}
+}
+
+function writeTwitchLoginCapture(status, code) {
+  const file = path.join(app.getPath('userData'), 'twitch-login-capture.log');
+  const safeStatus = Number.isInteger(status) ? String(status) : 'unavailable';
+  const safeCode = /^\d{1,10}$/.test(String(code)) ? String(code) : String(code) === 'pending' ? 'pending' : String(code) === 'none' ? 'none' : 'unavailable';
+  try { fs.appendFileSync(file, `status=${safeStatus} code=${safeCode}\n`, { mode: 0o600 }); } catch {}
+}
+
+function captureTwitchLoginStatus(devtools) {
+  const requests = new Map();
+  return (message) => {
+    const { method, params = {}, sessionId = '' } = message || {};
+    if (method === 'Network.responseReceived') {
+      const response = params.response || {};
+      if (!params.requestId || !sessionId) return;
+      let hostname = '';
+      try { hostname = new URL(response.url).hostname; } catch { return; }
+      if (hostname !== 'passport.twitch.tv') return;
+      const entry = { sessionId, status: Number(response.status) };
+      requests.set(params.requestId, entry);
+      writeTwitchLoginCapture(entry.status, 'pending');
+      return;
+    }
+    if (method === 'Network.loadingFailed') {
+      const entry = requests.get(params.requestId);
+      if (!entry) return;
+      requests.delete(params.requestId);
+      writeTwitchLoginCapture(entry.status, 'unavailable');
+      return;
+    }
+    if (method !== 'Network.loadingFinished') return;
+    const entry = requests.get(params.requestId);
+    if (!entry) return;
+    requests.delete(params.requestId);
+    void devtools.send('Network.getResponseBody', { requestId: params.requestId }, entry.sessionId).then((response) => {
+      let code = 'none';
+      try {
+        const body = response.base64Encoded ? Buffer.from(response.body, 'base64').toString('utf8') : response.body;
+        if (typeof body === 'string' && body.length <= 65_536) {
+          const parsed = JSON.parse(body);
+          const raw = parsed && parsed.error_code;
+          if (Number.isInteger(raw)) code = String(raw);
+          else if (typeof raw === 'string' && /^\d{1,10}$/.test(raw)) code = String(Number(raw));
+        }
+      } catch {}
+      writeTwitchLoginCapture(entry.status, code);
+    }).catch(() => {
+      writeTwitchLoginCapture(entry.status, 'unavailable');
+    });
   };
 }
 
@@ -640,6 +703,7 @@ async function runChromeLogin(generation) {
   let startedChild = null;
   let devtools = null;
   try {
+    resetTwitchLoginCapture();
     const browserEnv = loginBrowserDisplayEnvironment();
     if (process.platform === 'linux' && !browserEnv.DISPLAY) throw new Error('A tela do Ubuntu não está disponível para abrir o login da Twitch.');
     profile = createChromeLoginProfile();
@@ -655,6 +719,7 @@ async function runChromeLogin(generation) {
     startedChild = child;
     await new Promise((resolve, reject) => { child.once('spawn', resolve); child.once('error', reject); });
     devtools = createChromeDevToolsPipe(child);
+    devtools.onEvent(captureTwitchLoginStatus(devtools));
     browserLoginInfo = { waiting: true };
     send('status', snapshot());
 

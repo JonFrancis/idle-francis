@@ -17,3 +17,9 @@ Ao concluir cada tarefa do projeto, atualize o progresso do roadmap junto com a 
 3. Separe implementação, validação técnica e confirmação de uso real. Uma página `running` não prova autenticação ou progresso de jogo.
 
 O site em `site-roadmap/` busca as issues e os documentos do branch `main` ao abrir ou atualizar a página. Depois de sincronizar essas fontes com o GitHub, o conteúdo do site acompanha o estado novo automaticamente. Atualize e publique a fonte do Site quando mudar a ordem das prioridades, a apresentação ou as regras de status.
+
+## Visual direction for app interfaces
+
+For the Idle Francis home and other app-wide visual refreshes, start from a game-selection menu with an asymmetric composition. Keep the user's content as the focus; omit a large app-name heading and generic product-description text. Leave room for a small symbol only if the owner asks for one.
+
+Use a strong, solid purple as the visual anchor, open space and few containers. Avoid gradients and repeated card grids. Pixel art may be one intentional focal illustration; omit it when it makes the composition feel too square. Use fictional games during visual exploration so the screen does not depend on today's game library. The exact purple, typeface and card fields remain subject to owner review.

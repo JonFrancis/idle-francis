@@ -47,6 +47,10 @@ export class GameLibrary {
             delete cleanAccount.pokeBallsPromotionPurchasedAt;
             migrated = true;
           }
+          if (gameId === "grand-line-idleverse" && cleanAccount.autoGrandLineEnter !== true) {
+            cleanAccount.autoGrandLineEnter = true;
+            migrated = true;
+          }
           return cleanAccount;
         });
         return { ...group, accounts, extensionIds };
@@ -90,7 +94,9 @@ export class GameLibrary {
         group.extensionIds = (group.extensionIds ?? []).filter((extensionId) => !isStoreExtensionForGame(extensionId, "pokeidle"));
         for (const account of group.accounts) delete account.autoXpHunt;
       }
-      if (getGameIntegration(validUrl)?.id !== "grand-line-idleverse") {
+      if (getGameIntegration(validUrl)?.id === "grand-line-idleverse") {
+        for (const account of group.accounts) account.autoGrandLineEnter = true;
+      } else {
         for (const account of group.accounts) delete account.autoGrandLineEnter;
       }
       group.name = validName;
@@ -115,7 +121,7 @@ export class GameLibrary {
         name: requireName(name, "Account name"),
         backgroundMode: "ultra",
         ...(getGameIntegration(group.url)?.id === "pokeidle" ? { autoXpHunt: true } : {}),
-        ...(getGameIntegration(group.url)?.id === "grand-line-idleverse" ? { autoGrandLineEnter: false } : {}),
+        ...(getGameIntegration(group.url)?.id === "grand-line-idleverse" ? { autoGrandLineEnter: true } : {}),
       };
       group.accounts.push(account);
       return { ...account };
@@ -148,19 +154,6 @@ export class GameLibrary {
       }
       const account = this.#requireAccount(draft, groupId, accountId);
       account.autoXpHunt = enabled;
-      return { ...account };
-    });
-  }
-
-  async setAutoGrandLineEnter(groupId: string, accountId: string, enabled: boolean): Promise<GameAccount> {
-    if (typeof enabled !== "boolean") throw new Error("Grand Line entry automation must be enabled or disabled");
-    return this.#change((draft) => {
-      const group = this.#requireGroup(draft, groupId);
-      if (getGameIntegration(group.url)?.id !== "grand-line-idleverse") {
-        throw new Error("Automatic entry is only available for Grand Line accounts");
-      }
-      const account = this.#requireAccount(draft, groupId, accountId);
-      account.autoGrandLineEnter = enabled;
       return { ...account };
     });
   }

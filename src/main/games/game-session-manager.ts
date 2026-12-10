@@ -168,11 +168,6 @@ export class GameSessionManager {
     this.#applyVisibility();
   }
 
-  setGrandLineAutoEnter(accountId: string, enabled: boolean): void {
-    const entry = this.#windows.get(accountId);
-    if (entry?.isGrandLine) entry.handle.setGrandLineAutoEnter?.(enabled);
-  }
-
   updateBounds(bounds: GameViewBounds): void {
     if (this.#disposed) return;
     for (const entry of this.#windows.values()) entry.handle.setBounds(bounds);
