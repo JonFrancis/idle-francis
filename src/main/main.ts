@@ -23,6 +23,14 @@ import { startUbuntuPanel } from "./remote/ubuntu-panel.js";
 import { IdleterinoChannels } from "./channels/idleterino-adapter.js";
 import { sumWorkingSetMiB } from "./process-memory.js";
 import { nextPokeIdlePassRun } from "./games/pokeidle-pass-schedule.js";
+import {
+  GRAND_LINE_DAILY_CHEST_INITIAL_DELAY_MS,
+  GRAND_LINE_DAILY_CHEST_MAX_ATTEMPTS,
+  GRAND_LINE_DAILY_CHEST_RETRY_MS,
+  grandLineDailyChestDateKey,
+  grandLineDailyChestRetryDelayMs,
+  nextGrandLineDailyChestRun,
+} from "./games/grand-line-daily-chest-schedule.js";
 
 const host = identifyHost();
 let runtime: RuntimeCoordinator;
@@ -42,6 +50,8 @@ const rotomCockpitWindows = new Map<string, BrowserWindow>();
 let isQuitting = false;
 let showWindowWhenReady = false;
 let pokeIdlePassTimer: ReturnType<typeof setTimeout> | undefined;
+let grandLineDailyChestTimer: ReturnType<typeof setTimeout> | undefined;
+let grandLineDailyChestRunning = false;
 const backgroundLaunch = process.env.IDLE_FRANCIS_BACKGROUND === "1" || process.argv.includes("--background");
 const execFileAsync = promisify(execFile);
 const originalUserAgent = app.userAgentFallback;
@@ -117,6 +127,121 @@ async function runPokeIdlePassAutomation(): Promise<void> {
     }
     console.info(`Passe diário PokéIdle · ${account.group} · ${account.name}: ${result}`);
     await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
+interface GrandLineDailyChestScheduleState {
+  date: string;
+  attempts: number;
+  lastAttemptAt: number | null;
+  status: "pending" | "complete" | "exhausted";
+  outcomes: Record<string, string>;
+}
+
+const grandLineDailyChestTerminalResults = new Set([
+  "claimed", "claim-sent", "already-claimed", "already-attempted",
+]);
+
+function grandLineDailyChestStatePath(): string {
+  return join(app.getPath("userData"), "grand-line-daily-chest-schedule.json");
+}
+
+async function readGrandLineDailyChestState(): Promise<GrandLineDailyChestScheduleState | undefined> {
+  try {
+    const value: unknown = JSON.parse(await readFile(grandLineDailyChestStatePath(), "utf8"));
+    if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+    const state = value as Partial<GrandLineDailyChestScheduleState>;
+    if (typeof state.date !== "string" || !Number.isInteger(state.attempts)
+      || typeof state.status !== "string" || !["pending", "complete", "exhausted"].includes(state.status)
+      || !state.outcomes || typeof state.outcomes !== "object" || Array.isArray(state.outcomes)
+      || (state.lastAttemptAt !== null && typeof state.lastAttemptAt !== "number")) return undefined;
+    return state as GrandLineDailyChestScheduleState;
+  } catch { return undefined; }
+}
+
+async function writeGrandLineDailyChestState(state: GrandLineDailyChestScheduleState): Promise<void> {
+  await mkdir(app.getPath("userData"), { recursive: true });
+  await writeFile(grandLineDailyChestStatePath(), `${JSON.stringify(state)}\n`, { mode: 0o600 });
+}
+
+async function scheduleGrandLineDailyChestAutomation(): Promise<void> {
+  if (isQuitting) return;
+  if (grandLineDailyChestTimer) clearTimeout(grandLineDailyChestTimer);
+  const now = new Date();
+  const today = grandLineDailyChestDateKey(now);
+  let state = await readGrandLineDailyChestState();
+  if (!state || state.date !== today) {
+    state = { date: today, attempts: 0, lastAttemptAt: null, status: "pending", outcomes: {} };
+    await writeGrandLineDailyChestState(state);
+  }
+
+  let delay: number;
+  if (state.status !== "pending") delay = nextGrandLineDailyChestRun(now).getTime() - now.getTime();
+  else if (state.attempts === 0) delay = GRAND_LINE_DAILY_CHEST_INITIAL_DELAY_MS;
+  else delay = grandLineDailyChestRetryDelayMs(state.lastAttemptAt ?? now.getTime(), now);
+
+  grandLineDailyChestTimer = setTimeout(() => {
+    grandLineDailyChestTimer = undefined;
+    void runGrandLineDailyChestAutomation();
+  }, delay);
+  grandLineDailyChestTimer.unref?.();
+}
+
+async function runGrandLineDailyChestAutomation(): Promise<void> {
+  if (isQuitting || grandLineDailyChestRunning) return;
+  grandLineDailyChestRunning = true;
+  try {
+    if (!canStartGameSessions()) {
+      console.info("Baú diário Grand Line: aguardando este computador ser o computador ativo.");
+      return;
+    }
+
+    const now = new Date();
+    const today = grandLineDailyChestDateKey(now);
+    let state = await readGrandLineDailyChestState();
+    if (!state || state.date !== today) {
+      state = { date: today, attempts: 0, lastAttemptAt: null, status: "pending", outcomes: {} };
+    }
+    if (state.status !== "pending" || state.attempts >= GRAND_LINE_DAILY_CHEST_MAX_ATTEMPTS) {
+      if (state.status === "pending") state.status = "exhausted";
+      await writeGrandLineDailyChestState(state);
+      return;
+    }
+
+    state.attempts += 1;
+    state.lastAttemptAt = Date.now();
+    await writeGrandLineDailyChestState(state);
+
+    const accounts = library.snapshot()
+      .filter((group) => getGameIntegration(group.url)?.id === "grand-line-idleverse")
+      .flatMap((group) => group.accounts.map((account) => ({ group: group.name, ...account })));
+    for (const account of accounts) {
+      if (grandLineDailyChestTerminalResults.has(state.outcomes[account.id] ?? "")) continue;
+      let result: string;
+      try {
+        result = await gameSessions.claimGrandLineDailyChest(account.id);
+      } catch (error) {
+        result = `failed: ${error instanceof Error ? error.message : String(error)}`;
+      }
+      state.outcomes[account.id] = result;
+      await writeGrandLineDailyChestState(state);
+      console.info(`Baú diário Grand Line · tentativa ${state.attempts}/${GRAND_LINE_DAILY_CHEST_MAX_ATTEMPTS} · ${account.group} · ${account.name}: ${result}`);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+
+    const allClaimed = accounts.length > 0 && accounts.every((account) =>
+      grandLineDailyChestTerminalResults.has(state!.outcomes[account.id] ?? ""));
+    if (allClaimed) state.status = "complete";
+    else if (state.attempts >= GRAND_LINE_DAILY_CHEST_MAX_ATTEMPTS) state.status = "exhausted";
+    await writeGrandLineDailyChestState(state);
+    if (state.status === "complete") console.info("Baú diário Grand Line: concluído para todas as contas configuradas.");
+    else if (state.status === "exhausted") console.warn("Baú diário Grand Line: limite de 10 tentativas atingido; nova coleta no próximo dia.");
+    else console.info(`Baú diário Grand Line: nova tentativa em ${Math.round(GRAND_LINE_DAILY_CHEST_RETRY_MS / 60000)} minutos.`);
+  } catch (error) {
+    console.error("Falha na automação do Baú Diário do Grand Line:", error);
+  } finally {
+    grandLineDailyChestRunning = false;
+    void scheduleGrandLineDailyChestAutomation();
   }
 }
 
@@ -661,6 +786,7 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
     void windowsHostControl!.start();
   }
   schedulePokeIdlePassAutomation();
+  void scheduleGrandLineDailyChestAutomation();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       mainWindow = createWindow();

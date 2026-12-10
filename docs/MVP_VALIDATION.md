@@ -638,3 +638,15 @@ Os testes automatizados não foram executados. A conferência de uso real pelo p
 O código dos resumos está no commit `387ff3d` de `main`, já publicado em `origin/main`. Na primeira conferência, a release ativa era `~/idle-francis/releases/grandline-summary-20261210-test` e o SHA-256 de `src/main/games/grand-line-summary.ts` coincidia com o arquivo em `main`. Depois, a release `pokeidle-pass-1400-20261210-01` passou a ser a atual e contém os mesmos arquivos de resumo do PokéIdle e Grand Line que `main`. `idle-francis.service` está ativo e habilitado, `/health` responde `ready`, e a consulta autenticada confirmou o computador ativo Ubuntu com 6/6 sessões `running` e sem visualizador conectado. A configuração de computador ativo foi restaurada para Ubuntu após a checagem do pacote Windows.
 
 No Windows, o executável canônico `release/Idle Francis-win32-x64/IdleFrancis.exe` existe, e os atalhos da Área de Trabalho e do Menu Iniciar apontam para ele. Não foi necessário gerar outro pacote nem repetir deploys; esta conferência não executou testes automatizados. A revisão visual e a confirmação de Hunt real continuam pendentes nas issues #32 e #33.
+
+## Baú Diário do Grand Line — issue #19 — 10 de dezembro de 2026
+
+**Escopo:** coletar somente o Baú Diário gratuito que mostra berries e o botão **Abrir — Dia N**, nas duas contas Grand Line cadastradas. A automação pula outros baús e qualquer janela que indique custo, moeda ou escolha. O guia oficial diz que a recompensa diária vira à meia-noite de Brasília; após este primeiro teste, o horário recorrente será 00h05.
+
+**Implementação:** o primeiro teste está agendado para cinco minutos após o serviço iniciar. Se a interface não confirmar a mudança esperada, o app tenta novamente a cada cinco minutos, até dez rodadas por conta/dia. O estado e o resultado por conta são persistidos em `userData/grand-line-daily-chest-schedule.json`; cada página Grand Line mantém um marcador local para evitar cliques duplicados no mesmo dia.
+
+**Validação técnica — 10 de dezembro:** `npm test` passou com 64/64, incluindo os casos de interface ambígua, custo/baús diferentes, nova tentativa após clique sem efeito, limite de dez rodadas e horário 00h05 em `America/Sao_Paulo`. `npm run typecheck` e `git diff --check` passaram.
+
+**Deploy e uso real:** pendente da release no Ubuntu e da primeira rodada agendada. O indicador `running` do painel confirma somente que a página está aberta; será necessário conferir os registros por conta e o estado visível do baú para distinguir resultado do jogo de simples envio de clique.
+
+**Próximo passo:** implantar, acompanhar as tentativas com intervalos de cinco minutos até as duas contas terem resultado confirmado ou o limite de dez ser atingido, e registrar o resultado observado. Manter a issue #19 aberta enquanto essa validação estiver pendente.

@@ -57,7 +57,7 @@ Com o reboot confirmado e a #9 concluída, estas são as prioridades pós-MVP.
 7. **Validação pendente — #33: resumo por conta do PokéIdle.** A correção do status foi implantada em Windows e Ubuntu. O deploy Ubuntu passou 49/49 testes, typecheck, cenários de carga/fechamento, `/health` e `check-panel.py`; a release atual segue ativa/habilitada e o health responde `ready`. O executável canônico do Windows e os atalhos da Área de Trabalho e Menu Iniciar apontam para ele. Na verificação final, o computador ativo ficou no Ubuntu com 6/6 sessões `running`. Ainda falta o proprietário conferir os dados e cores do resumo durante Hunts reais; `running` não comprova progresso de Hunt.
 8. **Exportar/importar estrutura — #13:** manter como melhoria separada das extensões e automações, sem transferir logins ou sessões.
 
-**Automações nativas (#19):** a coleta do Passe PokéIdle já está funcionando, segundo o proprietário; o código experimental de retries foi removido e o horário anterior de 16h30 foi restaurado. A nova prioridade ativa é automatizar a coleta/abertura dos baús do Grand Line. A entrada automática do Grand Line foi confirmada em uso real em 9 de dezembro; as demais ideias permanecem no backlog.
+**Automações nativas (#19):** a coleta do Passe PokéIdle já está funcionando, segundo o proprietário; o código experimental de retries foi removido e o horário anterior de 16h30 foi restaurado. A prioridade ativa é coletar o Baú Diário gratuito nas duas contas Grand Line. A implementação agenda o primeiro teste cinco minutos após o deploy, repete tentativas inconclusivas a cada cinco minutos até dez rodadas e, depois, agenda a rotina para 00h05 de Brasília. A entrada automática do Grand Line foi confirmada em uso real em 9 de dezembro; as demais ideias permanecem no backlog.
 
 ### #20 — Controle do computador ativo
 
@@ -85,12 +85,12 @@ As extensões específicas do Grand Line que estavam na #24 foram incorporadas a
 #### Grand Line IdleVerse
 
 - **Entrada após restaurar a sessão (#19) — corrigida e reimplantada em 8 de dezembro; confirmada em uso real em 9 de dezembro:** em todas as contas Grand Line, clica no único botão ou link interno visível com o texto exato **Jogar**, no caminho `/play/index.html`, somente na origem HTTPS oficial, com token `gla.token` restaurado e sem formulário de autenticação visível. Ignora **Jogar agora**, links externos, login e cadastro. A opção individual foi removida em 10 de dezembro: contas existentes foram migradas para ativa, novas contas e contas adicionadas a grupos Grand Line já ficam ativas. O proprietário confirmou que funcionou e aceita o risco dos termos; os termos continuam proibindo automação externa não autorizada e não há autorização expressa do operador registrada.
-- **Baús — prioridade ativa:** identificar quais baús estão disponíveis, se pertencem à mochila, a missões ou a personagem, e quais têm custo ou escolha. Automatizar apenas o fluxo confirmado e autorizado pelo proprietário; ver a issue específica em preparação.
+- **Baú Diário — prioridade ativa:** coletar apenas o prêmio gratuito que mostra **Baú Diário**, berries como recompensa e **Abrir — Dia N**, nas duas contas Grand Line em execução no computador ativo. Pular baús de equipamento, chefe, evento e personagem, além de qualquer fluxo com custo ou escolha. O primeiro teste ocorre cinco minutos após o deploy; contas sem resultado confirmado são tentadas de novo a cada cinco minutos, no máximo dez rodadas. Depois, a coleta diária fica para 00h05 de Brasília, cinco minutos após a virada diária indicada no [guia oficial](https://grandline.idleverse.online/wiki/guias/seu-primeiro-dia/index.html). Resultados reais ficam em [MVP_VALIDATION.md](MVP_VALIDATION.md).
 - **Abrir todos os bancos — A fazer, sem prioridade atual:** estudar a automação da interface e as condições de abertura.
 - **Abrir o Passe — A fazer, sem prioridade atual:** estudar o fluxo e confirmar se exige escolha, recurso ou gasto.
 - **Renovar a expedição — A fazer, sem prioridade atual:** retirar o personagem que está na expedição e colocar esse mesmo personagem de volta; definir gatilho e confirmar regras antes de qualquer ação.
 
-As três ideias do Grand Line foram registradas em 8 de dezembro de 2026. Continuam sem estudo, implementação ou validação e ficam sem prioridade atual. Não há outras ideias candidatas registradas; o proprietário as adicionará ao backlog quando quiser.
+As ideias restantes do Grand Line — abrir bancos, abrir o Passe e renovar a expedição — permanecem no backlog sem prioridade atual. A coleta do Baú Diário é acompanhada separadamente nesta fase da #19.
 
 #### Valor Idle
 

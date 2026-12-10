@@ -27,3 +27,4 @@ O [site oficial](https://grandline.idleverse.online/) informa que a tripulação
 - [Termos oficiais — seção Multiconta e Conduta](https://grandline.idleverse.online/termos.html)
 - [Site oficial — progresso offline e FAQ](https://grandline.idleverse.online/)
 - [Jogar — URL oficial](https://grandline.idleverse.online/play/index.html)
+- [Wiki oficial — rotina diária e horário da Recompensa Diária](https://grandline.idleverse.online/wiki/guias/seu-primeiro-dia/index.html)

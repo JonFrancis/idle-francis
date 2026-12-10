@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { runInNewContext } from "node:vm";
+import { grandLineDailyChestClaimScript } from "../src/main/games/grand-line-daily-chest-automation.js";
+import {
+  GRAND_LINE_DAILY_CHEST_MAX_ATTEMPTS,
+  GRAND_LINE_DAILY_CHEST_RETRY_MS,
+  grandLineDailyChestDateKey,
+  grandLineDailyChestRetryDelayMs,
+  nextGrandLineDailyChestRun,
+} from "../src/main/games/grand-line-daily-chest-schedule.js";
+
+interface ChestButton {
+  innerText: string;
+  textContent: string;
+  disabled: boolean;
+  hidden: boolean;
+  parentElement?: ChestContainer;
+  click(): void;
+  getAttribute(name: string): string | null;
+  getBoundingClientRect(): { width: number; height: number };
+  getClientRects(): number[];
+}
+
+interface ChestContainer {
+  innerText: string;
+  textContent: string;
+  parentElement?: { innerText: string; textContent: string };
+  getAttribute(name: string): string | null;
+  getBoundingClientRect(): { width: number; height: number };
+  getClientRects(): number[];
+}
+
+function makeButton(label = "ABRIR - DIA 2") {
+  const button: ChestButton = {
+    innerText: label,
+    textContent: label,
+    disabled: false,
+    hidden: false,
+    getAttribute: () => null,
+    getBoundingClientRect: () => ({ width: 120, height: 30 }),
+    getClientRects: () => button.hidden ? [] : [1],
+    click: () => { button.hidden = true; },
+  };
+  const body = { innerText: "", textContent: "" };
+  const container: ChestContainer = {
+    innerText: `Baú Diário 750 Berries ${label}`,
+    textContent: `Baú Diário 750 Berries ${label}`,
+    parentElement: body,
+    getAttribute: () => null,
+    getBoundingClientRect: () => ({ width: 200, height: 120 }),
+    getClientRects: () => [1],
+  };
+  button.parentElement = container;
+  return { button, container };
+}
+
+function runClaim(buttons: ChestButton[], containers: ChestContainer[], priorAttempt?: { date: string; label: string }) {
+  const values = new Map<string, string>();
+  if (priorAttempt) values.set("idle-francis:grandline:daily-chest:last-attempt:v1", JSON.stringify(priorAttempt));
+  const body = { innerText: "", textContent: "" };
+  const document = {
+    body,
+    querySelectorAll: (selector: string) => selector.includes("button") ? buttons : [],
+  };
+  const window = {
+    location: { href: "https://grandline.idleverse.online/play/index.html" },
+    getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1" }),
+  };
+  const localStorage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+    removeItem: (key: string) => values.delete(key),
+  };
+  const result = runInNewContext(grandLineDailyChestClaimScript(), {
+    window, document, localStorage, URL, Intl, Date,
+    setTimeout: (callback: () => void) => { callback(); return 1; },
+    Promise,
+  });
+  return { result, values, containers };
+}
+
+test("Grand Line daily chest opens only the visible free daily reward", async () => {
+  const { button, container } = makeButton();
+  const page = runClaim([button], [container]);
+
+  assert.equal(await page.result, "claimed");
+  assert.equal(button.hidden, true);
+});
+
+test("Grand Line chest automation skips other chests, costs, and ambiguous choices", async () => {
+  const paid = makeButton("ABRIR BAÚ");
+  const paidPage = runClaim([paid.button], [paid.container]);
+  assert.equal(await paidPage.result, "unavailable");
+  assert.equal(paid.button.hidden, false);
+
+  const costly = makeButton();
+  costly.container.innerText = "Baú Diário 750 Berries Custo 1 chave ABRIR - DIA 2";
+  costly.container.textContent = costly.container.innerText;
+  const costlyPage = runClaim([costly.button], [costly.container]);
+  assert.equal(await costlyPage.result, "unavailable");
+  assert.equal(costly.button.hidden, false);
+
+  const first = makeButton();
+  const second = makeButton("ABRIR - DIA 3");
+  second.button.parentElement = first.container;
+  second.container = first.container;
+  const ambiguousPage = runClaim([first.button, second.button], [first.container]);
+  assert.equal(await ambiguousPage.result, "unavailable");
+  assert.equal(first.button.hidden, false);
+  assert.equal(second.button.hidden, false);
+});
+
+test("Grand Line chest automation retries an unchanged daily reward after a failed click", async () => {
+  const { button, container } = makeButton();
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date());
+  const today = ["year", "month", "day"].map((type) => parts.find((part) => part.type === type)?.value).join("-");
+  const page = runClaim([button], [container], { date: today, label: "abrir - dia 2" });
+
+  assert.equal(await page.result, "claimed");
+  assert.equal(button.hidden, true);
+});
+
+test("Grand Line chest automation releases a failed marker when the button stays available", async () => {
+  const { button, container } = makeButton();
+  button.click = () => {};
+  const page = runClaim([button], [container]);
+
+  assert.equal(await page.result, "unavailable");
+  assert.equal(page.values.has("idle-francis:grandline:daily-chest:last-attempt:v1"), false);
+});
+
+test("Grand Line daily chest retries at five-minute intervals up to ten sweeps", () => {
+  assert.equal(GRAND_LINE_DAILY_CHEST_RETRY_MS, 5 * 60 * 1000);
+  assert.equal(GRAND_LINE_DAILY_CHEST_MAX_ATTEMPTS, 10);
+  assert.equal(grandLineDailyChestRetryDelayMs(1_000, new Date(181_000)), 120_000);
+  assert.equal(grandLineDailyChestRetryDelayMs(1_000, new Date(400_000)), 0);
+});
+
+test("Grand Line daily schedule uses 00:05 São Paulo after the game's midnight reset", () => {
+  const beforeReset = new Date("2026-12-11T02:59:00.000Z");
+  const afterReset = new Date("2026-12-11T03:06:00.000Z");
+
+  assert.equal(grandLineDailyChestDateKey(beforeReset), "2026-12-10");
+  assert.equal(nextGrandLineDailyChestRun(beforeReset).toISOString(), "2026-12-11T03:05:00.000Z");
+  assert.equal(nextGrandLineDailyChestRun(afterReset).toISOString(), "2026-12-12T03:05:00.000Z");
+});
