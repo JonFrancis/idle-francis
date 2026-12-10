@@ -61,7 +61,7 @@ O MVP foi concluído após o reboot completo registrado na #9 em 7 de dezembro d
 
 ### PokéIdle — automações previstas na #19
 
-- Resgatar o Passe diário grátis automaticamente às 16h30 de Brasília (`America/Sao_Paulo`) em todas as contas PokéIdle, sem botão ou ajuste de ativação; usar a interface normal e não tocar em VIP, compras ou gemas.
+- Resgatar o Passe diário grátis automaticamente às 14h00 de Brasília (`America/Sao_Paulo`) em todas as contas PokéIdle, sem botão ou ajuste de ativação; usar a interface normal e não tocar em VIP, compras ou gemas.
 - **Troca automática da Hunt:** começa ligada por conta PokéIdle e pode ser pausada individualmente por um checkbox compacto, sem rótulo, junto ao botão `/hunt` da Barra Hunt dentro do jogo. Usa o cálculo atual da extensão em modo XP, sem adotar o ranking de ouro ou shiny. Só age em sessões abertas quando a conta tem a Barra Hunt habilitada; espera o botão oficial de saída de combate ficar disponível e usa os controles normais do mapa. Deixa modais abertos pela pessoa intactos. Se a recomendação ou a confirmação da troca falhar, não repete cliques indefinidamente; aguarda uma mudança de estado antes de tentar de novo. Em 9 de dezembro, o proprietário confirmou que já validou a automação e que está tudo certo; não detalhou conta nem passos do teste.
 - Verificar atualizações oficiais no fim de cada dia e mostrar um resumo; horário e local ficam a definir. **A fazer, sem prioridade atual.**
 - Estudar abrir os baús que hoje exigem ação manual. **A fazer, sem prioridade atual.**

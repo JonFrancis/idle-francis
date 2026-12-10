@@ -22,6 +22,7 @@ import { restoreGameSessions } from "./runtime/restore-game-sessions.js";
 import { startUbuntuPanel } from "./remote/ubuntu-panel.js";
 import { IdleterinoChannels } from "./channels/idleterino-adapter.js";
 import { sumWorkingSetMiB } from "./process-memory.js";
+import { nextPokeIdlePassRun } from "./games/pokeidle-pass-schedule.js";
 
 const host = identifyHost();
 let runtime: RuntimeCoordinator;
@@ -44,17 +45,6 @@ let pokeIdlePassTimer: ReturnType<typeof setTimeout> | undefined;
 const backgroundLaunch = process.env.IDLE_FRANCIS_BACKGROUND === "1" || process.argv.includes("--background");
 const execFileAsync = promisify(execFile);
 const originalUserAgent = app.userAgentFallback;
-const POKEIDLE_PASS_TIME_ZONE = "America/Sao_Paulo";
-const pokeIdlePassTimeFormatter = new Intl.DateTimeFormat("en-US", {
-  timeZone: POKEIDLE_PASS_TIME_ZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hourCycle: "h23",
-});
 app.userAgentFallback = originalUserAgent.replace(/ (Electron|idle-francis|IdleFrancis)\/\S+/g, "");
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 app.commandLine.appendSwitch("disable-background-media-suspend");
@@ -95,38 +85,11 @@ function canStartGameSessions(): boolean {
     : windowsHostControl?.canStartSessions() === true;
 }
 
-function saoPauloParts(date: Date): Record<string, string> {
-  return Object.fromEntries(pokeIdlePassTimeFormatter.formatToParts(date)
-    .filter((part) => part.type !== "literal")
-    .map((part) => [part.type, part.value]));
-}
-
-function saoPauloInstant(year: number, month: number, day: number, hour: number, minute: number): Date {
-  const targetAsUtc = Date.UTC(year, month - 1, day, hour, minute);
-  let guess = targetAsUtc;
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const parts = saoPauloParts(new Date(guess));
-    const observedAsUtc = Date.UTC(
-      Number(parts.year), Number(parts.month) - 1, Number(parts.day),
-      Number(parts.hour), Number(parts.minute), Number(parts.second),
-    );
-    const adjustment = targetAsUtc - observedAsUtc;
-    if (adjustment === 0) break;
-    guess += adjustment;
-  }
-  return new Date(guess);
-}
-
 function schedulePokeIdlePassAutomation(): void {
   if (isQuitting) return;
   if (pokeIdlePassTimer) clearTimeout(pokeIdlePassTimer);
   const now = new Date();
-  const parts = saoPauloParts(now);
-  let next = saoPauloInstant(Number(parts.year), Number(parts.month), Number(parts.day), 16, 30);
-  if (next.getTime() <= now.getTime()) {
-    const tomorrow = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day) + 1));
-    next = saoPauloInstant(tomorrow.getUTCFullYear(), tomorrow.getUTCMonth() + 1, tomorrow.getUTCDate(), 16, 30);
-  }
+  const next = nextPokeIdlePassRun(now);
   pokeIdlePassTimer = setTimeout(() => {
     pokeIdlePassTimer = undefined;
     void runPokeIdlePassAutomation().catch((error) => {

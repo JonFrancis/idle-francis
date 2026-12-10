@@ -10,15 +10,19 @@
 
 ## Automação nativa — resgate diário do Passe grátis — issue #19 — 8 de dezembro de 2026
 
-**Implementação:** o Idle Francis agenda a execução diária para 16h30 de Brasília (`America/Sao_Paulo`), inclusive no Ubuntu que está configurado em UTC. Não há botão nem preferência por conta: todas as contas PokéIdle são incluídas automaticamente. No computador ativo, a automação usa a interface normal do jogo e clica somente em `#ps-resgatar` quando o botão está disponível e não é VIP. Ela não usa endpoints, não compra, não gasta gemas e deixa intacta uma janela de outro painel aberta pela pessoa. Se abrir o Passe na conta que está em exibição, mantém o painel aberto para que o primeiro teste possa ser observado. Um marcador local por sessão impede nova tentativa no mesmo dia.
+**Implementação:** o Idle Francis agenda a execução diária para 14h00 de Brasília (`America/Sao_Paulo`), inclusive no Ubuntu que está configurado em UTC. Não há botão nem preferência por conta: todas as contas PokéIdle são incluídas automaticamente. No computador ativo, a automação usa a interface normal do jogo e clica somente em `#ps-resgatar` quando o botão está disponível e não é VIP. Ela não usa endpoints, não compra, não gasta gemas e deixa intacta uma janela de outro painel aberta pela pessoa. Se abrir o Passe na conta que está em exibição, mantém o painel aberto para que o primeiro teste possa ser observado. Um marcador local por sessão impede nova tentativa no mesmo dia.
 
 **Limite operacional:** a tentativa ocorre nas sessões PokéIdle que já estão abertas e carregadas no computador ativo; a automação não abre contas paradas nem inicia sessões em outro computador. Uma tentativa técnica não comprova autenticação nem o crédito do prêmio.
 
 **Validação técnica:** `npm run typecheck`, `node --check src/renderer/renderer.js` e `git diff --check` passaram. O pacote Windows `release/pass-claim-20261208/Idle Francis-win32-x64` foi gerado; os atalhos da Área de Trabalho e do Menu Iniciar apontam para ele. O app não estava aberto durante a troca, e os dados locais ficam fora do pacote.
 
-No Ubuntu, a release `/home/jonfrancis/idle-francis/releases/pass-claim-20261208` foi implantada. Passaram 44/44 testes, typecheck, os três cenários de carregamento e três de encerramento do Electron. O serviço ficou ativo e habilitado, `/health` retornou `ready` e `check-panel.py` passou. A sessão ativa está no Ubuntu, cujo sistema usa UTC; o agendador converte explicitamente para 16h30 de Brasília.
+No Ubuntu, a release `/home/jonfrancis/idle-francis/releases/pass-claim-20261208` foi implantada. Passaram 44/44 testes, typecheck, os três cenários de carregamento e três de encerramento do Electron. O serviço ficou ativo e habilitado, `/health` retornou `ready` e `check-panel.py` passou. A sessão ativa está no Ubuntu, cujo sistema usa UTC; o agendador converte explicitamente para o horário de Brasília.
 
 **Uso real confirmado:** em 8 de dezembro, o proprietário confirmou que o Passe foi resgatado nas quatro contas. Isso confirma o crédito real; não altera o limite operacional de atuar somente nas sessões já abertas no computador ativo.
+
+### Horário do Passe atualizado — issue #19 — 10 de dezembro de 2026
+
+O agendador foi separado em `nextPokeIdlePassRun` e alterado de 16h30 para 14h00 em `America/Sao_Paulo`. Foram acrescentados testes para o instante antes da execução e para o agendamento do dia seguinte. A release Ubuntu `pokeidle-pass-1400-20261210-01` já está ativa; seus arquivos `main.ts` e `pokeidle-pass-schedule.ts` correspondem aos arquivos locais. O serviço está ativo, o controle confirma Ubuntu com 6/6 sessões `running`, e o `/health` responde `ready`. O executável canônico Windows foi gerado depois da alteração, e os atalhos do Desktop e Menu Iniciar apontam para ele. Esta verificação não repetiu testes automatizados nem observou ainda a execução às 14h00; manter a issue #19 aberta para confirmar a próxima execução.
 
 ## Automação nativa — Hunt de melhor XP — issue #19 — 8 de dezembro de 2026
 
@@ -627,6 +631,6 @@ Os testes automatizados não foram executados. A conferência de uso real pelo p
 
 ### Confirmação da publicação dos resumos — 10 de dezembro de 2026
 
-O código dos resumos está no commit `387ff3d` de `main`, já publicado em `origin/main`. A release atual do Ubuntu é `~/idle-francis/releases/grandline-summary-20261210-test`; o SHA-256 de `src/main/games/grand-line-summary.ts` na release coincide com o arquivo em `main`. `idle-francis.service` está ativo e habilitado, `/health` respondeu `ready`, e a consulta autenticada confirmou o computador ativo Ubuntu com 6/6 sessões `running` e sem visualizador conectado. A configuração de computador ativo foi restaurada para Ubuntu após a checagem do pacote Windows.
+O código dos resumos está no commit `387ff3d` de `main`, já publicado em `origin/main`. Na primeira conferência, a release ativa era `~/idle-francis/releases/grandline-summary-20261210-test` e o SHA-256 de `src/main/games/grand-line-summary.ts` coincidia com o arquivo em `main`. Depois, a release `pokeidle-pass-1400-20261210-01` passou a ser a atual e contém os mesmos arquivos de resumo do PokéIdle e Grand Line que `main`. `idle-francis.service` está ativo e habilitado, `/health` responde `ready`, e a consulta autenticada confirmou o computador ativo Ubuntu com 6/6 sessões `running` e sem visualizador conectado. A configuração de computador ativo foi restaurada para Ubuntu após a checagem do pacote Windows.
 
 No Windows, o executável canônico `release/Idle Francis-win32-x64/IdleFrancis.exe` existe, e os atalhos da Área de Trabalho e do Menu Iniciar apontam para ele. Não foi necessário gerar outro pacote nem repetir deploys; esta conferência não executou testes automatizados. A revisão visual e a confirmação de Hunt real continuam pendentes nas issues #32 e #33.
