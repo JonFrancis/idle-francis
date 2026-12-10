@@ -13,7 +13,6 @@ import { pokeIdlePassClaimScript } from "./pokeidle-pass-automation.js";
 import { pokeIdleXpHuntAutomationScript } from "./pokeidle-xp-hunt-automation.js";
 import { pokeIdleSummaryScript } from "./pokeidle-summary.js";
 import { grandLineSummaryScript } from "./grand-line-summary.js";
-import { grandLineDailyChestClaimScript } from "./grand-line-daily-chest-automation.js";
 
 function isPokeIdleUrl(url: string): boolean {
   return getGameIntegration(url)?.id === "pokeidle";
@@ -266,17 +265,6 @@ export function createGameViewFactory(
           contents.setBackgroundThrottling(false);
           try {
             return await contents.executeJavaScript(pokeIdlePassClaimScript(keepPassOpen));
-          } finally {
-            if (isAlive()) contents.setBackgroundThrottling(backgroundThrottlingEnabled);
-          }
-        },
-        claimGrandLineDailyChest: async () => {
-          if (!isAlive() || !isGrandLine || getGameIntegration(contents.getURL())?.id !== "grand-line-idleverse") return "not-ready";
-          contents.setBackgroundThrottling(false);
-          try {
-            return await contents.executeJavaScript(grandLineDailyChestClaimScript());
-          } catch {
-            return "failed";
           } finally {
             if (isAlive()) contents.setBackgroundThrottling(backgroundThrottlingEnabled);
           }

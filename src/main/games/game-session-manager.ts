@@ -1,5 +1,4 @@
 import type { GameAccount } from "./game-library.js";
-import type { GrandLineDailyChestClaimResult } from "./grand-line-daily-chest-automation.js";
 import type { PokeIdlePassClaimResult } from "./pokeidle-pass-automation.js";
 import { sanitizePokeIdleSummary, type PokeIdleSummaryPayload } from "./pokeidle-summary.js";
 import { sanitizeGrandLineSummary, type GrandLineSummaryPayload } from "./grand-line-summary.js";
@@ -19,7 +18,6 @@ export interface GameWindowHandle {
   setPokeIdleXpHuntAutomation?(enabled: boolean): void;
   setGrandLineAutoEnter?(enabled: boolean): void;
   claimPokeIdlePass?(keepPassOpen: boolean): Promise<PokeIdlePassClaimResult>;
-  claimGrandLineDailyChest?(): Promise<GrandLineDailyChestClaimResult>;
 }
 
 export interface GameViewBounds {
@@ -186,13 +184,6 @@ export class GameSessionManager {
     if (!entry || !entry.isPokeIdle) return "not-running";
     if (!entry.handle.claimPokeIdlePass) return "failed";
     return entry.handle.claimPokeIdlePass(accountId === this.selectedAccountId());
-  }
-
-  async claimGrandLineDailyChest(accountId: string): Promise<GrandLineDailyChestClaimResult> {
-    const entry = this.#windows.get(accountId);
-    if (!entry || !entry.isGrandLine) return "not-running";
-    if (!entry.handle.claimGrandLineDailyChest) return "failed";
-    return entry.handle.claimGrandLineDailyChest();
   }
 
   selectGroup(groupId: string): void {
