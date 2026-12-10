@@ -58,7 +58,7 @@ export function grandLineDailyChestClaimScript(): string {
       for (let current = button; current && current !== document.body; current = current.parentElement) {
         if (!visible(current)) continue;
         const text = normalize(current.innerText || current.textContent);
-        if (text.length <= 2000 && text.includes("bau diario") && /\\bberries?\\b/.test(text)) return { current, text };
+        if (text.length <= 2000 && /\\bberries?\\b/.test(text)) return { current, text };
       }
       return null;
     };
@@ -70,13 +70,26 @@ export function grandLineDailyChestClaimScript(): string {
         .filter((label) => /abrir|bau|daily|berries?/.test(label))
         .slice(0, 5)
         .map((label) => label.slice(0, 80));
+      const contexts = [...document.querySelectorAll('button,[role="button"],a[href],[tabindex]')]
+        .filter((element) => rendered(element) && isDailyOpenLabel(element) && isSupportedTarget(element))
+        .slice(0, 3)
+        .map((element) => {
+          const levels = [];
+          for (let current = element.parentElement, depth = 1; current && current !== document.body && depth <= 4; current = current.parentElement, depth += 1) {
+            const text = normalize(current.innerText || current.textContent);
+            levels.push(String(depth) + ":" + (text.includes("bau diario") ? "d" : "-")
+              + (/\\bberries?\\b/.test(text) ? "b" : "-") + ":" + text.length);
+          }
+          return levels.join("/") || "none";
+        });
       const hasDailyText = bodyText.includes("bau diario");
       const hasBerriesText = /\\bberries?\\b/.test(bodyText);
       if (!hasDailyText && !hasBerriesText) {
         return "unavailable:no-visible-daily-target";
       }
       return "unavailable:no-visible-daily-target:daily-text=" + hasDailyText
-        + ":berries-text=" + hasBerriesText + ":controls=" + (labels.join("|") || "none");
+        + ":berries-text=" + hasBerriesText + ":controls=" + (labels.join("|") || "none")
+        + ":contexts=" + (contexts.join(",") || "none");
     };
 
     let previousAttempt;

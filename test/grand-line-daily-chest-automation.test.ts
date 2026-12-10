@@ -116,8 +116,17 @@ test("Grand Line chest automation skips other chests, costs, and ambiguous choic
 test("Grand Line reports visible daily context and related labels when its control is unrecognized", async () => {
   const unrecognized = makeButton("ABRIR BAÚ");
   const page = runClaim([unrecognized.button], [unrecognized.container], undefined, "Baú Diário 750 Berries Abrir Baú");
-  assert.equal(await page.result, "unavailable:no-visible-daily-target:daily-text=true:berries-text=true:controls=abrir bau");
+  assert.equal(await page.result, "unavailable:no-visible-daily-target:daily-text=true:berries-text=true:controls=abrir bau:contexts=none");
   assert.equal(unrecognized.button.hidden, false);
+});
+
+test("Grand Line daily button remains eligible when its card shows berries without a heading", async () => {
+  const { button, container } = makeButton();
+  container.innerText = "750 Berries ABRIR · DIA 2";
+  container.textContent = container.innerText;
+  const page = runClaim([button], [container]);
+  assert.equal(await page.result, "claimed");
+  assert.equal(button.hidden, true);
 });
 
 test("Grand Line chest automation retries an unchanged daily reward after a failed click", async () => {
