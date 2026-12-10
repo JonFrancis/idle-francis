@@ -54,11 +54,21 @@ export function grandLineDailyChestClaimScript(): string {
         return target.origin === window.location.origin && target.pathname.startsWith("/play");
       } catch { return false; }
     };
+    const hasClass = (element, className) => String(element.className?.baseVal ?? element.className ?? "")
+      .split(/\\s+/).includes(className);
     const dailyChestContext = (button) => {
       for (let current = button; current && current !== document.body; current = current.parentElement) {
         if (!visible(current)) continue;
+        if (!hasClass(current, "gla-rota-pe")) continue;
         const text = normalize(current.innerText || current.textContent);
-        if (text.length <= 2000 && /\\bberries?\\b/.test(text)) return { current, text };
+        if (text.length > 1000) return null;
+        for (let route = current.parentElement; route && route !== document.body; route = route.parentElement) {
+          if (!visible(route) || !hasClass(route, "gla-rota")) continue;
+          const routeText = normalize(route.innerText || route.textContent);
+          if (routeText.length <= 5000 && /\\bberries?\\b/.test(routeText)) return { current, text };
+          return null;
+        }
+        return null;
       }
       return null;
     };

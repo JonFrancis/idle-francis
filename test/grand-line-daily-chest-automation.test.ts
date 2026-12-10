@@ -12,6 +12,7 @@ import {
 
 interface ChestButton {
   tagName?: string;
+  className?: string;
   innerText: string;
   textContent: string;
   disabled: boolean;
@@ -24,9 +25,10 @@ interface ChestButton {
 }
 
 interface ChestContainer {
+  className?: string;
   innerText: string;
   textContent: string;
-  parentElement?: { innerText: string; textContent: string };
+  parentElement?: ChestContainer;
   getAttribute(name: string): string | null;
   getBoundingClientRect(): { width: number; height: number };
   getClientRects(): number[];
@@ -35,6 +37,7 @@ interface ChestContainer {
 function makeButton(label = "ABRIR - DIA 2") {
   const button: ChestButton = {
     tagName: "BUTTON",
+    className: "gla-rota-btn gla-rota-abrir",
     innerText: label,
     textContent: label,
     disabled: false,
@@ -44,23 +47,43 @@ function makeButton(label = "ABRIR - DIA 2") {
     getClientRects: () => button.hidden ? [] : [1],
     click: () => { button.hidden = true; },
   };
-  const body = { innerText: "", textContent: "" };
+  const body: ChestContainer = {
+    innerText: "",
+    textContent: "",
+    getAttribute: () => null,
+    getBoundingClientRect: () => ({ width: 800, height: 600 }),
+    getClientRects: () => [1],
+  };
+  const route: ChestContainer = {
+    className: "gla-rota",
+    innerText: "Rota diária: 750 Berries. Outras recompensas podem usar chaves ou exigir escolha.",
+    textContent: "Rota diária: 750 Berries. Outras recompensas podem usar chaves ou exigir escolha.",
+    parentElement: body,
+    getAttribute: () => null,
+    getBoundingClientRect: () => ({ width: 500, height: 400 }),
+    getClientRects: () => [1],
+  };
   const container: ChestContainer = {
+    className: "gla-rota-pe",
     innerText: `Baú Diário 750 Berries ${label}`,
     textContent: `Baú Diário 750 Berries ${label}`,
-    parentElement: body,
+    parentElement: route,
     getAttribute: () => null,
     getBoundingClientRect: () => ({ width: 200, height: 120 }),
     getClientRects: () => [1],
   };
   button.parentElement = container;
-  return { button, container };
+  return { button, container, route };
 }
 
 function runClaim(buttons: ChestButton[], containers: ChestContainer[], priorAttempt?: { date: string; label: string }, bodyText = "") {
   const values = new Map<string, string>();
   if (priorAttempt) values.set("idle-francis:grandline:daily-chest:last-attempt:v1", JSON.stringify(priorAttempt));
-  const body = { innerText: bodyText, textContent: bodyText };
+  const body = containers[0]?.parentElement?.parentElement ?? { innerText: bodyText, textContent: bodyText };
+  if (bodyText) {
+    body.innerText = bodyText;
+    body.textContent = bodyText;
+  }
   const document = {
     body,
     querySelectorAll: (selector: string) => selector.includes("button") ? buttons : [],
@@ -100,7 +123,7 @@ test("Grand Line chest automation skips other chests, costs, and ambiguous choic
   costly.container.innerText = "Baú Diário 750 Berries Custo 1 chave ABRIR - DIA 2";
   costly.container.textContent = costly.container.innerText;
   const costlyPage = runClaim([costly.button], [costly.container]);
-  assert.equal(await costlyPage.result, "unavailable:cost-or-choice:custo,chave:ancestors=0:?:--:-/1:?:db:custo,chave/2:?:--:-");
+  assert.equal(await costlyPage.result, "unavailable:cost-or-choice:custo,chave:ancestors=0:gla-rota-btn.gla-rota-abrir:--:-/1:gla-rota-pe:db:custo,chave/2:gla-rota:-b:chaves,escolha");
   assert.equal(costly.button.hidden, false);
 
   const first = makeButton();
