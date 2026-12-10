@@ -160,6 +160,43 @@ function homeGameSprite(group) {
   return HOME_SPRITES.sword;
 }
 
+function pokeIdleSummaryStatus(session) {
+  if (session?.status === "failed") return "disconnected";
+  if (session?.status === "starting" || session?.status === "stopping") return "unknown";
+  if (session?.status !== "running") return "stopped";
+  const state = session.pokeIdleSummary?.huntState;
+  return state === "hunting" || state === "idle" || state === "outside" || state === "disconnected"
+    ? state
+    : "unknown";
+}
+
+function renderPokeIdleAccountSummary(summary, state) {
+  if (!summary) {
+    const placeholder = state === "stopped" ? "Sessão parada"
+      : state === "disconnected" ? "Falha ao abrir"
+        : "Lendo dados da Hunt…";
+    return `<div class="pokeidle-summary"><span class="pokeidle-summary-line">${placeholder}</span></div>`;
+  }
+  const level = Number.isSafeInteger(summary.trainerLevel) ? summary.trainerLevel : "indisponível";
+  const statusText = state === "hunting" ? "Hunt ativa"
+    : state === "idle" ? summary.statusText || "Sem ganho recente de XP"
+      : state === "outside" ? "Sem Hunt"
+        : state === "disconnected" ? summary.statusText || "Jogo sem conexão"
+          : summary.statusText || "Verificando Hunt…";
+  const best = summary.bestPokemon
+    ? `Destaque: ${summary.bestPokemon.shiny ? "✦ " : ""}${escapeHtml(summary.bestPokemon.name)}${summary.bestPokemon.note == null ? "" : ` · nota ${summary.bestPokemon.note.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}`}`
+    : "Destaque: nenhuma captura nesta sessão";
+  const rareDrops = Array.isArray(summary.rareDrops) && summary.rareDrops.length > 0
+    ? summary.rareDrops.map((drop) => `${drop.count}× ${escapeHtml(drop.name)}`).join(" · ")
+    : "nenhum drop raro";
+  return `<div class="pokeidle-summary" title="${escapeHtml(statusText)}">
+    <span class="pokeidle-summary-line">${escapeHtml(statusText)}</span>
+    <span class="pokeidle-summary-line">Nv. ${level} · Shiny: ${summary.shiniesSeen} vistos / ${summary.shiniesCaught} capturados</span>
+    <span class="pokeidle-summary-line">${best}</span>
+    <span class="pokeidle-summary-line">Drops raros: ${rareDrops}</span>
+  </div>`;
+}
+
 function renderHome() {
   const gameList = byId("gameList");
   const searchInput = byId("gameSearchInput");
@@ -200,6 +237,15 @@ function renderHome() {
   gameList.innerHTML = visibleGroups.map((group) => {
     const openAccountIds = new Set(runningSessions.map((session) => session.accountId));
     const openCount = group.accounts.filter((account) => openAccountIds.has(account.id)).length;
+    const isPokeIdle = group.integration?.id === "pokeidle";
+    const huntingCount = isPokeIdle ? group.accounts.filter((account) => {
+      const session = sessions.find((item) => item.accountId === account.id);
+      return pokeIdleSummaryStatus(session) === "hunting";
+    }).length : 0;
+    const unknownHuntCount = isPokeIdle ? group.accounts.filter((account) => {
+      const session = sessions.find((item) => item.accountId === account.id);
+      return session?.status === "running" && pokeIdleSummaryStatus(session) === "unknown";
+    }).length : 0;
     const accountLimit = group.integration?.accountLimit ?? group.accounts.length;
     const ramAvailable = Number.isFinite(group.memoryMiB);
     const ramMiB = ramAvailable ? Math.max(0, group.memoryMiB) : 0;
@@ -218,10 +264,16 @@ function renderHome() {
         const session = sessions.find((item) => item.accountId === account.id);
         const running = session?.status === "running";
         const failed = session?.status === "failed";
+        const pokeIdleState = isPokeIdle ? pokeIdleSummaryStatus(session) : null;
+        const pokeIdleSummary = session?.pokeIdleSummary;
         const statusLabels = { running: "Página aberta", starting: "Abrindo…", stopping: "Fechando…", failed: "Falha ao abrir" };
         const statusLabel = statusLabels[session?.status] || "Sessão parada";
-        const slotClass = running ? "" : failed ? "offline has-error" : "offline";
-        const dotColor = running ? "bg-[#4ADE80]" : failed ? "bg-[#FBBF24]" : "bg-[#5E435C]";
+        const slotClass = isPokeIdle
+          ? `pokeidle-slot ${pokeIdleState === "hunting" ? "hunt-active" : pokeIdleState === "unknown" ? "hunt-unknown" : "hunt-inactive"}`
+          : running ? "" : failed ? "offline has-error" : "offline";
+        const dotColor = isPokeIdle
+          ? pokeIdleState === "hunting" ? "bg-[#4ADE80]" : pokeIdleState === "unknown" ? "bg-[#FBBF24]" : "bg-[#F87171]"
+          : running ? "bg-[#4ADE80]" : failed ? "bg-[#FBBF24]" : "bg-[#5E435C]";
         const accountMemory = session && session.status !== "stopped" ? formatMemoryMiB(session.memoryMiB) : "0 MiB";
         return `<div class="instance-slot ${slotClass} px-2.5 py-1.5 flex items-center justify-between gap-2">
           <div class="min-w-0">
@@ -229,7 +281,9 @@ function renderHome() {
               <span class="w-1.5 h-1.5 rounded-sm ${dotColor} shrink-0"></span>
               <span class="text-xs font-semibold text-[#F6EEF5] truncate">${escapeHtml(account.name)}</span>
             </div>
-            <div class="text-[11px] text-[#B69DB3] truncate pl-3">${statusLabel}</div>
+            ${isPokeIdle
+              ? `<div class="pl-3">${renderPokeIdleAccountSummary(pokeIdleSummary, pokeIdleState)}</div>`
+              : `<div class="text-[11px] text-[#B69DB3] truncate pl-3">${statusLabel}</div>`}
           </div>
           ${session && session.status !== "stopped" ? `<span class="font-pixel text-[10px] text-[#D8B4D4] shrink-0">${escapeHtml(accountMemory)}</span>` : ""}
         </div>`;
@@ -247,8 +301,8 @@ function renderHome() {
             </div>
             <div class="flex items-center gap-3 mt-1 text-xs text-[#B69DB3]">
               <span class="flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-sm ${openCount > 0 ? "bg-[#4ADE80]" : "bg-[#7D647A]"}"></span>
-                <strong class="text-[#F6EEF5]">${openCount}/${accountLimit}</strong> contas com página aberta
+                <span class="w-2 h-2 rounded-sm ${isPokeIdle ? huntingCount > 0 ? "bg-[#4ADE80]" : unknownHuntCount > 0 ? "bg-[#FBBF24]" : "bg-[#F87171]" : openCount > 0 ? "bg-[#4ADE80]" : "bg-[#7D647A]"}"></span>
+                <strong class="text-[#F6EEF5]">${isPokeIdle ? `${huntingCount}/${group.accounts.length}` : `${openCount}/${accountLimit}`}</strong> ${isPokeIdle ? `contas em Hunt${unknownHuntCount ? ` · ${unknownHuntCount} verificando` : ""}` : "contas com página aberta"}
               </span>
               <span class="text-[#5B2953]">|</span>
               <span>${tag}</span>

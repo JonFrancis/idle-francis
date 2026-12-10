@@ -1,10 +1,12 @@
 import type { GameAccount } from "./game-library.js";
 import type { PokeIdlePassClaimResult } from "./pokeidle-pass-automation.js";
+import { sanitizePokeIdleSummary, type PokeIdleSummaryPayload } from "./pokeidle-summary.js";
 import { getGameIntegration } from "./integrations.js";
 
 export interface GameWindowHandle {
   ready?: Promise<void>;
   getProcessId?(): number | null;
+  getWebContentsId?(): number | null;
   show(): void;
   hide(): void;
   focus(): void;
@@ -38,6 +40,7 @@ export class GameSessionManager {
   readonly #windows = new Map<string, { groupId: string; isPokeIdle: boolean; isGrandLine: boolean; handle: GameWindowHandle }>();
   readonly #focusedByGroup = new Map<string, string>();
   readonly #backgroundModes = new Map<string, string>();
+  readonly #pokeIdleSummaries = new Map<string, PokeIdleSummaryPayload>();
   #selectedGroupId: string | null = null;
   #globalEconomy = true;
   #backgrounded = false;
@@ -72,6 +75,7 @@ export class GameSessionManager {
         if (this.#windows.get(account.id)?.handle !== window) return;
         this.#windows.delete(account.id);
         this.#backgroundModes.delete(account.id);
+        this.#pokeIdleSummaries.delete(account.id);
         this.onSessionClosed(account.id);
         if (this.#focusedByGroup.get(groupId) === account.id) {
           this.#focusedByGroup.delete(groupId);
@@ -105,6 +109,7 @@ export class GameSessionManager {
     const entry = this.#windows.get(accountId);
     this.#windows.delete(accountId);
     this.#backgroundModes.delete(accountId);
+    this.#pokeIdleSummaries.delete(accountId);
     if (entry && this.#focusedByGroup.get(entry.groupId) === accountId) {
       this.#focusedByGroup.delete(entry.groupId);
       const fallback = [...this.#windows].find(([, candidate]) => candidate.groupId === entry.groupId)?.[0];
@@ -124,12 +129,32 @@ export class GameSessionManager {
     this.#windows.clear();
     this.#focusedByGroup.clear();
     this.#backgroundModes.clear();
+    this.#pokeIdleSummaries.clear();
     this.#selectedGroupId = null;
     for (const entry of entries) void Promise.resolve(entry.handle.close()).catch(() => {});
   }
 
   status(accountId: string): GameSessionState["status"] {
     return this.#windows.has(accountId) ? "running" : "stopped";
+  }
+
+  reportPokeIdleSummary(accountId: string, senderWebContentsId: number, value: unknown): boolean {
+    const entry = this.#windows.get(accountId);
+    if (!entry?.isPokeIdle || entry.handle.getWebContentsId?.() !== senderWebContentsId) return false;
+    const summary = sanitizePokeIdleSummary(value);
+    if (!summary) return false;
+    const previous = this.#pokeIdleSummaries.get(accountId);
+    const sameSession = summary.sessionStartedAt != null
+      && previous?.sessionStartedAt === summary.sessionStartedAt;
+    const bestPokemon = sameSession && previous?.bestPokemon && captureOutranks(previous.bestPokemon, summary.bestPokemon)
+      ? previous.bestPokemon
+      : summary.bestPokemon;
+    this.#pokeIdleSummaries.set(accountId, { ...summary, bestPokemon });
+    return true;
+  }
+
+  pokeIdleSummary(accountId: string): PokeIdleSummaryPayload | null {
+    return this.#pokeIdleSummaries.get(accountId) ?? null;
   }
 
   async waitUntilLoaded(accountId: string): Promise<void> {
@@ -209,6 +234,17 @@ export class GameSessionManager {
       else entry.handle.hide();
     }
   }
+}
+
+function captureOutranks(
+  left: PokeIdleSummaryPayload["bestPokemon"],
+  right: PokeIdleSummaryPayload["bestPokemon"],
+): boolean {
+  if (!left) return false;
+  if (!right) return true;
+  if (left.shiny !== right.shiny) return left.shiny;
+  if (left.note == null) return false;
+  return right.note == null || left.note > right.note;
 }
 
 export function partitionForAccount(accountId: string): string {

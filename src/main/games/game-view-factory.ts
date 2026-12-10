@@ -11,6 +11,7 @@ import { valorIdleAutoEnterScript } from "./valor-idle-auto-enter.js";
 import { grandLineAutoEnterScript } from "./grand-line-auto-enter.js";
 import { pokeIdlePassClaimScript } from "./pokeidle-pass-automation.js";
 import { pokeIdleXpHuntAutomationScript } from "./pokeidle-xp-hunt-automation.js";
+import { pokeIdleSummaryScript } from "./pokeidle-summary.js";
 
 function isPokeIdleUrl(url: string): boolean {
   return getGameIntegration(url)?.id === "pokeidle";
@@ -221,6 +222,10 @@ export function createGameViewFactory(
       contents.on("did-finish-load", () => applyGrandLineAutoEnter(grandLineAutoEnterEnabled));
       contents.on("did-finish-load", resumeValorIdle);
       contents.on("did-finish-load", () => applyPokeIdleXpHuntAutomation(pokeIdleXpHuntAutomationEnabled));
+      contents.on("did-finish-load", () => {
+        if (!isAlive() || !isPokeIdleUrl(contents.getURL())) return;
+        void contents.executeJavaScript(pokeIdleSummaryScript()).catch(() => {});
+      });
       const group = findGroup?.(groupId);
       const extensionSetup = group && extensionManager
         ? extensionManager.applyToSession(group, accountId, contents.session as unknown as ExtensionSessionLike)
@@ -234,6 +239,7 @@ export function createGameViewFactory(
       return {
         ready,
         getProcessId: () => isAlive() ? contents.getOSProcessId() : null,
+        getWebContentsId: () => isAlive() ? contents.id : null,
         show: () => {
           if (!isAlive()) return;
           if (!attached) {

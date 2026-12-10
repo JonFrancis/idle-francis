@@ -13,5 +13,9 @@ if (isId(groupId) && isId(accountId)) {
       if (typeof enabled !== "boolean") return Promise.reject(new TypeError("Automation state must be boolean"));
       return ipcRenderer.invoke("account:set-auto-xp-hunt", groupId, accountId, enabled);
     },
+    reportSummary: (summary: unknown) => {
+      if (!summary || typeof summary !== "object" || Array.isArray(summary)) return;
+      ipcRenderer.send("pokeidle:summary", accountId, summary);
+    },
   }));
 }

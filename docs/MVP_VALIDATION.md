@@ -557,4 +557,16 @@ Os testes automatizados não foram executados. A conferência de uso real pelo p
 
 **Aprovação:** em 10 de dezembro, o proprietário aprovou a tela e pediu que o trabalho fosse para `main`. O commit `bc1550b` foi publicado em `origin/main`; a issue #31 foi encerrada. Este registro substitui a pendência visual anterior.
 
-**Próxima tarefa:** definir quais dados ficam no resumo de cada jogo, separando PokéIdle e Grand Line. A decisão está registrada na [issue #32](https://github.com/JonFrancis/idle-francis/issues/32); não implementar alterações até o proprietário aprovar o conteúdo.
+**Próxima tarefa:** revisar o resumo do PokéIdle da #33 visualmente e durante uma sessão real. Definir os campos do Grand Line separadamente na [issue #32](https://github.com/JonFrancis/idle-francis/issues/32).
+
+## Resumo por conta do PokéIdle — issue #33 — 10 de dezembro de 2026
+
+**Definição aprovada pelo proprietário:** mostrar se a conta está caçando/ganhando XP ou parada/sem Hunt; quando parada, usar a duração que o próprio jogo exibe. Incluir nível do treinador, shinies vistos e capturados, drops raros da sessão e a melhor captura da Hunt atual. Captura shiny sempre fica acima de qualquer não shiny; entre capturas com o mesmo estado de shiny, usar a maior nota do jogo. O conteúdo de Grand Line continua sem decisão.
+
+**Implementação:** o resumo é coletado em cada página PokéIdle a cada cinco segundos a partir do estado do placar e dos contadores/histórico locais da conta. O processo principal aceita somente eventos da janela da conta PokéIdle correspondente, sanitiza os campos e preserva a melhor captura durante recargas da mesma sessão. A home mostra o status por cor e os dados abaixo do nome da conta. Nenhuma tela interna do jogo ou resumo de outro jogo foi alterado. O nível (#22) foi incorporado ao cartão junto com estes dados.
+
+**Validação técnica Windows:** `npm run typecheck`, empacotamento canônico Windows, `node --check src/renderer/renderer.js`, compilação sintática do script de coleta e `git diff --check` passaram. Testes automatizados não foram executados no Windows. O executável atualizado está em `release/Idle Francis-win32-x64/IdleFrancis.exe`, e o atalho do Menu Iniciar foi redirecionado para ele. Quatro processos do pacote de prévia anterior estavam ativos; foram preservados, sem reiniciar sessões. Ainda não houve confirmação do resumo com uma conta real. O deploy Ubuntu está em andamento.
+
+**Próximo passo:** o proprietário deve revisar a home no Windows e confirmar os valores durante uma sessão real do PokéIdle. Manter #33 aberta até a revisão. A issue #32 continua aberta para definir o resumo do Grand Line.
+
+**Bug reportado pelo proprietário — 10 de dezembro:** o indicador fica preso em **“Verificando Hunt…”**, mesmo quando a Hunt está acontecendo. A causa ainda não foi diagnosticada e nenhuma correção foi feita. Próximo passo: amanhã reproduzir durante uma Hunt, descobrir por que o estado permanece desconhecido e confirmar que o indicador muda corretamente entre Hunt ativa e parada/sem Hunt. Registro na [issue #33](https://github.com/JonFrancis/idle-francis/issues/33).

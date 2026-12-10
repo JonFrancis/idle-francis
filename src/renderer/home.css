@@ -182,6 +182,15 @@
 #home-screen .instance-slot { border-left: 3px solid var(--mint-pixel); border-radius: 3px; background: rgba(17, 9, 19, .65); }
 #home-screen .instance-slot.idle-eco { border-left-color: var(--gold-pixel); }
 #home-screen .instance-slot.offline { border-left-color: #4A3248; opacity: .6; }
+#home-screen .pokeidle-slot { align-items: flex-start; opacity: 1; }
+#home-screen .pokeidle-slot.hunt-active { border-left-color: var(--mint-pixel); }
+#home-screen .pokeidle-slot.hunt-inactive { border-left-color: #F87171; }
+#home-screen .pokeidle-slot.hunt-unknown { border-left-color: var(--gold-pixel); }
+#home-screen .pokeidle-summary { display: grid; gap: 2px; color: #B69DB3; font-size: 11px; line-height: 1.3; }
+#home-screen .pokeidle-summary-line { overflow-wrap: anywhere; }
+#home-screen .hunt-active .pokeidle-summary-line:first-child { color: #4ADE80; }
+#home-screen .hunt-inactive .pokeidle-summary-line:first-child { color: #FCA5A5; }
+#home-screen .hunt-unknown .pokeidle-summary-line:first-child { color: #F0C05A; }
 #home-screen .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
 #home-screen::-webkit-scrollbar { width: 8px; height: 8px; }
