@@ -49,7 +49,9 @@ assert b'<link rel="manifest" href="/manifest.webmanifest"' in page
 assert b'id="home-screen"' in page and b'id="settings-screen"' in page, 'Missing mobile menu screens'
 assert b'<iframe' not in page, 'Mobile menu must not open game accounts through a remote desktop'
 assert b'id="reload-all-accounts"' in page, 'Missing Ubuntu account reload control'
+assert b'id="notification-toggle"' in page, 'Missing mobile notification control'
 for path, content_type in [('/panel.js', 'text/javascript'), ('/panel.css', 'text/css'),
+                           ('/service-worker.js', 'text/javascript'),
                            ('/fonts/inter-latin.woff2', 'font/woff2'),
                            ('/fonts/silkscreen-regular-latin.woff2', 'font/woff2')]:
     asset_code, asset_headers, asset_body = get(path)
@@ -57,6 +59,15 @@ for path, content_type in [('/panel.js', 'text/javascript'), ('/panel.css', 'tex
     assert asset_headers.get_content_type() == content_type, (path, asset_headers.get('Content-Type'))
     if path == '/panel.js':
         assert b'/api/accounts/reload-all' in asset_body, 'Reload action is missing from the mobile panel script'
+        assert b'/api/notifications/subscription' in asset_body, 'Push subscription setup is missing from the mobile panel script'
+        assert b'Notification.requestPermission' in asset_body, 'Mobile notification permission flow is missing'
+    if path == '/service-worker.js':
+        assert b'showNotification' in asset_body, 'Service worker does not display pushed notifications'
+notification_code, _, notification_body = get('/api/notifications/config')
+assert notification_code == 200, notification_code
+notification_config = json.loads(notification_body)
+assert notification_config.get('available') is True, 'Web Push VAPID key is unavailable'
+assert isinstance(notification_config.get('publicKey'), str) and len(notification_config['publicKey']) >= 80
 manifest_code, manifest_headers, manifest_body = get('/manifest.webmanifest')
 assert manifest_code == 200, manifest_code
 assert manifest_headers.get_content_type() == 'application/manifest+json', manifest_headers.get('Content-Type')
@@ -101,4 +112,4 @@ for _ in range(50):
     time.sleep(0.1)
 else:
     raise AssertionError('Disconnect did not return the app to background mode')
-print('PASS: private HTTPS, mobile overview assets, install manifest/icons, private WebSocket/VNC gateway and background after disconnect')
+print('PASS: private HTTPS, mobile overview and push setup, install manifest/icons, private WebSocket/VNC gateway and background after disconnect')

@@ -46,6 +46,10 @@ O sandbox do Electron é obrigatório. O auxiliar oficial 45.6.0 foi verificado 
 4. O script preserva configurações existentes, acrescenta o caminho de dados ao ambiente, gera o serviço de usuário e faz a troca por link. Só cria preferências se o arquivo ainda não existir. Habilita o serviço, reinicia e exige health positivo. Em falha, restaura a unidade e a release anteriores quando existirem.
 5. Verificar `systemctl --user is-active idle-francis.service`, `is-enabled`, logs, portas e `python3 ~/idle-francis/current/scripts/ubuntu/check-panel.py`. O último teste exige nenhum visualizador conectado; verifica HTTPS, identidade real pelo Serve, saudação VNC e retorno ao segundo plano sem enviar teclado/mouse.
 
+### Notificações móveis
+
+O serviço Ubuntu envia Web Push para o celular inscrito pela tela **Configurações** do painel. A chave VAPID e as subscriptions ficam em `~/idle-francis/data/mobile-notifications/push-state.json`; o diretório tem modo `700` e o arquivo modo `600`. O usuário pode remover a subscription pelo mesmo botão no celular. O serviço descarta endpoints que responderem como expirados e precisa de saída HTTPS para o serviço de push do navegador. Só as sessões Ubuntu são monitoradas; o cliente Windows não gera estes avisos. O painel precisa de HTTPS e de um navegador com suporte a service worker e Push API. A confirmação de uso real depende de conceder a permissão e receber um evento no aparelho.
+
 O serviço usa `Restart=always`, porque deve retornar após uma saída inesperada ou fechamento da janela. Para parar de propósito, use `systemctl --user stop idle-francis.service`. Desligar **Iniciar com o sistema** desabilita o próximo boot, mantendo a instância atual. A opção **Restaurar todas as contas** é independente: ligada abre todas as contas cadastradas; desligada não abre nenhuma. Não há seleção de restauração por conta.
 
 ## Operação e validação

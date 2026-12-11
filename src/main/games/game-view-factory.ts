@@ -126,6 +126,7 @@ export function createGameViewFactory(
   grandLineSessionVault?: GrandLineSessionVault,
   extensionManager?: GameExtensionManager,
   findGroup?: (groupId: string) => GameGroup | undefined,
+  includePokeIdleVoteStatus = false,
 ): GameWindowFactory {
   return {
     create({ accountId, groupId, partition, url, onClosed }) {
@@ -230,7 +231,7 @@ export function createGameViewFactory(
       contents.on("did-finish-load", () => applyPokeIdleAutoHuntMode(pokeIdleAutoHuntMode));
       contents.on("did-finish-load", () => {
         if (!isAlive() || !isPokeIdleUrl(contents.getURL())) return;
-        void contents.executeJavaScript(pokeIdleSummaryScript()).catch(() => {});
+        void contents.executeJavaScript(pokeIdleSummaryScript(includePokeIdleVoteStatus)).catch(() => {});
       });
       contents.on("did-finish-load", () => {
         if (!isAlive() || !isGrandLine || getGameIntegration(contents.getURL())?.id !== "grand-line-idleverse") return;

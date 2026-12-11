@@ -192,6 +192,131 @@ function renderSettings(runtime, hostControl) {
       : `Working set dos renderizadores de jogo no Ubuntu · ${runningCount} contas com página aberta.`;
 }
 
+function notificationSupportAvailable() {
+  return window.isSecureContext && "Notification" in window && "serviceWorker" in navigator
+    && "PushManager" in window;
+}
+
+function decodeVapidPublicKey(value) {
+  let base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+  while (base64.length % 4) base64 += "=";
+  return Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+}
+
+let mobileSubscriptionSynced = false;
+
+async function syncMobileSubscription(subscription) {
+  const response = await fetch("/api/notifications/subscription", {
+    method: "POST", cache: "no-store", credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ subscription: subscription.toJSON() }),
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "Não foi possível ativar as notificações.");
+  mobileSubscriptionSynced = true;
+}
+
+async function fetchNotificationConfig() {
+  const response = await fetch("/api/notifications/config", { cache: "no-store", credentials: "same-origin" });
+  const config = await response.json();
+  if (!response.ok) throw new Error(config.error || "Não foi possível consultar os avisos do celular.");
+  return config;
+}
+
+async function refreshNotificationControl() {
+  const button = byId("notification-toggle");
+  const status = byId("notification-status");
+  button.disabled = true;
+  if (!notificationSupportAvailable()) {
+    status.textContent = "Este navegador não oferece notificações push para o painel.";
+    button.textContent = "Indisponível";
+    return;
+  }
+  try {
+    const config = await fetchNotificationConfig();
+    if (!config.available || typeof config.publicKey !== "string") {
+      status.textContent = "O servidor ainda não está configurado para enviar notificações.";
+      button.textContent = "Indisponível";
+      return;
+    }
+    const registration = await navigator.serviceWorker.getRegistration("/");
+    const subscription = await registration?.pushManager.getSubscription();
+    if (subscription) {
+      await syncMobileSubscription(subscription);
+      status.textContent = "Ativas neste celular. Os avisos chegam mesmo com o painel fechado.";
+      button.textContent = "Desativar neste celular";
+      button.disabled = false;
+      return;
+    }
+    mobileSubscriptionSynced = false;
+    if (Notification.permission === "denied") {
+      status.textContent = "A permissão está bloqueada no navegador. Altere a permissão do site para ativar os avisos.";
+      button.textContent = "Permissão bloqueada";
+      return;
+    }
+    status.textContent = "Receba avisos do PokéIdle e do Grand Line mesmo com o painel fechado.";
+    button.textContent = "Ativar neste celular";
+    button.disabled = false;
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : "Não foi possível consultar os avisos.";
+    button.textContent = "Tentar novamente";
+    button.disabled = false;
+  }
+}
+
+async function toggleMobileNotifications() {
+  const button = byId("notification-toggle");
+  const status = byId("notification-status");
+  button.disabled = true;
+  try {
+    const config = await fetchNotificationConfig();
+    if (!config.available || typeof config.publicKey !== "string") throw new Error("O servidor ainda não está configurado para enviar notificações.");
+    let registration = await navigator.serviceWorker.getRegistration("/");
+    let subscription = await registration?.pushManager.getSubscription();
+    if (subscription && !mobileSubscriptionSynced) {
+      await syncMobileSubscription(subscription);
+      status.textContent = "Notificações ativadas neste celular.";
+      await refreshNotificationControl();
+      return;
+    }
+    if (subscription) {
+      const response = await fetch("/api/notifications/subscription", {
+        method: "DELETE", cache: "no-store", credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ endpoint: subscription.endpoint }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Não foi possível remover este celular.");
+      await subscription.unsubscribe();
+      mobileSubscriptionSynced = false;
+      status.textContent = "Notificações desativadas neste celular.";
+      await refreshNotificationControl();
+      return;
+    }
+
+    if (Notification.permission !== "granted") {
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") throw new Error(permission === "denied"
+        ? "A permissão foi bloqueada. Altere a permissão do site no navegador para ativar os avisos."
+        : "A permissão de notificações não foi concedida.");
+    }
+    registration = await navigator.serviceWorker.register("/service-worker.js", { scope: "/" });
+    await navigator.serviceWorker.ready;
+    subscription = await registration.pushManager.getSubscription()
+      ?? await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: decodeVapidPublicKey(config.publicKey),
+      });
+    await syncMobileSubscription(subscription);
+    status.textContent = "Notificações ativadas neste celular.";
+    await refreshNotificationControl();
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : "Não foi possível atualizar as notificações.";
+    button.disabled = false;
+    button.textContent = "Tentar novamente";
+  }
+}
+
 function showSettings(show) {
   byId("home-screen").hidden = show;
   byId("settings-screen").hidden = !show;
@@ -202,6 +327,7 @@ function showSettings(show) {
     ? `<span class="nav-arrow" aria-hidden="true">←</span><span>Voltar</span>`
     : `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.3 1.5h3.4l.4 1.7 1.3.8 1.7-.4 1.7 3-1.3 1.2v1.5l1.3 1.2-1.7 3-1.7-.4-1.3.8-.4 1.7H6.3l-.4-1.7-1.3-.8-1.7.4-1.7-3 1.3-1.2V7.8L1.2 6.6l1.7-3 1.7.4 1.3-.8.4-1.7Z"/><circle cx="8" cy="8.5" r="2.1"/></svg><span>Configurações</span>`;
   window.scrollTo({ top: 0, behavior: "smooth" });
+  if (show) void refreshNotificationControl();
 }
 
 let latestRuntime = null;
@@ -251,6 +377,7 @@ async function refresh() {
 }
 
 byId("open-settings").addEventListener("click", () => showSettings(byId("settings-screen").hidden));
+byId("notification-toggle").addEventListener("click", () => { void toggleMobileNotifications(); });
 
 byId("reload-all-accounts").addEventListener("click", async () => {
   if (!latestHostControl?.connected || latestHostControl.phase !== "active") return;

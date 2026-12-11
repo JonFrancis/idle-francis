@@ -26,7 +26,7 @@ export function grandLineSummaryScript(): string {
     const key = "__idleFrancisGrandLineSummary";
     const previous = window[key];
     if (previous?.timer) window.clearInterval(previous.timer);
-    const state = { lastPayload: "", timer: 0 };
+    const state = { timer: 0 };
     window[key] = state;
 
     const normalize = (value) => Array.from(String(value ?? "").normalize("NFD"))
@@ -55,12 +55,8 @@ export function grandLineSummaryScript(): string {
             ? "idle"
             : "unknown";
         const payload = { accountLevel, huntState };
-        const serialized = JSON.stringify(payload);
         const bridge = window.idleFrancisGrandLineSummary;
-        if (bridge?.reportSummary && serialized !== state.lastPayload) {
-          state.lastPayload = serialized;
-          bridge.reportSummary(payload);
-        }
+        if (bridge?.reportSummary) bridge.reportSummary(payload);
       } catch { /* Não afeta a sessão de jogo se a leitura do resumo falhar. */ }
     };
 

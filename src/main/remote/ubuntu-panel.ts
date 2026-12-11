@@ -1,6 +1,7 @@
 import { createServer, request as proxyRequest, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { isHostKind, type HostControlStatus, type UbuntuHostControlCoordinator } from "../runtime/host-control.js";
+import type { MobilePushService } from "./mobile-push.js";
 
 export interface UbuntuPanelOptions {
   port: number;
@@ -11,6 +12,8 @@ export interface UbuntuPanelOptions {
   hostControl: Pick<UbuntuHostControlCoordinator, "snapshot" | "requestSwitch" | "pollWindows" | "acknowledgeStopped" | "acknowledgeStarted">;
   snapshot(): unknown;
   reloadAllAccounts(): Promise<MobileAccountReloadResult>;
+  pushNotifications?: Pick<MobilePushService, "publicKey" | "subscriptionCount" | "addSubscription" | "removeSubscription">;
+  onPushSubscriptionAdded?(): void;
   onViewingChanged(viewing: boolean): void;
 }
 
@@ -60,6 +63,17 @@ export async function startUbuntuPanel(options: UbuntuPanelOptions) {
     }
     if (path === "/api/accounts/reload-all" && request.method === "POST") {
       void handleReloadAllAccounts(request, response, options.reloadAllAccounts);
+      return;
+    }
+    if (path === "/api/notifications/config" && request.method === "GET") {
+      sendJson(response, 200, {
+        available: Boolean(options.pushNotifications),
+        publicKey: options.pushNotifications?.publicKey ?? null,
+      });
+      return;
+    }
+    if (path === "/api/notifications/subscription" && (request.method === "POST" || request.method === "DELETE")) {
+      void handlePushSubscription(request, response, options.pushNotifications, options.onPushSubscriptionAdded);
       return;
     }
     if (request.method !== "GET" && request.method !== "HEAD") { sendJson(response, 405, { error: "Método não permitido." }); return; }
@@ -172,6 +186,33 @@ export async function startUbuntuPanel(options: UbuntuPanelOptions) {
       await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     },
   };
+}
+
+async function handlePushSubscription(
+  request: IncomingMessage,
+  response: ServerResponse,
+  pushNotifications: UbuntuPanelOptions["pushNotifications"],
+  onPushSubscriptionAdded: UbuntuPanelOptions["onPushSubscriptionAdded"],
+): Promise<void> {
+  if (!pushNotifications) { sendJson(response, 503, { error: "Notificações móveis indisponíveis neste servidor." }); return; }
+  if (!request.headers["content-type"]?.toLowerCase().startsWith("application/json")) {
+    sendJson(response, 415, { error: "Envie uma solicitação JSON." }); return;
+  }
+  try {
+    const body = await readJsonBody(request);
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Solicitação inválida.");
+    const values = body as Record<string, unknown>;
+    if (request.method === "POST") {
+      await pushNotifications.addSubscription(values.subscription);
+      onPushSubscriptionAdded?.();
+      sendJson(response, 200, { subscribed: true });
+      return;
+    }
+    await pushNotifications.removeSubscription(values.endpoint);
+    sendJson(response, 200, { subscribed: false });
+  } catch (error) {
+    sendJson(response, 400, { error: error instanceof Error ? error.message : "Não foi possível atualizar as notificações." });
+  }
 }
 
 async function handleHostControlPost(
