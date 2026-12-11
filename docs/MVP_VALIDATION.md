@@ -679,6 +679,18 @@ O estado persistido foi restaurado ao snapshot da primeira rodada, anterior à s
 
 **Próximo passo:** confirmar a preferência e uma troca real da Hunt no Windows quando uma conta estiver disponível para validação.
 
+## Notificações móveis PokéIdle e Grand Line — issue #36 — 11 de dezembro de 2026
+
+**Escopo aprovado:** monitorar somente as sessões Ubuntu. PokéIdle avisa após cinco minutos sem Hunt, captura de shiny confirmada, aumento da contagem de drop raro e voto disponível. Grand Line avisa somente após cinco minutos sem caçar. Desligar a troca automática de Hunt, por si só, não gera notificação. O app não vota automaticamente.
+
+**Implementação:** o painel móvel permite inscrever/remover este celular em Configurações, mediante permissão do navegador. O Ubuntu monitora resumos das sessões e envia Web Push pelo service worker; a assinatura e a chave VAPID persistem no armazenamento Ubuntu restrito. Estados conhecidos sem Hunt precisam permanecer contínuos por cinco minutos; resumos desconhecidos ou desatualizados reiniciam essa medição. As contagens atuais de shinies capturados e drops viram baseline no início de cada sessão para não notificar acontecimentos anteriores. O voto é consultado a cada cinco minutos por `POST /idlehub/me` dentro da sessão autenticada do próprio PokéIdle; somente o estado booleano chega ao processo principal. A coleta de voto fica desligada no cliente Windows.
+
+**Validação local:** `npm run typecheck`, `npm run build`, `node --check` para o script do painel e o service worker, compilação dos scripts de resumo gerados e `git diff --check` passaram. O carregamento CommonJS do `web-push` usado pelo Electron passou. Nenhum teste automatizado local foi executado antes do deploy.
+
+**Deploy Ubuntu:** a release `~/idle-francis/releases/mobile-notifications-20261211-01` foi implantada pelo `scripts/ubuntu/deploy-release.sh`. Passaram os 64 testes (`npm test`), typecheck, os três cenários de `test:game-load` e os três de `test:game-shutdown`. `idle-francis.service` está ativo e habilitado, `/health` retornou `ready`, e `check-panel.py` passou pelo HTTPS privado, painel móvel, registro/configuração de push, service worker, WebSocket/VNC e retorno ao segundo plano, sem enviar teclado ou mouse. A chave e subscriptions ficam em `~/idle-francis/data/mobile-notifications/push-state.json`; o `stat` confirmou pasta `700` e arquivo `600`.
+
+**Uso real ainda pendente:** o fluxo de permissão e a entrega de um evento ao celular não foram confirmados. O proprietário precisa abrir o painel no celular, entrar em **Configurações**, tocar em **Ativar neste celular** e conceder a permissão do navegador. Depois, confirmar o recebimento de uma notificação real. A página `running` não comprova Hunt, captura ou entrega de push.
+
 ## Resumo de baús e heróis do Valor Idle no Windows — 11 de dezembro de 2026
 
 **Pedido do proprietário:** usar a mesma fonte dos outros resumos; mostrar todos os tipos de baú em uma faixa com imagem e quantidade; depois listar cada herói ativo em uma linha com imagem e nível.
