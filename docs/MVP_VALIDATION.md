@@ -689,4 +689,4 @@ O estado persistido foi restaurado ao snapshot da primeira rodada, anterior à s
 
 **Instalação e confirmação visual:** o app Windows foi fechado, o executável usado pelo atalho da Área de Trabalho foi substituído e o app foi reaberto pelo mesmo atalho. Com uma sessão real do Valor Idle, a home mostrou a faixa de baús com ícones e quantidades e cinco linhas com retrato e nível. O arquivo de dados local `games.json` preservou o mesmo SHA-256 antes e depois da instalação. Em uma abertura anterior, a home mostrou o aviso de login até a sessão ser aberta novamente; após entrar na conta, o resumo apareceu. O proprietário autorizou a publicação deste layout em `main`.
 
-**Falta e próximo passo:** nenhuma validação adicional do layout do Valor Idle foi identificada. A issue #32 permanece aberta para acompanhar as partes restantes dos resumos por jogo, incluindo as revisões do Grand Line e do PokéIdle.
+**Falta e próximo passo:** nenhuma validação adicional do layout do Valor Idle foi identificada. A issue #32 permanece aberta para a revisão visual do Grand Line; a implementação e validação restantes do PokéIdle seguem na #33.
