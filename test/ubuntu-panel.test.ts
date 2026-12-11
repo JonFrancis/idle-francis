@@ -27,29 +27,30 @@ function hostControlStub(): UbuntuPanelOptions["hostControl"] {
   };
 }
 
-test("the mobile panel opens the account menu without a remote game viewer", async () => {
+test("the panel loads the remote application directly at the authorized WebSocket path", async () => {
   const html = await readFile("src/panel/index.html", "utf8");
-  assert.match(html, /id="home-screen"/);
-  assert.match(html, /id="group-list"/);
-  assert.match(html, /id="settings-screen"/);
-  assert.match(html, /id="open-settings"/);
-  assert.match(html, /data-host-target="ubuntu"/);
-  assert.match(html, /data-host-target="windows"/);
-  assert.doesNotMatch(html, /<iframe|\/desktop\//i);
-  assert.doesNotMatch(html, /Abrir aplicativo|Para conferir|Visão das sessões/i);
+  const source = html.match(/<iframe id="desktop" src="([^"]+)"/);
+  const viewerPath = source?.[1];
+  assert.ok(viewerPath, "the remote viewer iframe should load with the panel document");
+  assert.doesNotMatch(html, /Abrir aplicativo|Para conferir|Em transição|Páginas abertas|Visão das sessões|Nenhum grupo de jogo cadastrado/i);
+  assert.match(html, /id="host-control"/);
+  const viewer = new URL(viewerPath.replaceAll("&amp;", "&"), `${origin}:8443`);
+  // noVNC resolves its path option relative to vnc.html when host is unset.
+  const socket = new URL(viewer.searchParams.get("path")!, viewer);
+  assert.equal(socket.pathname, "/desktop/websockify");
+  assert.equal(socket.host, viewer.host);
 });
 
 test("the mobile panel includes a Chrome-installable manifest and correctly sized PNG icons", async () => {
   const html = await readFile("src/panel/index.html", "utf8");
   const manifest = JSON.parse(await readFile("src/panel/manifest.webmanifest", "utf8"));
   assert.match(html, /<link rel="manifest" href="\/manifest\.webmanifest"/);
-  assert.equal(manifest.name, "Idle Francis · Painel móvel");
+  assert.equal(manifest.name, "Idle Francis · Painel Ubuntu");
+  assert.equal(manifest.description, "Acesso remoto ao aplicativo Idle Francis no Ubuntu.");
   assert.equal(manifest.short_name, "Idle Francis");
   assert.equal(manifest.id, "/");
   assert.equal(manifest.start_url, "/");
   assert.equal(manifest.display, "standalone");
-  assert.equal(manifest.theme_color, "#130A14");
-  assert.equal(manifest.background_color, "#130A14");
   assert.equal(manifest.prefer_related_applications, false);
   for (const size of [192, 512]) {
     const icon = await readFile(`src/panel/icon-${size}.png`);

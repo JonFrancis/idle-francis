@@ -236,7 +236,17 @@ Os módulos da Twitch e da Kick consultam a lista de parceiros no início e a ca
 
 **Validação técnica e deploy:** `npm run build`, `node --check src/panel/panel.js`, compilação de `check-panel.py` e `git diff --check` passaram. A release `/home/jonfrancis/idle-francis/releases/mobile-menu-20261211-01` passou 62/62 testes, typecheck, três cenários de `test:game-load` e três de `test:game-shutdown`; o deploy terminou como `Deployment healthy`. `check-panel.py` confirmou HTTPS privado, tela e assets móveis, manifesto e ícones, WebSocket/VNC privado e retorno ao segundo plano após desconexão. O serviço está ativo e habilitado, `/health` retorna `ready` e `current` aponta para a release nova.
 
-**Estado real após o deploy:** computador ativo Windows; o snapshot móvel refere-se ao Ubuntu, com 3 grupos, 7 contas, 0 sessões abertas, 0 MiB de renderizadores e modo econômico efetivo ligado. `Página aberta` confirma somente que uma página carregou, sem provar login ou progresso. A issue #34 permanece aberta até o proprietário revisar o visual e os controles no celular.
+**Estado real após o deploy:** computador ativo Windows; o snapshot móvel refere-se ao Ubuntu, com 3 grupos, 7 contas, 0 sessões abertas, 0 MiB de renderizadores e modo econômico efetivo ligado. `Página aberta` confirma somente que uma página carregou, sem provar login ou progresso. Em 11 de dezembro, o proprietário adiou o menu móvel para a futura tela inicial e pediu a abertura direta do aplicativo; a #34 foi encerrada como substituída pela #35.
+
+## Painel Ubuntu abre diretamente no aplicativo — issue #35 — 11 de dezembro de 2026
+
+**Decisão do proprietário:** a visualização móvel deverá acompanhar a futura tela inicial, que não será feita agora. Até lá, o atalho do painel deve abrir o aplicativo Ubuntu diretamente. O menu de resumos da issue #34 foi adiado.
+
+**Implementação:** a página carrega o visualizador noVNC junto com o painel, sem botão inicial **Abrir aplicativo**. Foram removidos o resumo **Status do Ubuntu / Visão das sessões**, **Para conferir**, **Em transição**, **Páginas abertas** e o estado vazio de grupos. A seção **Execução dos jogos** e os controles de computador ativo permanecem. O acesso privado pelo Tailscale e o WebSocket/VNC foram mantidos. Sair da página encerra a visualização e devolve o aplicativo ao segundo plano.
+
+**Validação técnica e deploy:** a release `/home/jonfrancis/idle-francis/releases/panel-direct-20261211-03` passou 64/64 testes, typecheck, três cenários de `test:game-load` e três de `test:game-shutdown`; o deploy terminou como `Deployment healthy`. `check-panel.py` confirmou HTTPS privado, abertura direta do visualizador, manifesto e ícones, WebSocket/VNC e retorno ao segundo plano após desconexão. O serviço está ativo e habilitado, `/health` retorna `ready`, e o HTML servido não contém as listas removidas. Após a verificação, a API autenticada mostrou computador ativo Windows, 3 grupos, 7 sessões registradas e nenhuma visualização ativa.
+
+**Uso real e próximo passo:** a validação técnica não abriu a interface gráfica no dispositivo do proprietário. Ainda falta abrir o atalho no celular e confirmar que o aplicativo aparece diretamente. As sessões registradas não confirmam login ou progresso dos jogos. Manter a issue #35 aberta até essa revisão.
 
 ## T5 — Integração do Grand Line IdleVerse (#6) — 6 de dezembro de 2026
 
