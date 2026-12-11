@@ -10,7 +10,16 @@ export interface UbuntuPanelOptions {
   assets: ReadonlyMap<string, { contentType: string; body: string | Uint8Array }>;
   hostControl: Pick<UbuntuHostControlCoordinator, "snapshot" | "requestSwitch" | "pollWindows" | "acknowledgeStopped" | "acknowledgeStarted">;
   snapshot(): unknown;
+  reloadAllAccounts(): Promise<MobileAccountReloadResult>;
   onViewingChanged(viewing: boolean): void;
+}
+
+export interface MobileAccountReloadResult {
+  mode: "switching" | "complete";
+  hostControl: HostControlStatus;
+  started: number;
+  reloaded: number;
+  failed: string[];
 }
 
 export async function startUbuntuPanel(options: UbuntuPanelOptions) {
@@ -47,6 +56,10 @@ export async function startUbuntuPanel(options: UbuntuPanelOptions) {
     }
     if (path.startsWith("/api/host-control/") && request.method === "POST") {
       void handleHostControlPost(request, response, path, options.hostControl);
+      return;
+    }
+    if (path === "/api/accounts/reload-all" && request.method === "POST") {
+      void handleReloadAllAccounts(request, response, options.reloadAllAccounts);
       return;
     }
     if (request.method !== "GET" && request.method !== "HEAD") { sendJson(response, 405, { error: "Método não permitido." }); return; }
@@ -191,6 +204,26 @@ async function handleHostControlPost(
     sendJson(response, 200, status);
   } catch (error) {
     sendJson(response, 409, { error: error instanceof Error ? error.message : "A troca não foi concluída." });
+  }
+}
+
+async function handleReloadAllAccounts(
+  request: IncomingMessage,
+  response: ServerResponse,
+  reloadAllAccounts: UbuntuPanelOptions["reloadAllAccounts"],
+): Promise<void> {
+  if (!request.headers["content-type"]?.toLowerCase().startsWith("application/json")) {
+    sendJson(response, 415, { error: "Envie uma solicitação JSON." }); return;
+  }
+  try {
+    const body = await readJsonBody(request);
+    if (typeof body !== "object" || body === null || (body as Record<string, unknown>).confirmed !== true) {
+      sendJson(response, 400, { error: "Confirme a recarga de todas as contas." }); return;
+    }
+    const result = await reloadAllAccounts();
+    sendJson(response, result.mode === "switching" ? 202 : 200, result);
+  } catch (error) {
+    sendJson(response, 409, { error: error instanceof Error ? error.message : "Não foi possível recarregar as contas." });
   }
 }
 

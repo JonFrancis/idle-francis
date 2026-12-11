@@ -68,6 +68,10 @@ O primeiro teste de protocolo usava o endpoint correto diretamente e não detect
 
 O teste de regressão executa o handler real do botão e verifica a resolução da URL. O teste HTTPS do servidor também deriva o endpoint da URL do painel. Os 24 testes e a conexão privada passaram após a correção. A inspeção visual pelo usuário continua necessária.
 
+### Recarregar todas as contas pelo painel móvel
+
+O botão **Recarregar contas** confirma a operação antes de agir. Se Windows estiver ativo, solicita a troca coordenada para Ubuntu; depois da confirmação de parada do Windows, a restauração abre as contas da configuração local do Ubuntu. Se Ubuntu já estiver ativo, recarrega as sessões abertas e inicia as contas paradas. A operação pode interromper ações não salvas. O login feito dentro da visualização remota é salvo no perfil Ubuntu de cada conta; um login em uma aba separada do celular não é copiado. Recarregar reabre as páginas, mas não cria uma autenticação se o próprio jogo invalidou a sessão.
+
 ### Validação da inicialização completa
 
 O usuário confirmou que a janela do aplicativo apareceu no painel após a correção. `npm run test:ubuntu-startup` verifica o bootstrap real do Electron no Ubuntu com perfil temporário, três grupos e quatro contas fictícias em páginas locais. Ele abre três contas e reporta a quarta como falha, continuando a restauração; com a opção desligada não solicita nenhuma página; ao iniciar de novo com a opção ligada, restaura novamente. O teste não modifica a instalação em uso, não visita jogos públicos e não envia teclado/mouse.

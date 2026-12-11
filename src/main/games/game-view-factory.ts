@@ -259,6 +259,7 @@ export function createGameViewFactory(
           attached = false;
         },
         focus: () => { if (isAlive()) contents.focus(); },
+        reload: () => { if (isAlive()) contents.reload(); },
         claimPokeIdlePass: async (keepPassOpen) => {
           if (!isAlive() || !isPokeIdleUrl(contents.getURL())) return "not-ready";
           contents.setBackgroundThrottling(false);

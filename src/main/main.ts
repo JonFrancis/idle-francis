@@ -19,7 +19,7 @@ import { HttpHostControlClient } from "./runtime/remote-host-control.js";
 import { buildUbuntuUserService } from "./runtime/startup-manager.js";
 import { bindWindowsBackgroundBehavior } from "./runtime/windows-background.js";
 import { restoreGameSessions } from "./runtime/restore-game-sessions.js";
-import { startUbuntuPanel } from "./remote/ubuntu-panel.js";
+import { startUbuntuPanel, type MobileAccountReloadResult } from "./remote/ubuntu-panel.js";
 import { IdleterinoChannels } from "./channels/idleterino-adapter.js";
 import { sumWorkingSetMiB } from "./process-memory.js";
 import { nextPokeIdlePassRun } from "./games/pokeidle-pass-schedule.js";
@@ -177,6 +177,45 @@ function gameHostActions(): HostControlActions {
       await restoreGameSessions(true, library.snapshot(), (id) => runtime.startSession(id));
     },
   };
+}
+
+async function reloadUbuntuAccounts(): Promise<MobileAccountReloadResult> {
+  if (host !== "ubuntu" || !ubuntuHostControl) throw new Error("O painel não está conectado à instalação Ubuntu.");
+  const control = ubuntuHostControl.snapshot();
+  if (!control.connected || !control.activeHost) throw new Error("O computador ativo ainda não foi confirmado.");
+  if (control.phase !== "active" || control.activeHost !== "ubuntu") {
+    const hostControl = await ubuntuHostControl.requestSwitch("ubuntu");
+    return { mode: "switching", hostControl, started: 0, reloaded: 0, failed: [] };
+  }
+  if (!ubuntuHostControl.canStartSessions("ubuntu")) throw new Error("O Ubuntu ainda não pode iniciar contas.");
+
+  const runningIds = new Set(runtime.snapshot().sessions
+    .filter((session) => session.kind === "game" && session.status === "running")
+    .map((session) => session.id));
+  let started = 0;
+  let reloaded = 0;
+  const failed: string[] = [];
+  for (const group of library.snapshot()) {
+    for (const account of group.accounts) {
+      if (runningIds.has(account.id)) {
+        try {
+          if (!gameSessions.reload(account.id)) throw new Error("A página não está disponível para recarga.");
+          reloaded++;
+        } catch {
+          failed.push(`${group.name} · ${account.name}`);
+        }
+        continue;
+      }
+      try {
+        const session = await runtime.startSession(account.id);
+        if (session.status === "running") started++;
+        else failed.push(`${group.name} · ${account.name}`);
+      } catch {
+        failed.push(`${group.name} · ${account.name}`);
+      }
+    }
+  }
+  return { mode: "complete", hostControl: ubuntuHostControl.snapshot(), started, reloaded, failed };
 }
 
 async function restartRunningGroupSessions(groupId: string): Promise<void> {
@@ -693,6 +732,7 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
       assets,
       hostControl: ubuntuHostControl!,
       snapshot: mobilePanelSnapshot,
+      reloadAllAccounts: reloadUbuntuAccounts,
       onViewingChanged(viewing) {
         if (!mainWindow || mainWindow.isDestroyed()) return;
         gameSessions.setBackgrounded(!viewing);

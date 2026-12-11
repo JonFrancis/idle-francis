@@ -8,6 +8,7 @@ export interface GameWindowHandle {
   ready?: Promise<void>;
   getProcessId?(): number | null;
   getWebContentsId?(): number | null;
+  reload?(): void;
   show(): void;
   hide(): void;
   focus(): void;
@@ -141,6 +142,13 @@ export class GameSessionManager {
 
   status(accountId: string): GameSessionState["status"] {
     return this.#windows.has(accountId) ? "running" : "stopped";
+  }
+
+  reload(accountId: string): boolean {
+    const entry = this.#windows.get(accountId);
+    if (!entry?.handle.reload) return false;
+    entry.handle.reload();
+    return true;
   }
 
   reportPokeIdleSummary(accountId: string, senderWebContentsId: number, value: unknown): boolean {

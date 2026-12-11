@@ -27,6 +27,11 @@ function hostControlStub(): UbuntuPanelOptions["hostControl"] {
   };
 }
 
+function reloadAllAccountsStub(): UbuntuPanelOptions["reloadAllAccounts"] {
+  const hostControl = hostControlStub();
+  return async () => ({ mode: "complete", hostControl: hostControl.snapshot(), started: 0, reloaded: 0, failed: [] });
+}
+
 test("the panel loads the remote application directly at the authorized WebSocket path", async () => {
   const html = await readFile("src/panel/index.html", "utf8");
   const source = html.match(/<iframe id="desktop" src="([^"]+)"/);
@@ -101,7 +106,7 @@ test("the Ubuntu panel only exposes local account status to the configured Tails
   const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: 6089,
     assets,
     hostControl: hostControlStub(),
-    snapshot: () => ({ host: "ubuntu", groups: [], sessions: [] }), onViewingChanged() {},
+    snapshot: () => ({ host: "ubuntu", groups: [], sessions: [] }), reloadAllAccounts: reloadAllAccountsStub(), onViewingChanged() {},
   });
   try {
     const address = panel.address;
@@ -148,7 +153,7 @@ test("host-control routes require the panel owner and expose polling, switching 
     async acknowledgeStarted(host, transitionId) { calls.push(`started:${host}:${transitionId}`); return stub.snapshot(); },
   };
   const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: 6089,
-    assets: new Map(), hostControl, snapshot: () => ({}), onViewingChanged() {},
+    assets: new Map(), hostControl, snapshot: () => ({}), reloadAllAccounts: reloadAllAccountsStub(), onViewingChanged() {},
   });
   try {
     const address = panel.address;
@@ -197,7 +202,7 @@ test("desktop assets stay behind panel authorization and do not receive identity
   const desktopAddress = desktop.address();
   assert.ok(desktopAddress && typeof desktopAddress !== "string");
   const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: desktopAddress.port,
-    assets: new Map(), hostControl: hostControlStub(), snapshot: () => ({}), onViewingChanged() {},
+    assets: new Map(), hostControl: hostControlStub(), snapshot: () => ({}), reloadAllAccounts: reloadAllAccountsStub(), onViewingChanged() {},
   });
   try {
     const address = panel.address;
@@ -227,7 +232,7 @@ test("an authorized desktop connection activates viewing and disconnect returns 
   const desktopAddress = desktop.address();
   assert.ok(desktopAddress && typeof desktopAddress !== "string");
   const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: desktopAddress.port,
-    assets: new Map(), hostControl: hostControlStub(), snapshot: () => ({}), onViewingChanged(value) { changes.push(value); if (!value) disconnected(); },
+    assets: new Map(), hostControl: hostControlStub(), snapshot: () => ({}), reloadAllAccounts: reloadAllAccountsStub(), onViewingChanged(value) { changes.push(value); if (!value) disconnected(); },
   });
   const address = panel.address;
   assert.ok(address && typeof address !== "string");
