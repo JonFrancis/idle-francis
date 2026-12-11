@@ -24,7 +24,7 @@ O Electron roda como usuário normal em um display dedicado Xvfb. x11vnc usa ape
 
 Tailscale Serve publica o painel somente na rede privada por HTTPS na porta 8443, sem Funnel. O backend aceita apenas a identidade exata do proprietário no cabeçalho inserido pelo Serve e verifica Host/Origin. Processos locais do usuário são parte da fronteira de confiança. O acesso exige Tailscale conectado no dispositivo cliente com a conta autorizada.
 
-O painel abre diretamente a visualização remota da instalação Ubuntu, permitindo cadastrar jogos, entrar nas contas e alternar grupos/contas. A seção **Execução dos jogos** mantém o controle do computador ativo. Ao sair do painel, a conexão remota termina e o aplicativo volta ao segundo plano; as sessões continuam em execução. Não existe botão para fechar uma sessão individual; essa função foi retirada por decisão do usuário. O protocolo remoto não sincroniza configurações nem logins com o Windows.
+O painel móvel mostra o resumo das contas e as configurações do Ubuntu, sem incorporar a área de trabalho remota nem abrir contas individualmente. O botão **Retomar no Ubuntu** pede a troca coordenada para Ubuntu e reabre todas as contas locais; com Ubuntu já ativo, recarrega as sessões abertas e inicia as paradas. A ação não copia logins do navegador do celular: usa as partições de conta salvas no Ubuntu e uma sessão invalidada pelo jogo ainda pode pedir autenticação. Configurações e logins permanecem independentes do Windows.
 
 O modo de servidor não garante menor consumo por si só. Meça com os jogos reais; Xvfb não corrige o driver da GPU. Sem uma visualização conectada, as views ficam escondidas e recebem a economia de segundo plano. Os modos próprios do PokéIdle continuam configuráveis por conta.
 
@@ -68,9 +68,9 @@ O primeiro teste de protocolo usava o endpoint correto diretamente e não detect
 
 O teste de regressão executa o handler real do botão e verifica a resolução da URL. O teste HTTPS do servidor também deriva o endpoint da URL do painel. Os 24 testes e a conexão privada passaram após a correção. A inspeção visual pelo usuário continua necessária.
 
-### Recarregar todas as contas pelo painel móvel
+### Retomar contas pelo painel móvel
 
-O botão **Recarregar contas** confirma a operação antes de agir. Se Windows estiver ativo, solicita a troca coordenada para Ubuntu; depois da confirmação de parada do Windows, a restauração abre as contas da configuração local do Ubuntu. Se Ubuntu já estiver ativo, recarrega as sessões abertas e inicia as contas paradas. A operação pode interromper ações não salvas. O login feito dentro da visualização remota é salvo no perfil Ubuntu de cada conta; um login em uma aba separada do celular não é copiado. Recarregar reabre as páginas, mas não cria uma autenticação se o próprio jogo invalidou a sessão.
+O botão **Retomar no Ubuntu**, na home móvel, confirma a operação antes de agir. Se Windows estiver ativo, solicita a troca coordenada para Ubuntu; depois da confirmação de parada do Windows, a restauração abre as contas da configuração local Ubuntu. Se Ubuntu já estiver ativo, recarrega as sessões abertas e inicia as contas paradas. A operação pode interromper ações não salvas. O login feito em outra aba do celular não é copiado. Recarregar reabre as páginas, mas não cria uma autenticação se o próprio jogo invalidou a sessão.
 
 ### Validação da inicialização completa
 
