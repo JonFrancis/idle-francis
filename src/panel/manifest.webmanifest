@@ -1,13 +1,13 @@
 {
   "id": "/",
-  "name": "Idle Francis · Painel Ubuntu",
+  "name": "Idle Francis · Painel móvel",
   "short_name": "Idle Francis",
-  "description": "Painel privado para acompanhar o Idle Francis no Ubuntu.",
+  "description": "Resumo das contas do Idle Francis.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "theme_color": "#101319",
-  "background_color": "#101319",
+  "theme_color": "#130A14",
+  "background_color": "#130A14",
   "prefer_related_applications": false,
   "icons": [
     {

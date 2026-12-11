@@ -228,6 +228,16 @@ Os módulos da Twitch e da Kick consultam a lista de parceiros no início e a ca
 
 **Resultado:** #10 concluída. Status, acesso privado, abertura/alternância pela interface remota e entrada real pelo teclado foram confirmados. Encerrar sessões individuais permanece fora do escopo aprovado. Twitch/Kick (#7/#8) e validação geral (#11) foram aceitas pelo proprietário. O reboot completo (#9) foi concluído depois desta validação; a entrada automática no Grand Line ficou separada para avaliação na #19. O painel e o estado `running` não comprovam autenticação ou progresso dos jogos.
 
+## Menu móvel com resumo das contas — issue #34 — 11 de dezembro de 2026
+
+**Implementação:** o painel agora abre no menu com o fundo, a paleta e as fontes do menu principal. Lista os grupos e as contas locais do Ubuntu, resumos disponíveis por integração, estado da página e memória por conta. A faixa geral mostra contagem de páginas abertas, economia efetiva e RAM dos renderizadores do Ubuntu. Configurações mostra o computador ativo, permite a troca confirmada em duas etapas e repete os indicadores de economia e RAM. A tela móvel não incorpora a área de trabalho remota nem oferece ações para abrir contas. Quando Windows é o computador ativo, o painel continua mostrando somente os dados locais do Ubuntu.
+
+**Validação visual local:** home e Configurações foram conferidas em uma moldura de celular de 390 × 844 px, com dados fictícios. As duas telas renderizaram com a navegação de entrada/volta, e a lista não oferece clique para abrir contas. A revisão do proprietário no atalho real do Chrome Android continua pendente.
+
+**Validação técnica e deploy:** `npm run build`, `node --check src/panel/panel.js`, compilação de `check-panel.py` e `git diff --check` passaram. A release `/home/jonfrancis/idle-francis/releases/mobile-menu-20261211-01` passou 62/62 testes, typecheck, três cenários de `test:game-load` e três de `test:game-shutdown`; o deploy terminou como `Deployment healthy`. `check-panel.py` confirmou HTTPS privado, tela e assets móveis, manifesto e ícones, WebSocket/VNC privado e retorno ao segundo plano após desconexão. O serviço está ativo e habilitado, `/health` retorna `ready` e `current` aponta para a release nova.
+
+**Estado real após o deploy:** computador ativo Windows; o snapshot móvel refere-se ao Ubuntu, com 3 grupos, 7 contas, 0 sessões abertas, 0 MiB de renderizadores e modo econômico efetivo ligado. `Página aberta` confirma somente que uma página carregou, sem provar login ou progresso. A issue #34 permanece aberta até o proprietário revisar o visual e os controles no celular.
+
 ## T5 — Integração do Grand Line IdleVerse (#6) — 6 de dezembro de 2026
 
 **Reentrada:** depois da inicialização recente do serviço, a conta selecionada abriu a página inicial pública do Grand Line, sem autenticação. O proprietário fez o login pelo fluxo normal do jogo; nenhuma senha ou código foi lido ou registrado. A perda de autenticação ao recriar a sessão após reiniciar o aplicativo continua separada na issue #17.

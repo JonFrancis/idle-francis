@@ -24,7 +24,7 @@ O Electron roda como usuário normal em um display dedicado Xvfb. x11vnc usa ape
 
 Tailscale Serve publica o painel somente na rede privada por HTTPS na porta 8443, sem Funnel. O backend aceita apenas a identidade exata do proprietário no cabeçalho inserido pelo Serve e verifica Host/Origin. Processos locais do usuário são parte da fronteira de confiança. O acesso exige Tailscale conectado no dispositivo cliente com a conta autorizada.
 
-O painel mostra grupos, contas e estados. **Abrir aplicativo** conecta à visualização remota da instalação Ubuntu, permitindo cadastrar jogos, entrar nas contas e alternar grupos/contas. **Fechar visualização** mantém as sessões em execução e devolve o aplicativo ao segundo plano. Não existe botão para fechar uma sessão individual; essa função foi retirada por decisão do usuário. O protocolo remoto não sincroniza configurações nem logins com o Windows.
+O painel móvel abre no menu do Idle Francis e lista os grupos e as contas locais do Ubuntu, com os resumos disponíveis por jogo, estado das páginas e memória dos renderizadores. Em **Configurações**, mostra o modo econômico global e permite trocar o computador ativo. A interface móvel não incorpora a área de trabalho remota nem oferece controles para abrir contas; a medição de RAM exibida é somente da instalação Ubuntu. Grupos, preferências e logins seguem locais e não são sincronizados com o Windows.
 
 O modo de servidor não garante menor consumo por si só. Meça com os jogos reais; Xvfb não corrige o driver da GPU. Sem uma visualização conectada, as views ficam escondidas e recebem a economia de segundo plano. Os modos próprios do PokéIdle continuam configuráveis por conta.
 

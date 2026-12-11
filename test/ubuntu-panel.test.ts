@@ -3,7 +3,6 @@ import { once } from "node:events";
 import { createServer, request } from "node:http";
 import { connect } from "node:net";
 import { readFile } from "node:fs/promises";
-import { runInNewContext } from "node:vm";
 import test from "node:test";
 import { startUbuntuPanel, type UbuntuPanelOptions } from "../src/main/remote/ubuntu-panel.js";
 
@@ -28,32 +27,29 @@ function hostControlStub(): UbuntuPanelOptions["hostControl"] {
   };
 }
 
-test("opening the remote viewer resolves noVNC to the authorized WebSocket path", async () => {
-  const elements = new Map<string, { click?: () => void; src?: string; hidden?: boolean; addEventListener(event: string, callback: () => void): void }>();
-  function element(id: string) {
-    if (!elements.has(id)) elements.set(id, { addEventListener(event, callback) { if (event === "click") this.click = callback; } });
-    return elements.get(id)!;
-  }
-  runInNewContext(await readFile("src/panel/panel.js", "utf8"), {
-    document: { getElementById: element, querySelectorAll: () => [] }, fetch: () => new Promise(() => {}), setInterval() {},
-  });
-  element("connect").click!();
-  const viewer = new URL(element("desktop").src!, `${origin}:8443`);
-  // noVNC resolves its path option relative to vnc.html when host is unset.
-  const socket = new URL(viewer.searchParams.get("path")!, viewer);
-  assert.equal(socket.pathname, "/desktop/websockify");
-  assert.equal(socket.host, viewer.host);
+test("the mobile panel opens the account menu without a remote game viewer", async () => {
+  const html = await readFile("src/panel/index.html", "utf8");
+  assert.match(html, /id="home-screen"/);
+  assert.match(html, /id="group-list"/);
+  assert.match(html, /id="settings-screen"/);
+  assert.match(html, /id="open-settings"/);
+  assert.match(html, /data-host-target="ubuntu"/);
+  assert.match(html, /data-host-target="windows"/);
+  assert.doesNotMatch(html, /<iframe|\/desktop\//i);
+  assert.doesNotMatch(html, /Abrir aplicativo|Para conferir|Visão das sessões/i);
 });
 
 test("the mobile panel includes a Chrome-installable manifest and correctly sized PNG icons", async () => {
   const html = await readFile("src/panel/index.html", "utf8");
   const manifest = JSON.parse(await readFile("src/panel/manifest.webmanifest", "utf8"));
   assert.match(html, /<link rel="manifest" href="\/manifest\.webmanifest"/);
-  assert.equal(manifest.name, "Idle Francis · Painel Ubuntu");
+  assert.equal(manifest.name, "Idle Francis · Painel móvel");
   assert.equal(manifest.short_name, "Idle Francis");
   assert.equal(manifest.id, "/");
   assert.equal(manifest.start_url, "/");
   assert.equal(manifest.display, "standalone");
+  assert.equal(manifest.theme_color, "#130A14");
+  assert.equal(manifest.background_color, "#130A14");
   assert.equal(manifest.prefer_related_applications, false);
   for (const size of [192, 512]) {
     const icon = await readFile(`src/panel/icon-${size}.png`);

@@ -85,6 +85,47 @@ function canStartGameSessions(): boolean {
     : windowsHostControl?.canStartSessions() === true;
 }
 
+function mobilePanelSnapshot() {
+  const metrics = app.getAppMetrics();
+  const bindings = gameSessions.processBindings();
+  const bindingByAccount = new Map(bindings.map((binding) => [binding.accountId, binding]));
+  const metricPids = new Set(metrics.map((metric) => metric.pid));
+  const memoryForBindings = (groupBindings: typeof bindings): number | null => {
+    if (groupBindings.length === 0) return 0;
+    if (groupBindings.some((binding) => binding.processId === null || !metricPids.has(binding.processId))) return null;
+    return sumWorkingSetMiB(metrics, groupBindings.map((binding) => binding.processId as number));
+  };
+  const sessions = runtime.snapshot().sessions.map((session) => {
+    const processId = bindingByAccount.get(session.id)?.processId;
+    const hasMetric = processId !== undefined && processId !== null && metricPids.has(processId);
+    return {
+      accountId: session.id,
+      status: session.status,
+      memoryMiB: session.status === "stopped" ? 0 : hasMetric ? sumWorkingSetMiB(metrics, [processId]) : null,
+      pokeIdleSummary: gameSessions.pokeIdleSummary(session.id),
+      grandLineSummary: gameSessions.grandLineSummary(session.id),
+    };
+  });
+  const groups = library.snapshot().map((group) => {
+    const groupBindings = bindings.filter((binding) => binding.groupId === group.id);
+    return {
+      id: group.id,
+      name: group.name,
+      integrationId: getGameIntegration(group.url)?.id ?? null,
+      memoryMiB: memoryForBindings(groupBindings),
+      accounts: group.accounts.map((account) => ({ id: account.id, name: account.name })),
+    };
+  });
+
+  return {
+    host,
+    groups,
+    sessions,
+    globalEconomy: gameSessions.globalEconomyEnabled(),
+    memoryMiB: memoryForBindings(bindings),
+  };
+}
+
 function schedulePokeIdlePassAutomation(): void {
   if (isQuitting) return;
   if (pokeIdlePassTimer) clearTimeout(pokeIdlePassTimer);
@@ -638,6 +679,9 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
     for (const [path, file, contentType] of [["/", "index.html", "text/html; charset=utf-8"], ["/panel.js", "panel.js", "text/javascript; charset=utf-8"], ["/panel.css", "panel.css", "text/css; charset=utf-8"], ["/manifest.webmanifest", "manifest.webmanifest", "application/manifest+json; charset=utf-8"]]) {
       assets.set(path!, { contentType: contentType!, body: await readFile(join(app.getAppPath(), "src", "panel", file!), "utf8") });
     }
+    for (const file of ["inter-latin.woff2", "silkscreen-regular-latin.woff2"]) {
+      assets.set(`/fonts/${file}`, { contentType: "font/woff2", body: await readFile(join(app.getAppPath(), "src", "renderer", "fonts", file)) });
+    }
     for (const [path, file] of [["/icon-192.png", "icon-192.png"], ["/icon-512.png", "icon-512.png"]]) {
       assets.set(path!, { contentType: "image/png", body: await readFile(join(app.getAppPath(), "src", "panel", file!)) });
     }
@@ -648,7 +692,7 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
       desktopPort: Number(process.env.IDLE_FRANCIS_DESKTOP_PORT ?? "6089"),
       assets,
       hostControl: ubuntuHostControl!,
-      snapshot: () => ({ host, groups: library.snapshot(), sessions: runtime.snapshot().sessions, preferences: preferences.snapshot() }),
+      snapshot: mobilePanelSnapshot,
       onViewingChanged(viewing) {
         if (!mainWindow || mainWindow.isDestroyed()) return;
         gameSessions.setBackgrounded(!viewing);

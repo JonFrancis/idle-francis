@@ -2,62 +2,76 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#101319" />
-  <meta name="description" content="Painel privado do Idle Francis no Ubuntu." />
-  <title>Idle Francis · Ubuntu</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#130A14" />
+  <meta name="description" content="Resumo das contas do Idle Francis." />
+  <title>Idle Francis · Jogos</title>
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="stylesheet" href="/panel.css" />
   <script src="/panel.js" defer></script>
 </head>
 <body>
-  <header><div><p class="eyebrow">IDLE FRANCIS</p><h1>Seu Ubuntu</h1></div><span id="connection" class="badge">Conectando…</span></header>
-  <main>
-    <section class="summary">
-      <div class="summary-copy">
-        <p class="eyebrow">STATUS DO UBUNTU</p>
-        <h2>Visão das sessões</h2>
-        <p id="summary">Buscando suas contas…</p>
-        <p id="updated" class="updated">A atualização acontece a cada 5 segundos.</p>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-copy">
+        <p class="eyebrow">IDLE FRANCIS</p>
+        <h1 id="page-title">Início</h1>
+        <p class="connection"><span id="connection-dot" class="connection-dot"></span><span id="connection">Conectando…</span></p>
       </div>
-      <button id="connect" type="button">Abrir aplicativo</button>
-    </section>
-    <section id="host-control" class="host-control">
-      <div class="host-control-copy">
-        <p class="eyebrow">EXECUÇÃO DOS JOGOS</p>
-        <h2>Computador ativo</h2>
-        <p id="host-control-summary">Consultando o estado compartilhado…</p>
-        <p id="host-control-note" class="host-control-note"></p>
+      <button id="open-settings" class="nav-button" type="button" aria-label="Abrir Configurações">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.3 1.5h3.4l.4 1.7 1.3.8 1.7-.4 1.7 3-1.3 1.2v1.5l1.3 1.2-1.7 3-1.7-.4-1.3.8-.4 1.7H6.3l-.4-1.7-1.3-.8-1.7.4-1.7-3 1.3-1.2V7.8L1.2 6.6l1.7-3 1.7.4 1.3-.8.4-1.7Z"/><circle cx="8" cy="8.5" r="2.1"/></svg>
+        <span>Configurações</span>
+      </button>
+    </header>
+
+    <main id="home-screen" class="screen">
+      <section class="overview" aria-label="Resumo geral">
+        <div class="overview-primary">
+          <strong id="running-count">—</strong>
+          <div class="overview-primary-copy"><span>de <b id="total-count">—</b> contas</span><small>com página aberta</small></div>
+        </div>
+        <div class="overview-secondary">
+          <div class="overview-stat"><span>ECONOMIA</span><strong id="home-economy">—</strong></div>
+          <div class="overview-stat"><span>RAM NO UBUNTU</span><strong id="home-memory">—</strong></div>
+        </div>
+      </section>
+      <div class="section-heading">
+        <div><p class="eyebrow">MENU</p><h2>Suas contas</h2></div>
+        <span id="active-computer" class="active-computer"></span>
       </div>
-      <div class="host-control-buttons" role="group" aria-label="Escolher computador ativo">
-        <button type="button" data-host-target="ubuntu">Ubuntu</button>
-        <button type="button" data-host-target="windows">Windows</button>
-      </div>
-    </section>
-    <p class="status-note"><strong>Página aberta não confirma login ou progresso.</strong> O painel mostra somente o estado da sessão no Ubuntu.</p>
-    <section id="attention-section" class="status-section" hidden>
-      <div class="section-heading"><div><h2>Para conferir</h2><p id="attention-summary"></p></div><span id="attention-count" class="section-count"></span></div>
-      <div id="attention-list" class="session-list" aria-live="polite"></div>
-    </section>
-    <section id="transition-section" class="status-section" hidden>
-      <div class="section-heading"><div><h2>Em transição</h2><p>O estado da sessão está sendo atualizado.</p></div></div>
-      <div id="transition-list" class="session-list" aria-live="polite"></div>
-    </section>
-    <section id="running-section" class="status-section" hidden>
-      <div class="section-heading"><div><h2>Páginas abertas</h2><p>Essas páginas estão carregadas no aplicativo.</p></div><span id="running-count" class="section-count"></span></div>
-      <div id="running-list" class="session-list" aria-live="polite"></div>
-    </section>
-    <section id="empty-state" class="empty-state" hidden>
-      <h2>Nenhum grupo de jogo cadastrado</h2>
-      <p>Cadastre grupos e contas no aplicativo do Ubuntu para acompanhar as sessões aqui.</p>
-    </section>
-    <section id="viewer" hidden>
-      <div class="viewer-bar"><span>Idle Francis no Ubuntu</span><button id="disconnect" type="button">Fechar visualização</button></div>
-      <iframe id="desktop" title="Controlar o Idle Francis no Ubuntu" allow="clipboard-read; clipboard-write; fullscreen" allowfullscreen></iframe>
-      <p class="note">Ao fechar a visualização, as contas continuam rodando no modo econômico.</p>
-    </section>
-    <p id="error" role="alert"></p>
-  </main>
+      <div id="group-list" class="group-list" aria-live="polite"></div>
+      <p class="status-note"><strong>“Página aberta”</strong> confirma que a página carregou; não confirma login ou progresso.</p>
+    </main>
+
+    <main id="settings-screen" class="screen" hidden>
+      <div class="settings-heading"><p class="eyebrow">AJUSTES</p></div>
+      <section class="setting-section" aria-labelledby="host-heading">
+        <div class="setting-copy">
+          <p class="eyebrow">EXECUÇÃO DOS JOGOS</p>
+          <h3 id="host-heading">Computador ativo</h3>
+          <p id="host-summary">Consultando o estado compartilhado…</p>
+          <p id="host-note" class="setting-note"></p>
+        </div>
+        <div class="host-buttons" role="group" aria-label="Escolher computador ativo">
+          <button type="button" data-host-target="ubuntu">Ubuntu</button>
+          <button type="button" data-host-target="windows">Windows</button>
+        </div>
+      </section>
+      <section class="setting-section setting-readouts" aria-label="Estado das sessões">
+        <div class="readout">
+          <p class="eyebrow">MODO ECONÔMICO GLOBAL</p>
+          <strong id="settings-economy">—</strong>
+          <p id="economy-note" class="setting-note">Estado aplicado às sessões do Ubuntu.</p>
+        </div>
+        <div class="readout">
+          <p class="eyebrow">RAM DAS SESSÕES</p>
+          <strong id="settings-memory">—</strong>
+          <p id="memory-note" class="setting-note">Medição dos renderizadores de jogo no Ubuntu.</p>
+        </div>
+      </section>
+    </main>
+    <p id="error" class="error" role="alert"></p>
+  </div>
 </body>
 </html>
