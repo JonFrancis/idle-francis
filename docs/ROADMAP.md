@@ -44,8 +44,8 @@ Com o reboot confirmado e a #9 concluída, estas são as prioridades pós-MVP.
 2. **Encerrada como substituída — código de login Twitch (#28):** a sessão web local da issue #29 substitui endereço/código Device Code e remove o problema de janela externa invisível. Evidências em [MVP_VALIDATION.md](MVP_VALIDATION.md).
 3. **Em investigação — autenticação e canais Twitch HTTP 401 (#29):** Chrome/Firefox em Windows e Linux desktop funcionam, segundo o proprietário, na mesma rede e sem VPN/proxy. No servidor, Chrome 159 no app, fora dele na Xvfb e em Xorg com NVIDIA real repetiu o aviso; a captura registrou HTTP 400/5025. A revisão de 10 de dezembro confirmou que o código de login implantado já usa Chrome externo e que PKCE/Device Code não cria uma sessão web. Não há correção publicada pela Twitch para este 5025 nem hipótese local nova que sustente outro release. Próximo passo: pedir diagnóstico da Twitch com as evidências redigidas; não repetir a mesma tentativa até receber uma orientação ou surgir uma hipótese que mude uma variável não testada. Um app separado no mesmo host não isola a causa. Evidências em [MVP_VALIDATION.md](MVP_VALIDATION.md), [investigação inicial](research/twitch-ubuntu-login-investigation.md) e [revisão de caminhos oficiais](research/twitch-login-linux.md).
 4. **Concluída — extensões por grupo #12:** um botão **Rotom Sniper** abre o Cockpit da sessão PokéIdle em foco. Os cartões se ajustam sem rolagem horizontal; o seletor individual de modo foi removido e a economia global permanece. O proprietário confirmou o resultado. A implementação e validação estão em [MVP_VALIDATION.md](MVP_VALIDATION.md).
-5. **Concluída — modos econômicos #21:** o ajuste de foco foi implantado no Ubuntu e no pacote Windows; PokéIdle recebe o modo salvo em segundo plano e Grand Line seleciona **Modo Light**. O proprietário confirmou visualmente o comportamento esperado. Valor Idle fica adiado até voltar a ficar online.
-6. **Interface — #22, #23, #32 e #33:** os resumos por conta de PokéIdle e Grand Line foram implementados e estão implantados em seus ambientes. Falta a revisão visual do proprietário com sessões reais. Estudar separadamente uma apresentação melhor para as abas Twitch.
+5. **Concluída — modos econômicos #21:** o ajuste de foco foi implantado no Ubuntu e no pacote Windows; PokéIdle recebe o modo salvo em segundo plano e Grand Line seleciona **Modo Light**. O proprietário confirmou visualmente o comportamento esperado. No Valor Idle, o modo é escolhido dentro do próprio jogo.
+6. **Interface — #22, #23, #32 e #33:** o resumo do Valor Idle foi implementado e validado no Windows; mostra ícones e quantidades dos cinco tipos de baú em uma faixa e retrato e nível por linha para cada herói ativo, com a tipografia padrão. O proprietário autorizou a publicação em `main`. As revisões dos resumos de PokéIdle e Grand Line com sessões reais permanecem pendentes. Estudar separadamente uma apresentação melhor para as abas Twitch.
 
 **Em andamento — #34 — menu móvel do Ubuntu:** a tela instalável continua mostrando o resumo das contas Ubuntu, economia, RAM e configurações, sem incorporar a área de trabalho. O botão **Retomar no Ubuntu** solicita a troca coordenada e reabre todas as contas; falta a revisão do proprietário no celular.
 
@@ -99,7 +99,7 @@ As ideias do Grand Line foram registradas em 8 de dezembro de 2026. Bancos, Pass
 
 #### Valor Idle
 
-Nenhuma automação nova definida. A entrada após restaurar uma sessão autenticada já foi tratada separadamente na #18.
+Nenhuma automação nova definida. A entrada após restaurar uma sessão autenticada já foi tratada separadamente na #18. O resumo da home foi validado no Windows com uma sessão real; a implementação e a evidência visual estão em [MVP_VALIDATION.md](MVP_VALIDATION.md).
 
 #### Outros jogos
 

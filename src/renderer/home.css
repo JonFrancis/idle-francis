@@ -194,6 +194,16 @@
 #home-screen .pokeidle-summary-line { overflow-wrap: anywhere; }
 #home-screen .grandline-summary { display: grid; color: #B69DB3; font-size: 11px; line-height: 1.3; }
 #home-screen .grandline-summary-line { overflow-wrap: anywhere; }
+#home-screen .valoridle-summary { display: grid; gap: 3px; color: #B69DB3; font-size: 11px; line-height: 1.3; }
+#home-screen .valoridle-chest-row { display: flex; align-items: center; flex-wrap: nowrap; gap: 7px; min-width: 0; }
+#home-screen .valoridle-chest { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 3px; white-space: nowrap; }
+#home-screen .valoridle-chest img { width: 16px; height: 16px; object-fit: contain; image-rendering: pixelated; }
+#home-screen .valoridle-chest-fallback { min-width: 16px; color: #F0C05A; font-size: 9px; font-weight: 700; text-align: center; }
+#home-screen .valoridle-heroes { display: grid; gap: 1px; }
+#home-screen .valoridle-hero-line { display: flex; align-items: center; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
+#home-screen .valoridle-hero-line img { width: 18px; height: 18px; flex: 0 0 18px; object-fit: contain; image-rendering: pixelated; }
+#home-screen .valoridle-hero-name { min-width: 0; overflow-wrap: anywhere; color: #F6EEF5; }
+#home-screen .valoridle-hero-level { flex: 0 0 auto; color: #B69DB3; }
 #home-screen .pokeidle-summary-statusline { display: flex; align-items: center; gap: 6px; min-width: 0; }
 #home-screen .pokeidle-summary-status { flex: 0 0 auto; }
 #home-screen .pokeidle-active-pokemon { display: inline-flex; align-items: center; gap: 3px; min-width: 0; color: #F6EEF5; font-weight: 600; }

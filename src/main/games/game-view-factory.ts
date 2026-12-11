@@ -13,6 +13,7 @@ import { pokeIdlePassClaimScript } from "./pokeidle-pass-automation.js";
 import { pokeIdleHuntAutomationScript } from "./pokeidle-hunt-automation.js";
 import { pokeIdleSummaryScript } from "./pokeidle-summary.js";
 import { grandLineSummaryScript } from "./grand-line-summary.js";
+import { valorIdleSummaryScript } from "./valor-idle-summary.js";
 
 function isPokeIdleUrl(url: string): boolean {
   return getGameIntegration(url)?.id === "pokeidle";
@@ -131,6 +132,7 @@ export function createGameViewFactory(
       if (owner.isDestroyed()) throw new Error("A janela do aplicativo já foi encerrada.");
       const isGrandLine = getGameIntegration(url)?.id === "grand-line-idleverse";
       const isPokeIdle = getGameIntegration(url)?.id === "pokeidle";
+      const isValorIdle = isValorIdleUrl(url);
       const view = new WebContentsView({
         webPreferences: {
           partition,
@@ -144,6 +146,10 @@ export function createGameViewFactory(
           } : {}),
           ...(isGrandLine && grandLineSessionVault ? {
             preload: join(__dirname, "grand-line-session-preload.js"),
+            additionalArguments: [`--idle-francis-account-id=${accountId}`],
+          } : {}),
+          ...(isValorIdle ? {
+            preload: join(__dirname, "valor-idle-session-preload.js"),
             additionalArguments: [`--idle-francis-account-id=${accountId}`],
           } : {}),
         },
@@ -229,6 +235,10 @@ export function createGameViewFactory(
       contents.on("did-finish-load", () => {
         if (!isAlive() || !isGrandLine || getGameIntegration(contents.getURL())?.id !== "grand-line-idleverse") return;
         void contents.executeJavaScript(grandLineSummaryScript()).catch(() => {});
+      });
+      contents.on("did-finish-load", () => {
+        if (!isAlive() || !isValorIdle || getGameIntegration(contents.getURL())?.id !== "valor-idle") return;
+        void contents.executeJavaScript(valorIdleSummaryScript()).catch(() => {});
       });
       const group = findGroup?.(groupId);
       const extensionSetup = group && extensionManager

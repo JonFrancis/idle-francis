@@ -2,6 +2,7 @@ import type { GameAccount, PokeIdleAutoHuntMode } from "./game-library.js";
 import type { PokeIdlePassClaimResult } from "./pokeidle-pass-automation.js";
 import { sanitizePokeIdleSummary, type PokeIdleSummaryPayload } from "./pokeidle-summary.js";
 import { sanitizeGrandLineSummary, type GrandLineSummaryPayload } from "./grand-line-summary.js";
+import { sanitizeValorIdleSummary, type ValorIdleSummaryPayload } from "./valor-idle-summary.js";
 import { getGameIntegration } from "./integrations.js";
 
 export interface GameWindowHandle {
@@ -39,11 +40,13 @@ export interface GameSessionState {
 }
 
 export class GameSessionManager {
-  readonly #windows = new Map<string, { groupId: string; isPokeIdle: boolean; isGrandLine: boolean; handle: GameWindowHandle }>();
+  readonly #windows = new Map<string, { groupId: string; isPokeIdle: boolean; isGrandLine: boolean; isValorIdle: boolean; handle: GameWindowHandle }>();
   readonly #focusedByGroup = new Map<string, string>();
   readonly #backgroundModes = new Map<string, string>();
   readonly #pokeIdleSummaries = new Map<string, PokeIdleSummaryPayload>();
   readonly #grandLineSummaries = new Map<string, GrandLineSummaryPayload>();
+  readonly #valorIdleSummaries = new Map<string, ValorIdleSummaryPayload>();
+  readonly #valorIdleStatuses = new Map<string, "login-required">();
   #selectedGroupId: string | null = null;
   #globalEconomy = true;
   #backgrounded = false;
@@ -68,6 +71,7 @@ export class GameSessionManager {
       return { accountId: account.id, groupId, status: "running" };
     }
 
+    this.#valorIdleStatuses.delete(account.id);
     let window: GameWindowHandle;
     window = this.factory.create({
       accountId: account.id,
@@ -80,6 +84,8 @@ export class GameSessionManager {
         this.#backgroundModes.delete(account.id);
         this.#pokeIdleSummaries.delete(account.id);
         this.#grandLineSummaries.delete(account.id);
+        this.#valorIdleSummaries.delete(account.id);
+        this.#valorIdleStatuses.delete(account.id);
         this.onSessionClosed(account.id);
         if (this.#focusedByGroup.get(groupId) === account.id) {
           this.#focusedByGroup.delete(groupId);
@@ -94,6 +100,7 @@ export class GameSessionManager {
       groupId,
       isPokeIdle: integrationId === "pokeidle",
       isGrandLine: integrationId === "grand-line-idleverse",
+      isValorIdle: integrationId === "valor-idle",
       handle: window,
     });
     if (integrationId === "pokeidle") window.setPokeIdleAutoHuntMode?.(account.autoHuntMode ?? "xp");
@@ -115,6 +122,8 @@ export class GameSessionManager {
     this.#backgroundModes.delete(accountId);
     this.#pokeIdleSummaries.delete(accountId);
     this.#grandLineSummaries.delete(accountId);
+    this.#valorIdleSummaries.delete(accountId);
+    this.#valorIdleStatuses.delete(accountId);
     if (entry && this.#focusedByGroup.get(entry.groupId) === accountId) {
       this.#focusedByGroup.delete(entry.groupId);
       const fallback = [...this.#windows].find(([, candidate]) => candidate.groupId === entry.groupId)?.[0];
@@ -136,6 +145,8 @@ export class GameSessionManager {
     this.#backgroundModes.clear();
     this.#pokeIdleSummaries.clear();
     this.#grandLineSummaries.clear();
+    this.#valorIdleSummaries.clear();
+    this.#valorIdleStatuses.clear();
     this.#selectedGroupId = null;
     for (const entry of entries) void Promise.resolve(entry.handle.close()).catch(() => {});
   }
@@ -181,6 +192,36 @@ export class GameSessionManager {
 
   grandLineSummary(accountId: string): GrandLineSummaryPayload | null {
     return this.#grandLineSummaries.get(accountId) ?? null;
+  }
+
+  reportValorIdleSummary(accountId: string, senderWebContentsId: number, value: unknown): boolean {
+    const entry = this.#windows.get(accountId);
+    if (!entry?.isValorIdle || entry.handle.getWebContentsId?.() !== senderWebContentsId) return false;
+    const summary = sanitizeValorIdleSummary(value);
+    if (!summary) return false;
+    this.#valorIdleSummaries.set(accountId, summary);
+    this.#valorIdleStatuses.delete(accountId);
+    return true;
+  }
+
+  valorIdleSummary(accountId: string): ValorIdleSummaryPayload | null {
+    return this.#valorIdleSummaries.get(accountId) ?? null;
+  }
+
+  reportValorIdleStatus(accountId: string, senderWebContentsId: number, value: unknown): boolean {
+    const entry = this.#windows.get(accountId);
+    if (!entry?.isValorIdle || entry.handle.getWebContentsId?.() !== senderWebContentsId) return false;
+    if (value === null) {
+      this.#valorIdleStatuses.delete(accountId);
+      return true;
+    }
+    if (value !== "login-required") return false;
+    this.#valorIdleStatuses.set(accountId, value);
+    return true;
+  }
+
+  valorIdleStatus(accountId: string): "login-required" | null {
+    return this.#valorIdleStatuses.get(accountId) ?? null;
   }
 
   async waitUntilLoaded(accountId: string): Promise<void> {

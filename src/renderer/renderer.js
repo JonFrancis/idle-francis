@@ -220,6 +220,40 @@ function renderGrandLineAccountSummary(summary, state) {
   return `<div class="grandline-summary"><span class="grandline-summary-line">Nv. ${level} · ${status}</span></div>`;
 }
 
+function renderValorIdleAccountSummary(summary, state, valorIdleStatus) {
+  if (!summary) {
+    const placeholder = state === "stopped" ? "Sessão parada"
+      : state === "failed" ? "Falha ao abrir"
+        : valorIdleStatus === "login-required" ? "Faça login no Valor Idle para carregar o resumo"
+          : "Lendo dados do Valor Idle…";
+    return `<div class="valoridle-summary"><span class="valoridle-summary-line">${placeholder}</span></div>`;
+  }
+  const heroes = Array.isArray(summary.heroes) ? summary.heroes : [];
+  const chestNames = { branco: "Branco", azul: "Azul", dourado: "Dourado", vermelho: "Vermelho", masmorra: "Masmorra" };
+  const chestShortNames = { branco: "Br", azul: "Az", dourado: "Do", vermelho: "Ve", masmorra: "Ma" };
+  const chestItems = Array.isArray(summary.chests) ? summary.chests.map((chest) => {
+    const name = chestNames[chest.type] || "Baú";
+    const count = Number.isSafeInteger(chest.count) && chest.count >= 0 ? chest.count : "—";
+    const image = typeof chest.imageUrl === "string" && chest.imageUrl
+      ? `<img src="${escapeHtml(chest.imageUrl)}" alt="" aria-hidden="true" />`
+      : `<span class="valoridle-chest-fallback" aria-hidden="true">${chestShortNames[chest.type] || "B"}</span>`;
+    return `<span class="valoridle-chest" title="${name}: ${count}" aria-label="${name}: ${count}">${image}<span>${count}</span></span>`;
+  }).join("") : "";
+  const heroLines = heroes.length
+    ? heroes.map((hero) => {
+      const image = typeof hero.imageUrl === "string" && hero.imageUrl
+        ? `<img src="${escapeHtml(hero.imageUrl)}" alt="" aria-hidden="true" />`
+        : "";
+      const level = Number.isSafeInteger(hero.level) ? hero.level : "—";
+      return `<span class="valoridle-hero-line">${image}<span class="valoridle-hero-name">${escapeHtml(hero.name)}</span><span class="valoridle-hero-level">Nv. ${level}</span></span>`;
+    }).join("")
+    : `<span class="valoridle-hero-line">Equipe não informada</span>`;
+  return `<div class="valoridle-summary">
+    <div class="valoridle-chest-row" aria-label="Baús"><span class="sr-only">Baús</span>${chestItems}</div>
+    <div class="valoridle-heroes">${heroLines}</div>
+  </div>`;
+}
+
 function renderHome() {
   const gameList = byId("gameList");
   const searchInput = byId("gameSearchInput");
@@ -262,6 +296,7 @@ function renderHome() {
     const openCount = group.accounts.filter((account) => openAccountIds.has(account.id)).length;
     const isPokeIdle = group.integration?.id === "pokeidle";
     const isGrandLine = group.integration?.id === "grand-line-idleverse";
+    const isValorIdle = group.integration?.id === "valor-idle";
     const huntingCount = isPokeIdle ? group.accounts.filter((account) => {
       const session = sessions.find((item) => item.accountId === account.id);
       return pokeIdleSummaryStatus(session) === "hunting";
@@ -300,6 +335,8 @@ function renderHome() {
         const pokeIdleSummary = session?.pokeIdleSummary;
         const grandLineState = isGrandLine ? grandLineSummaryStatus(session) : null;
         const grandLineSummary = session?.grandLineSummary;
+        const valorIdleSummary = session?.valorIdleSummary;
+        const valorIdleStatus = session?.valorIdleStatus;
         const statusLabels = { running: "Página aberta", starting: "Abrindo…", stopping: "Fechando…", failed: "Falha ao abrir" };
         const statusLabel = statusLabels[session?.status] || "Sessão parada";
         const slotClass = isPokeIdle
@@ -323,6 +360,8 @@ function renderHome() {
               ? `<div class="pl-3">${renderPokeIdleAccountSummary(pokeIdleSummary, pokeIdleState)}</div>`
               : isGrandLine
                 ? `<div class="pl-3">${renderGrandLineAccountSummary(grandLineSummary, grandLineState)}</div>`
+              : isValorIdle
+                ? `<div class="pl-3">${renderValorIdleAccountSummary(valorIdleSummary, session?.status, valorIdleStatus)}</div>`
               : `<div class="text-[11px] text-[#B69DB3] truncate pl-3">${statusLabel}</div>`}
           </div>
           ${session && session.status !== "stopped" ? `<span class="font-pixel text-[10px] text-[#D8B4D4] shrink-0">${escapeHtml(accountMemory)}</span>` : ""}

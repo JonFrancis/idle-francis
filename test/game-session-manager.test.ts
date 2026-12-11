@@ -145,3 +145,34 @@ test("the chosen PokéIdle Hunt criterion reaches a running account session", ()
   assert.deepEqual(modes, ["outland", "manual"]);
   sessions.dispose();
 });
+
+test("Valor Idle login status is scoped to its session and cleared when a summary arrives", () => {
+  const handle: GameWindowHandle = {
+    getWebContentsId: () => 42,
+    show() {},
+    hide() {},
+    focus() {},
+    close() {},
+    setBackgroundThrottling() {},
+    setBounds() {},
+    setGameMode() {},
+  };
+  const sessions = new GameSessionManager({ create: () => handle });
+  sessions.start("valor-group", { id: "valor-account", name: "Valor" }, "https://valoridle.com.br/");
+
+  assert.equal(sessions.reportValorIdleStatus("valor-account", 42, "login-required"), true);
+  assert.equal(sessions.valorIdleStatus("valor-account"), "login-required");
+  assert.equal(sessions.reportValorIdleSummary("valor-account", 42, {
+    heroes: [],
+    chests: [
+      { type: "branco", count: 0 },
+      { type: "azul", count: 0 },
+      { type: "dourado", count: 0 },
+      { type: "vermelho", count: 0 },
+      { type: "masmorra", count: 0 },
+    ],
+  }), true);
+  assert.equal(sessions.valorIdleStatus("valor-account"), null);
+
+  sessions.dispose();
+});

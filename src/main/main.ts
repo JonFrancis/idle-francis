@@ -104,6 +104,8 @@ function mobilePanelSnapshot() {
       memoryMiB: session.status === "stopped" ? 0 : hasMetric ? sumWorkingSetMiB(metrics, [processId]) : null,
       pokeIdleSummary: gameSessions.pokeIdleSummary(session.id),
       grandLineSummary: gameSessions.grandLineSummary(session.id),
+      valorIdleSummary: gameSessions.valorIdleSummary(session.id),
+      valorIdleStatus: gameSessions.valorIdleStatus(session.id),
     };
   });
   const groups = library.snapshot().map((group) => {
@@ -362,6 +364,16 @@ ipcMain.on("grandline:summary", (event, accountId: unknown, summary: unknown) =>
   gameSessions?.reportGrandLineSummary(accountId, event.sender.id, summary);
 });
 
+ipcMain.on("valoridle:summary", (event, accountId: unknown, summary: unknown) => {
+  if (typeof accountId !== "string" || getGameIntegration(event.sender.getURL())?.id !== "valor-idle") return;
+  gameSessions?.reportValorIdleSummary(accountId, event.sender.id, summary);
+});
+
+ipcMain.on("valoridle:status", (event, accountId: unknown, status: unknown) => {
+  if (typeof accountId !== "string" || getGameIntegration(event.sender.getURL())?.id !== "valor-idle") return;
+  gameSessions?.reportValorIdleStatus(accountId, event.sender.id, status);
+});
+
 ipcMain.handle("library:snapshot", () => {
   const metrics = app.getAppMetrics();
   const bindings = gameSessions.processBindings();
@@ -377,6 +389,8 @@ ipcMain.handle("library:snapshot", () => {
       memoryMiB: session.status === "stopped" ? 0 : hasMetric ? sumWorkingSetMiB(metrics, [processId]) : null,
       pokeIdleSummary: gameSessions.pokeIdleSummary(session.id),
       grandLineSummary: gameSessions.grandLineSummary(session.id),
+      valorIdleSummary: gameSessions.valorIdleSummary(session.id),
+      valorIdleStatus: gameSessions.valorIdleStatus(session.id),
     };
   });
   const groups = library.snapshot().map((group) => {

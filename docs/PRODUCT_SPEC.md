@@ -43,7 +43,7 @@ O MVP foi concluído após o reboot completo registrado na #9 em 7 de dezembro d
 
 1. **Prioridade de amanhã — 10 de dezembro — login da Twitch no Ubuntu (#25):** a página de login mostra que o navegador não é compatível. O proprietário confirmou que o problema acontece somente no Ubuntu; reproduzir, diagnosticar, corrigir e validar o login real sem alterar o fluxo do Windows.
 2. **Concluída — extensões por grupo #12:** Configurações gerencia extensões por grupo, e um botão **Rotom Sniper** na barra de contas abre o Cockpit para a sessão PokéIdle em foco. A lista não rola horizontalmente, o seletor individual de modo foi removido e a economia global permanece. O proprietário confirmou o resultado em 8 de dezembro.
-3. **Concluída — modos econômicos #21:** PokéIdle e Grand Line foram atualizados; o proprietário confirmou visualmente o comportamento esperado. Valor Idle continua adiado enquanto o jogo estiver offline.
+3. **Concluída — modos econômicos #21:** PokéIdle e Grand Line foram atualizados; o proprietário confirmou visualmente o comportamento esperado. No Valor Idle, o modo continua sendo escolhido dentro do próprio jogo.
 4. **Interface — #22 e #23:** mostrar o nível da conta PokéIdle e estudar o visual das abas Twitch.
 5. **Exportar/importar — #13:** transferir grupos, URLs e nomes sem transferir autenticação.
 
@@ -74,7 +74,7 @@ Também estão na #19, como backlog sem prioridade atual: abrir todos os bancos,
 
 ### Valor Idle
 
-Nenhuma automação nova definida; a entrada no jogo após restaurar uma sessão autenticada está coberta pela #18.
+Nenhuma automação nova definida; a entrada no jogo após restaurar uma sessão autenticada está coberta pela #18. Na home, o resumo mostra os cinco tipos de baú com quantidade e ícone em uma única faixa, e cada herói da equipe ativa em uma linha com retrato e nível. Usa a mesma tipografia dos outros resumos e não acrescenta outras estatísticas. Se uma imagem do jogo não estiver disponível, a faixa mantém uma abreviação do tipo de baú.
 
 ### Outros jogos
 

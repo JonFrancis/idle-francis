@@ -678,3 +678,15 @@ O estado persistido foi restaurado ao snapshot da primeira rodada, anterior à s
 **Correção e validação:** com autorização do proprietário, encerrei a árvore dos sete processos da release antiga e abri `release/hunt-criteria-20261210/Idle Francis-win32-x64/IdleFrancis.exe`. O PID 30436 permaneceu respondendo, com janela visível intitulada **Idle Francis**. O atalho da Área de Trabalho e o do Menu Iniciar apontam para essa release. Esta verificação confirma a inicialização do app, não login ou progresso de Hunt.
 
 **Próximo passo:** confirmar a preferência e uma troca real da Hunt no Windows quando uma conta estiver disponível para validação.
+
+## Resumo de baús e heróis do Valor Idle no Windows — 11 de dezembro de 2026
+
+**Pedido do proprietário:** usar a mesma fonte dos outros resumos; mostrar todos os tipos de baú em uma faixa com imagem e quantidade; depois listar cada herói ativo em uma linha com imagem e nível.
+
+**Implementação:** o resumo da home mostra Branco, Azul, Dourado, Vermelho e Masmorra juntos em uma linha, e cada herói da equipe ativa em uma linha separada com nível. O coletor usa imagens raster encontradas na própria página do Valor Idle quando disponíveis, valida e limita esses dados; a interface mantém abreviações de baú se uma imagem não estiver disponível. A tipografia herda a fonte padrão dos demais resumos. Nenhuma outra estatística ou ação do jogo foi incluída.
+
+**Validação técnica e pacote Windows:** `npm run build`, os testes específicos do resumo Valor Idle e do estado de sessão e `git diff --check` passaram. O pacote `valoridle-summary-layout-20261211-02` foi gerado. SHA-256 do executável canônico instalado: `644E4F74E9BC0596932EA8F4587650EABDBF53BAA816D1AB161E15523216C7E4`.
+
+**Instalação e confirmação visual:** o app Windows foi fechado, o executável usado pelo atalho da Área de Trabalho foi substituído e o app foi reaberto pelo mesmo atalho. Com uma sessão real do Valor Idle, a home mostrou a faixa de baús com ícones e quantidades e cinco linhas com retrato e nível. O arquivo de dados local `games.json` preservou o mesmo SHA-256 antes e depois da instalação. Em uma abertura anterior, a home mostrou o aviso de login até a sessão ser aberta novamente; após entrar na conta, o resumo apareceu. O proprietário autorizou a publicação deste layout em `main`.
+
+**Falta e próximo passo:** nenhuma validação adicional do layout do Valor Idle foi identificada. A issue #32 permanece aberta para acompanhar as partes restantes dos resumos por jogo, incluindo as revisões do Grand Line e do PokéIdle.
