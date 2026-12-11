@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import { hostLabel, identifyHost } from "./host-kind.js";
 import { bindGameViewLifetime, createGameViewFactory } from "./games/game-view-factory.js";
 import { GRAND_LINE_TOKEN_CHANNEL, GrandLineSessionVault } from "./games/grand-line-session-vault.js";
-import { GameLibrary } from "./games/game-library.js";
+import { GameLibrary, isPokeIdleAutoHuntMode } from "./games/game-library.js";
 import { GameExtensionManager, type ExtensionSessionLike } from "./games/game-extension-manager.js";
 import { POKEIDLE_EXTENSIONS, ROTOM_SNIPER_EXTENSION_ID } from "./games/extension-catalog.js";
 import { GameSessionManager, partitionForAccount, type GameViewBounds } from "./games/game-session-manager.js";
@@ -489,15 +489,16 @@ ipcMain.handle("account:set-background-mode", async (_event, groupId: string, ac
   gameSessions.setBackgroundMode(accountId, mode);
   return updated;
 });
-ipcMain.handle("account:set-auto-xp-hunt", async (_event, groupId: unknown, accountId: unknown, enabled: unknown) => {
-  if (typeof groupId !== "string" || typeof accountId !== "string" || typeof enabled !== "boolean") {
-    throw new Error("Selecione uma conta PokéIdle e o estado da automação de XP.");
+ipcMain.handle("account:set-pokeidle-hunt-mode", async (_event, groupId: unknown, accountId: unknown, mode: unknown) => {
+  if (typeof groupId !== "string" || typeof accountId !== "string" || !isPokeIdleAutoHuntMode(mode)) {
+    throw new Error("Selecione uma conta PokéIdle e um critério de troca de Hunt válido.");
   }
   const { group } = findGameAccount(accountId);
   if (group.id !== groupId || getGameIntegration(group.url)?.id !== "pokeidle") {
     throw new Error("A troca automática de Hunt só está disponível em contas PokéIdle.");
   }
-  const updated = await library.setAutoXpHunt(groupId, accountId, enabled);
+  const updated = await library.setPokeIdleAutoHuntMode(groupId, accountId, mode);
+  gameSessions.setPokeIdleAutoHuntMode(accountId, mode);
   return updated;
 });
 ipcMain.handle("account:delete", async (_event, groupId: string, accountId: string) => {

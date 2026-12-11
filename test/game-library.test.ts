@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -56,10 +56,41 @@ test("PokéIdle background mode is stored with its account", async () => {
     const account = await library.createAccount(group.id, "Principal");
     assert.equal(account.backgroundMode, "ultra");
     await library.setBackgroundMode(group.id, account.id, "economy");
+    await library.setPokeIdleAutoHuntMode(group.id, account.id, "gold");
 
     const reloaded = new GameLibrary(join(directory, "games.json"));
     await reloaded.load();
     assert.equal(reloaded.snapshot()[0]?.accounts[0]?.backgroundMode, "economy");
+    assert.equal(reloaded.snapshot()[0]?.accounts[0]?.autoHuntMode, "gold");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("legacy XP Hunt preferences migrate to manual or XP while newer criteria remain intact", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "idle-francis-library-"));
+  const filePath = join(directory, "games.json");
+  try {
+    await writeFile(filePath, JSON.stringify([{
+      id: "pokeidle-group",
+      name: "PokéIdle",
+      url: "https://pokeidle.io/",
+      accounts: [
+        { id: "legacy-enabled", name: "XP", autoXpHunt: true },
+        { id: "legacy-disabled", name: "Manual", autoXpHunt: false },
+        { id: "legacy-unset", name: "Default" },
+        { id: "new-outland", name: "Outland", autoHuntMode: "outland", autoXpHunt: false },
+      ],
+    }]));
+
+    const library = new GameLibrary(filePath);
+    await library.load();
+    assert.deepEqual(
+      library.snapshot()[0]?.accounts.map(({ name, autoHuntMode }) => [name, autoHuntMode]),
+      [["XP", "xp"], ["Manual", "manual"], ["Default", "xp"], ["Outland", "outland"]],
+    );
+    const persisted = JSON.parse(await readFile(filePath, "utf8"));
+    assert.equal(persisted[0].accounts.every((account: Record<string, unknown>) => !("autoXpHunt" in account)), true);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

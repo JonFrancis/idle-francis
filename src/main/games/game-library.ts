@@ -8,8 +8,15 @@ export interface GameAccount {
   id: string;
   name: string;
   backgroundMode?: PokeIdleMode;
-  autoXpHunt?: boolean;
+  autoHuntMode?: PokeIdleAutoHuntMode;
   autoGrandLineEnter?: boolean;
+}
+
+export const POKEIDLE_AUTO_HUNT_MODES = ["manual", "xp", "outland", "gold"] as const;
+export type PokeIdleAutoHuntMode = (typeof POKEIDLE_AUTO_HUNT_MODES)[number];
+
+export function isPokeIdleAutoHuntMode(value: unknown): value is PokeIdleAutoHuntMode {
+  return POKEIDLE_AUTO_HUNT_MODES.some((mode) => mode === value);
 }
 
 export interface GameGroup {
@@ -42,10 +49,32 @@ export class GameLibrary {
         const extensionIds = storedIds.filter((id) => !isStoreExtensionForGame(id, "pokeidle") || gameId === "pokeidle");
         if (!Array.isArray(group.extensionIds) || extensionIds.length !== storedIds.length) migrated = true;
         const accounts = group.accounts.map((account) => {
-          const cleanAccount = { ...account } as GameAccount & { pokeBallsPromotionPurchasedAt?: unknown };
+          const cleanAccount = { ...account } as GameAccount & {
+            autoXpHunt?: boolean;
+            pokeBallsPromotionPurchasedAt?: unknown;
+          };
           if ("pokeBallsPromotionPurchasedAt" in cleanAccount) {
             delete cleanAccount.pokeBallsPromotionPurchasedAt;
             migrated = true;
+          }
+          if (gameId === "pokeidle") {
+            if (!isPokeIdleAutoHuntMode(cleanAccount.autoHuntMode)) {
+              cleanAccount.autoHuntMode = cleanAccount.autoXpHunt === false ? "manual" : "xp";
+              migrated = true;
+            }
+            if ("autoXpHunt" in cleanAccount) {
+              delete cleanAccount.autoXpHunt;
+              migrated = true;
+            }
+          } else {
+            if ("autoHuntMode" in cleanAccount) {
+              delete cleanAccount.autoHuntMode;
+              migrated = true;
+            }
+            if ("autoXpHunt" in cleanAccount) {
+              delete cleanAccount.autoXpHunt;
+              migrated = true;
+            }
           }
           if (gameId === "grand-line-idleverse" && cleanAccount.autoGrandLineEnter !== true) {
             cleanAccount.autoGrandLineEnter = true;
@@ -92,7 +121,10 @@ export class GameLibrary {
       const group = this.#requireGroup(draft, id);
       if (getGameIntegration(group.url)?.id === "pokeidle" && getGameIntegration(validUrl)?.id !== "pokeidle") {
         group.extensionIds = (group.extensionIds ?? []).filter((extensionId) => !isStoreExtensionForGame(extensionId, "pokeidle"));
-        for (const account of group.accounts) delete account.autoXpHunt;
+        for (const account of group.accounts) delete account.autoHuntMode;
+      }
+      if (getGameIntegration(validUrl)?.id === "pokeidle") {
+        for (const account of group.accounts) account.autoHuntMode ??= "xp";
       }
       if (getGameIntegration(validUrl)?.id === "grand-line-idleverse") {
         for (const account of group.accounts) account.autoGrandLineEnter = true;
@@ -120,7 +152,7 @@ export class GameLibrary {
         id: randomUUID(),
         name: requireName(name, "Account name"),
         backgroundMode: "ultra",
-        ...(getGameIntegration(group.url)?.id === "pokeidle" ? { autoXpHunt: true } : {}),
+        ...(getGameIntegration(group.url)?.id === "pokeidle" ? { autoHuntMode: "xp" as const } : {}),
         ...(getGameIntegration(group.url)?.id === "grand-line-idleverse" ? { autoGrandLineEnter: true } : {}),
       };
       group.accounts.push(account);
@@ -145,15 +177,19 @@ export class GameLibrary {
     });
   }
 
-  async setAutoXpHunt(groupId: string, accountId: string, enabled: boolean): Promise<GameAccount> {
-    if (typeof enabled !== "boolean") throw new Error("XP hunt automation must be enabled or disabled");
+  async setPokeIdleAutoHuntMode(
+    groupId: string,
+    accountId: string,
+    mode: PokeIdleAutoHuntMode,
+  ): Promise<GameAccount> {
+    if (!isPokeIdleAutoHuntMode(mode)) throw new Error("Invalid PokéIdle automatic Hunt criterion");
     return this.#change((draft) => {
       const group = this.#requireGroup(draft, groupId);
       if (getGameIntegration(group.url)?.id !== "pokeidle") {
-        throw new Error("XP hunt automation is only available for PokéIdle accounts");
+        throw new Error("Automatic Hunt criteria are only available for PokéIdle accounts");
       }
       const account = this.#requireAccount(draft, groupId, accountId);
-      account.autoXpHunt = enabled;
+      account.autoHuntMode = mode;
       return { ...account };
     });
   }
@@ -257,6 +293,7 @@ function isGameGroups(value: unknown): value is GameGroup[] {
         return typeof item.id === "string"
           && typeof item.name === "string"
           && (item.backgroundMode === undefined || isPokeIdleMode(item.backgroundMode))
+          && (item.autoHuntMode === undefined || isPokeIdleAutoHuntMode(item.autoHuntMode))
           && (item.autoXpHunt === undefined || typeof item.autoXpHunt === "boolean")
           && (item.autoGrandLineEnter === undefined || typeof item.autoGrandLineEnter === "boolean");
       });

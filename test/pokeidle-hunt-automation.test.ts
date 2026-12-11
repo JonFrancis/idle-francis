@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
-import { pokeIdleXpHuntAutomationScript } from "../src/main/games/pokeidle-xp-hunt-automation.js";
+import { pokeIdleHuntAutomationScript } from "../src/main/games/pokeidle-hunt-automation.js";
 
 class FakeClassList {
   private readonly values = new Set<string>();
@@ -23,6 +23,7 @@ class FakeElement {
   hidden = false;
   title = "";
   checked = false;
+  value = "";
   isConnected = true;
   private readonly attributes = new Map<string, string>();
   private readonly listeners = new Map<string, Array<(event: any) => void>>();
@@ -64,6 +65,10 @@ class FakeElement {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), callback]);
   }
 
+  dispatch(type: string) {
+    for (const callback of this.listeners.get(type) ?? []) callback({ stopPropagation() {} });
+  }
+
   setAttribute(name: string, value: string) { this.attributes.set(name, value); }
   getAttribute(name: string) { return this.attributes.get(name) ?? null; }
   getBoundingClientRect() { return { width: 120 }; }
@@ -73,10 +78,14 @@ class FakeElement {
   onClick?: () => void;
 }
 
-function makeScenario() {
+function makeScenario(initialMode: "manual" | "xp" | "outland" | "gold" = "xp", includeBest = true, legacyPreference: string | null = null) {
   let now = 1_000_000;
   let nextTimer = 0;
   const timers = new Map<number, { at: number; callback: () => void }>();
+  const storedPreferences = new Map<string, string>();
+  if (legacyPreference != null) storedPreferences.set("idle-francis:auto-xp-hunt-enabled", legacyPreference);
+  const analysisCalls: Array<{ context: any; options: any }> = [];
+  const bridgeModes: string[] = [];
   let rowClicks = 0;
   let mapOpens = 0;
   let mapMode: "mapa" | "lista" = "mapa";
@@ -162,8 +171,16 @@ function makeScenario() {
     return id;
   };
   const clearTimeoutFake = (id: number) => { timers.delete(id); };
+  const storage = {
+    getItem: (key: string) => storedPreferences.get(key) ?? null,
+    setItem: (key: string, value: string) => { storedPreferences.set(key, value); },
+    removeItem: (key: string) => { storedPreferences.delete(key); },
+  };
   const window: Record<string, any> = {
-    localStorage: { getItem: () => null, setItem: () => {} },
+    localStorage: storage,
+    idleFrancisPokeIdleAutomation: {
+      setMode: (mode: string) => { bridgeModes.push(mode); },
+    },
     setTimeout: setTimeoutFake,
     clearTimeout: clearTimeoutFake,
     setInterval: setTimeoutFake,
@@ -183,12 +200,24 @@ function makeScenario() {
       eu: () => eu,
       pkAtivo: () => pokemon,
       opcoes: () => ({}),
-      contexto: () => ({}),
+      contexto: () => ({
+        hunts: [
+          { slug: "regular-hunt", regiao: "kanto" },
+          { slug: "outland-hunt", regiao: "outland" },
+        ],
+      }),
     },
     carregarJogo: async () => ({}),
     engine: {
-      analisar: () => ({ linhas: [{ slug: "best-hunt", hunt: {}, regiao: "region-1", liberada: true, inviavel: false }] }),
-      regiaoDoMapa: () => "region-1",
+      analisar: (_pokemon: unknown, context: any, options: any) => {
+        analysisCalls.push({ context, options });
+        return {
+          linhas: includeBest
+            ? [{ slug: "best-hunt", hunt: {}, regiao: "region-1", liberada: true, inviavel: false }]
+            : [],
+        };
+      },
+      regiaoDoMapa: (hunt: any) => hunt.regiao ?? hunt.area,
     },
   };
 
@@ -209,13 +238,23 @@ function makeScenario() {
     for (let i = 0; i < 8; i += 1) await Promise.resolve();
   };
 
-  vm.runInNewContext(pokeIdleXpHuntAutomationScript(true), {
+  vm.runInNewContext(pokeIdleHuntAutomationScript(initialMode), {
     window,
     document,
     Date: { now: () => now },
   });
   return {
     advance,
+    mode: () => window.__idleFrancisPokeIdleHunt.mode as string,
+    modeOptions: () => window.__idleFrancisPokeIdleHunt.modeSelect.children.map((option: FakeElement) => ({ value: option.value, label: option.textContent })),
+    selectMode(mode: string) {
+      const selector = window.__idleFrancisPokeIdleHunt.modeSelect as FakeElement;
+      selector.value = mode;
+      selector.dispatch("change");
+    },
+    analysisCalls,
+    bridgeModes,
+    storedPreferences,
     get rowClicks() { return rowClicks; },
     get mapOpens() { return mapOpens; },
     get mapVisible() { return !modal.classList.contains("hidden"); },
@@ -224,6 +263,46 @@ function makeScenario() {
     },
   };
 }
+
+test("the selector persists each criterion and applies XP, Outland, and gold ordering", async () => {
+  const scenario = makeScenario("xp", false);
+  assert.deepEqual(scenario.modeOptions(), [
+    { value: "manual", label: "Nenhum (manual)" },
+    { value: "xp", label: "XP" },
+    { value: "outland", label: "Outland" },
+    { value: "gold", label: "Ouro" },
+  ]);
+
+  await scenario.advance(0);
+  assert.equal(scenario.analysisCalls[0]?.options.ordem, "xp");
+  assert.deepEqual(scenario.analysisCalls[0]?.context.hunts.map((hunt: any) => hunt.slug), ["regular-hunt", "outland-hunt"]);
+
+  scenario.selectMode("outland");
+  await scenario.advance(0);
+  assert.equal(scenario.analysisCalls[1]?.options.ordem, "xp");
+  assert.deepEqual(scenario.analysisCalls[1]?.context.hunts.map((hunt: any) => hunt.slug), ["outland-hunt"]);
+
+  scenario.selectMode("gold");
+  await scenario.advance(0);
+  assert.equal(scenario.analysisCalls[2]?.options.ordem, "ouro");
+  assert.deepEqual(scenario.analysisCalls[2]?.context.hunts.map((hunt: any) => hunt.slug), ["regular-hunt", "outland-hunt"]);
+
+  scenario.selectMode("manual");
+  await scenario.advance(0);
+  assert.equal(scenario.mode(), "manual");
+  assert.equal(scenario.analysisCalls.length, 3);
+  assert.equal(scenario.storedPreferences.get("idle-francis:auto-hunt-mode"), "manual");
+  assert.equal(scenario.storedPreferences.has("idle-francis:auto-xp-hunt-enabled"), false);
+  assert.deepEqual(scenario.bridgeModes, ["outland", "gold", "manual"]);
+});
+
+test("a previously disabled XP switch migrates to the manual selector choice", async () => {
+  const scenario = makeScenario("xp", false, "false");
+  assert.equal(scenario.mode(), "manual");
+  await scenario.advance(0);
+  assert.equal(scenario.analysisCalls.length, 0);
+  assert.equal(scenario.modeOptions()[0]?.value, "manual");
+});
 
 test("retries a rejected XP Hunt choice while the automation still owns the map", async () => {
   const scenario = makeScenario();

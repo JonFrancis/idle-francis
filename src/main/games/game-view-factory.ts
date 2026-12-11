@@ -3,14 +3,14 @@ import { BrowserWindow, WebContentsView, type WebContents } from "electron";
 import type { GameSessionManager, GameViewBounds, GameWindowFactory } from "./game-session-manager.js";
 import { getGameIntegration, isAllowedGameNavigation, isAllowedGamePopup, isPokeIdleMode } from "./integrations.js";
 import type { GrandLineSessionVault } from "./grand-line-session-vault.js";
-import type { GameGroup } from "./game-library.js";
+import type { GameGroup, PokeIdleAutoHuntMode } from "./game-library.js";
 import { GameExtensionManager, type ExtensionSessionLike } from "./game-extension-manager.js";
 import { POKEIDLE_HUNT_EXTENSION_ID } from "./extension-catalog.js";
 import { loadGamePage } from "./load-game-page.js";
 import { valorIdleAutoEnterScript } from "./valor-idle-auto-enter.js";
 import { grandLineAutoEnterScript } from "./grand-line-auto-enter.js";
 import { pokeIdlePassClaimScript } from "./pokeidle-pass-automation.js";
-import { pokeIdleXpHuntAutomationScript } from "./pokeidle-xp-hunt-automation.js";
+import { pokeIdleHuntAutomationScript } from "./pokeidle-hunt-automation.js";
 import { pokeIdleSummaryScript } from "./pokeidle-summary.js";
 import { grandLineSummaryScript } from "./grand-line-summary.js";
 
@@ -164,8 +164,8 @@ export function createGameViewFactory(
       let pokeIdleModeReloadPending = false;
       let grandLineLightModeEnabled = false;
       let grandLineAutoEnterEnabled = false;
-      let pokeIdleXpHuntAutomationEnabled = false;
-      let pokeIdleXpHuntAutomationInjected = false;
+      let pokeIdleAutoHuntMode: PokeIdleAutoHuntMode = "xp";
+      let pokeIdleHuntAutomationInjected = false;
       const applyPokeIdleMode = () => {
         if (!isAlive() || !pokeIdleBackgroundModeEnabled || !isPokeIdleUrl(contents.getURL()) || !isPokeIdleMode(gameMode)) return;
         const flags = POKEIDLE_MODE_FLAGS[gameMode as keyof typeof POKEIDLE_MODE_FLAGS];
@@ -197,15 +197,14 @@ export function createGameViewFactory(
         if (!isAlive() || !isValorIdleUrl(contents.getURL())) return;
         void contents.executeJavaScript(valorIdleAutoEnterScript()).catch(() => {});
       };
-      const applyPokeIdleXpHuntAutomation = (enabled: boolean) => {
-        pokeIdleXpHuntAutomationEnabled = enabled;
+      const applyPokeIdleAutoHuntMode = (mode: PokeIdleAutoHuntMode) => {
+        pokeIdleAutoHuntMode = mode;
         if (!isAlive() || !isPokeIdleUrl(contents.getURL())) return;
         const group = findGroup?.(groupId);
         const extensionEnabled = group?.extensionIds?.includes(POKEIDLE_HUNT_EXTENSION_ID) ?? false;
-        const shouldRun = enabled && extensionEnabled;
-        if (!extensionEnabled && !pokeIdleXpHuntAutomationInjected) return;
-        pokeIdleXpHuntAutomationInjected = extensionEnabled;
-        void contents.executeJavaScript(pokeIdleXpHuntAutomationScript(shouldRun)).catch(() => {});
+        if (!extensionEnabled && !pokeIdleHuntAutomationInjected) return;
+        pokeIdleHuntAutomationInjected = extensionEnabled;
+        void contents.executeJavaScript(pokeIdleHuntAutomationScript(extensionEnabled ? mode : "manual")).catch(() => {});
       };
       view.setBackgroundColor("#101319");
       configureGamePopups(contents, owner, url, partition, popups);
@@ -222,7 +221,7 @@ export function createGameViewFactory(
       });
       contents.on("did-finish-load", () => applyGrandLineAutoEnter(grandLineAutoEnterEnabled));
       contents.on("did-finish-load", resumeValorIdle);
-      contents.on("did-finish-load", () => applyPokeIdleXpHuntAutomation(pokeIdleXpHuntAutomationEnabled));
+      contents.on("did-finish-load", () => applyPokeIdleAutoHuntMode(pokeIdleAutoHuntMode));
       contents.on("did-finish-load", () => {
         if (!isAlive() || !isPokeIdleUrl(contents.getURL())) return;
         void contents.executeJavaScript(pokeIdleSummaryScript()).catch(() => {});
@@ -269,7 +268,7 @@ export function createGameViewFactory(
             if (isAlive()) contents.setBackgroundThrottling(backgroundThrottlingEnabled);
           }
         },
-        setPokeIdleXpHuntAutomation: (enabled) => applyPokeIdleXpHuntAutomation(enabled),
+        setPokeIdleAutoHuntMode: (mode) => applyPokeIdleAutoHuntMode(mode),
         setGrandLineAutoEnter: (enabled) => applyGrandLineAutoEnter(enabled),
         close: () => {
           if (closePromise) return closePromise;

@@ -1,4 +1,4 @@
-import type { GameAccount } from "./game-library.js";
+import type { GameAccount, PokeIdleAutoHuntMode } from "./game-library.js";
 import type { PokeIdlePassClaimResult } from "./pokeidle-pass-automation.js";
 import { sanitizePokeIdleSummary, type PokeIdleSummaryPayload } from "./pokeidle-summary.js";
 import { sanitizeGrandLineSummary, type GrandLineSummaryPayload } from "./grand-line-summary.js";
@@ -15,7 +15,7 @@ export interface GameWindowHandle {
   setBackgroundThrottling(enabled: boolean): void;
   setBounds(bounds: GameViewBounds): void;
   setGameMode(mode: string): void;
-  setPokeIdleXpHuntAutomation?(enabled: boolean): void;
+  setPokeIdleAutoHuntMode?(mode: PokeIdleAutoHuntMode): void;
   setGrandLineAutoEnter?(enabled: boolean): void;
   claimPokeIdlePass?(keepPassOpen: boolean): Promise<PokeIdlePassClaimResult>;
 }
@@ -58,7 +58,7 @@ export class GameSessionManager {
     if (this.#disposed) throw new Error("O aplicativo está sendo encerrado.");
     const existing = this.#windows.get(account.id);
     if (existing) {
-      existing.handle.setPokeIdleXpHuntAutomation?.(account.autoXpHunt !== false);
+      if (existing.isPokeIdle) existing.handle.setPokeIdleAutoHuntMode?.(account.autoHuntMode ?? "xp");
       existing.handle.setGrandLineAutoEnter?.(account.autoGrandLineEnter === true);
       this.#focusedByGroup.set(groupId, account.id);
       this.#selectedGroupId = groupId;
@@ -95,7 +95,7 @@ export class GameSessionManager {
       isGrandLine: integrationId === "grand-line-idleverse",
       handle: window,
     });
-    if (integrationId === "pokeidle") window.setPokeIdleXpHuntAutomation?.(account.autoXpHunt !== false);
+    if (integrationId === "pokeidle") window.setPokeIdleAutoHuntMode?.(account.autoHuntMode ?? "xp");
     if (integrationId === "grand-line-idleverse") window.setGrandLineAutoEnter?.(account.autoGrandLineEnter === true);
     const defaultBackgroundMode = integrationId === "grand-line-idleverse"
       ? "light"
@@ -209,6 +209,11 @@ export class GameSessionManager {
   setBackgroundMode(accountId: string, mode: string): void {
     this.#backgroundModes.set(accountId, mode);
     this.#applyVisibility();
+  }
+
+  setPokeIdleAutoHuntMode(accountId: string, mode: PokeIdleAutoHuntMode): void {
+    const entry = this.#windows.get(accountId);
+    if (entry?.isPokeIdle) entry.handle.setPokeIdleAutoHuntMode?.(mode);
   }
 
   updateBounds(bounds: GameViewBounds): void {

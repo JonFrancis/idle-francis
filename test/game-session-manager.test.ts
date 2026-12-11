@@ -117,3 +117,31 @@ test("an occluded selected account receives its background economy mode", () => 
   assert.deepEqual(modeChanges, ["economy"]);
   sessions.dispose();
 });
+
+test("the chosen PokéIdle Hunt criterion reaches a running account session", () => {
+  const modes: string[] = [];
+  const sessions = new GameSessionManager({
+    create() {
+      return {
+        show() {},
+        hide() {},
+        focus() {},
+        close() {},
+        setBackgroundThrottling() {},
+        setBounds() {},
+        setGameMode() {},
+        setPokeIdleAutoHuntMode(mode) { modes.push(mode); },
+      };
+    },
+  });
+
+  sessions.start(
+    "pokeidle-group",
+    { id: "pokeidle-account", name: "Outland", autoHuntMode: "outland" },
+    "https://pokeidle.io/",
+  );
+  sessions.setPokeIdleAutoHuntMode("pokeidle-account", "manual");
+
+  assert.deepEqual(modes, ["outland", "manual"]);
+  sessions.dispose();
+});
