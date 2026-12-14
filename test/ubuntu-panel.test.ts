@@ -148,7 +148,8 @@ test("host-control routes require the panel owner and expose polling, switching 
   const hostControl: UbuntuPanelOptions["hostControl"] = {
     snapshot: stub.snapshot,
     async requestSwitch(target) { calls.push(`switch:${target}`); return stub.snapshot(); },
-    async pollWindows() { calls.push("poll:windows"); return stub.snapshot(); },
+    async pollWindows(gameKeys) { calls.push(gameKeys ? `poll:windows:${gameKeys.length}` : "poll:windows"); return stub.snapshot(); },
+    async requestGameSwitch(gameKey, target) { calls.push(`game:${gameKey}:${target}`); return stub.snapshot(); },
     async acknowledgeStopped(host, transitionId) { calls.push(`stopped:${host}:${transitionId}`); return stub.snapshot(); },
     async acknowledgeStarted(host, transitionId) { calls.push(`started:${host}:${transitionId}`); return stub.snapshot(); },
   };
@@ -169,10 +170,16 @@ test("host-control routes require the panel owner and expose polling, switching 
     const poll = await get(address.port, "/api/host-control?host=windows", ownerHeaders);
     assert.equal(poll.status, 200);
     assert.equal(JSON.parse(poll.body).activeHost, "ubuntu");
+    const gameKey = `g:${"a".repeat(64)}`;
+    const gamePoll = await postJson(address.port, "/api/host-control/poll", { host: "windows", gameKeys: [gameKey] }, ownerHeaders);
+    assert.equal(gamePoll.status, 200);
+    assert.equal((await postJson(address.port, "/api/host-control/poll", { host: "windows", gameKeys: ["bad"] }, ownerHeaders)).status, 400);
 
     const switched = await postJson(address.port, "/api/host-control/switch", { target: "windows" }, ownerHeaders);
     assert.equal(switched.status, 200);
     assert.equal((await postJson(address.port, "/api/host-control/switch", { target: "mac" }, ownerHeaders)).status, 400);
+    assert.equal((await postJson(address.port, "/api/host-control/game", { gameKey, target: "windows" }, ownerHeaders)).status, 200);
+    assert.equal((await postJson(address.port, "/api/host-control/game", { gameKey: "bad", target: "windows" }, ownerHeaders)).status, 400);
     assert.equal((await postJson(address.port, "/api/host-control/stopped", {
       host: "ubuntu", transitionId: "transition-1",
     }, ownerHeaders)).status, 400);
@@ -186,7 +193,8 @@ test("host-control routes require the panel owner and expose polling, switching 
       ...ownerHeaders, "content-type": "text/plain",
     })).status, 415);
     assert.deepEqual(calls, [
-      "poll:windows", "switch:windows", "stopped:windows:transition-1", "started:windows:transition-1",
+      "poll:windows", `poll:windows:1`, "switch:windows", `game:${gameKey}:windows`,
+      "stopped:windows:transition-1", "started:windows:transition-1",
     ]);
   } finally { await panel.close(); }
 });

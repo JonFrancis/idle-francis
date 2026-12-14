@@ -702,3 +702,17 @@ O estado persistido foi restaurado ao snapshot da primeira rodada, anterior à s
 **Instalação e confirmação visual:** o app Windows foi fechado, o executável usado pelo atalho da Área de Trabalho foi substituído e o app foi reaberto pelo mesmo atalho. Com uma sessão real do Valor Idle, a home mostrou a faixa de baús com ícones e quantidades e cinco linhas com retrato e nível. O arquivo de dados local `games.json` preservou o mesmo SHA-256 antes e depois da instalação. Em uma abertura anterior, a home mostrou o aviso de login até a sessão ser aberta novamente; após entrar na conta, o resumo apareceu. O proprietário autorizou a publicação deste layout em `main`.
 
 **Falta e próximo passo:** nenhuma validação adicional do layout do Valor Idle foi identificada. A issue #32 permanece aberta para a revisão visual do Grand Line; a implementação e validação restantes do PokéIdle seguem na #33.
+
+## Computador de execução por jogo — issue #38 — 14 de dezembro de 2026
+
+**Pedido aprovado:** escolher Windows ou Ubuntu individualmente para cada jogo e manter a ação global para mover todos. As contas, autenticação e armazenamento permanecem locais em cada computador.
+
+**Implementação e deploy Ubuntu:** os cartões do app e do painel móvel mostram a atribuição por jogo. A troca individual confirma a parada das contas na origem antes de iniciar as contas locais no destino. Inícios manuais e restauração seguem a atribuição, e a ação global transfere os jogos correspondentes em sequência. A release `game-host-per-title-20261214-01` passou 64/64 testes, typecheck, três cenários de carga, três de encerramento do Electron e `check-panel.py`; o serviço ficou ativo e `/health` retornou `ready`.
+
+**Correção e pacote Windows:** após a primeira troca, o cliente rejeitou a resposta do Ubuntu porque aguardava a mudança do computador padrão durante uma transferência individual. A validação passou a aceitar a transição quando a atribuição e as chaves do jogo correspondem. A regressão do cliente, typecheck e build Windows passaram; o pacote corrigido foi instalado no caminho já usado pelos atalhos e aberto pelo atalho da Área de Trabalho.
+
+**Validação da integração com `main` atual:** `npm test` passou com 68/68, incluindo testes novos de migração do estado anterior, transferência individual sem mover os outros jogos e troca global jogo a jogo após a confirmação de parada. `npm run typecheck`, `npm run build`, `node --check` nos scripts do app e painel, compilação sintática de `check-panel.py` e `git diff --check` passaram. Essa validação local não reinstala nem reimplanta o app já ativo.
+
+**Estado real observado:** a coordenação terminou em `active`, sem transição pendente, computador padrão Ubuntu, Grand Line atribuído ao Windows e os demais jogos no Ubuntu. Os dois computadores registraram três jogos correspondentes. Esse estado comprova a transferência técnica, mas não autenticação nem progresso do Grand Line.
+
+**Falta e próximo passo:** conferir a conta e o progresso do Grand Line no Windows. A issue #38 permanece aberta até essa revisão de uso real.

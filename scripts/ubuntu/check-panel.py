@@ -39,6 +39,9 @@ assert isinstance(runtime, dict), 'Missing account overview'
 assert isinstance(runtime.get('groups'), list), 'Missing game groups'
 assert isinstance(runtime.get('sessions'), list), 'Missing account sessions'
 assert isinstance(runtime.get('globalEconomy'), bool), 'Missing economy state'
+for group in runtime['groups']:
+    assert isinstance(group.get('controlKey'), str) and group['controlKey'].startswith('g:'), group
+    assert group.get('executionHost') in ('ubuntu', 'windows'), group
 page_code, _, page = get('/', {
     'Sec-Fetch-Site': 'cross-site',
     'Sec-Fetch-Mode': 'navigate',
@@ -58,6 +61,8 @@ for path, content_type in [('/panel.js', 'text/javascript'), ('/panel.css', 'tex
     assert asset_code == 200 and asset_body, path
     assert asset_headers.get_content_type() == content_type, (path, asset_headers.get('Content-Type'))
     if path == '/panel.js':
+        assert b'data-game-host-target' in asset_body, 'Per-game computer controls are missing from the mobile panel'
+        assert b'/api/host-control/game' in asset_body, 'Per-game host-control handler is missing from the mobile panel'
         assert b'/api/accounts/reload-all' in asset_body, 'Reload action is missing from the mobile panel script'
         assert b'/api/notifications/subscription' in asset_body, 'Push subscription setup is missing from the mobile panel script'
         assert b'Notification.requestPermission' in asset_body, 'Mobile notification permission flow is missing'

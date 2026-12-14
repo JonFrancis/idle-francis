@@ -1,6 +1,6 @@
 import { createServer, request as proxyRequest, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
-import { isHostKind, type HostControlStatus, type UbuntuHostControlCoordinator } from "../runtime/host-control.js";
+import { isGameControlKey, isHostKind, normalizeGameKeys, type HostControlStatus, type UbuntuHostControlCoordinator } from "../runtime/host-control.js";
 import type { MobilePushService } from "./mobile-push.js";
 
 export interface UbuntuPanelOptions {
@@ -9,7 +9,8 @@ export interface UbuntuPanelOptions {
   ownerLogin: string;
   desktopPort: number;
   assets: ReadonlyMap<string, { contentType: string; body: string | Uint8Array }>;
-  hostControl: Pick<UbuntuHostControlCoordinator, "snapshot" | "requestSwitch" | "pollWindows" | "acknowledgeStopped" | "acknowledgeStarted">;
+  hostControl: Pick<UbuntuHostControlCoordinator, "snapshot" | "requestSwitch" | "pollWindows" | "acknowledgeStopped" | "acknowledgeStarted">
+    & Partial<Pick<UbuntuHostControlCoordinator, "requestGameSwitch">>;
   snapshot(): unknown;
   reloadAllAccounts(): Promise<MobileAccountReloadResult>;
   pushNotifications?: Pick<MobilePushService, "publicKey" | "subscriptionCount" | "addSubscription" | "removeSubscription">;
@@ -229,7 +230,23 @@ async function handleHostControlPost(
     if (typeof body !== "object" || body === null) throw new Error("Corpo inválido.");
     const values = body as Record<string, unknown>;
     let status: HostControlStatus;
-    if (path === "/api/host-control/switch") {
+    if (path === "/api/host-control/poll") {
+      if (values.host !== "windows" || !Array.isArray(values.gameKeys)) {
+        sendJson(response, 400, { error: "Estado do computador inválido." }); return;
+      }
+      let gameKeys: string[];
+      try { gameKeys = normalizeGameKeys(values.gameKeys as string[]); }
+      catch (error) { sendJson(response, 400, { error: error instanceof Error ? error.message : "Lista de jogos inválida." }); return; }
+      status = await hostControl.pollWindows(gameKeys);
+    } else if (path === "/api/host-control/game") {
+      if (!isGameControlKey(values.gameKey) || !isHostKind(values.target)) {
+        sendJson(response, 400, { error: "Jogo ou computador inválido." }); return;
+      }
+      if (!hostControl.requestGameSwitch) {
+        sendJson(response, 503, { error: "O controle por jogo não está disponível." }); return;
+      }
+      status = await hostControl.requestGameSwitch(values.gameKey, values.target);
+    } else if (path === "/api/host-control/switch") {
       if (!isHostKind(values.target)) { sendJson(response, 400, { error: "Computador inválido." }); return; }
       status = await hostControl.requestSwitch(values.target);
     } else if (path === "/api/host-control/stopped" || path === "/api/host-control/started") {

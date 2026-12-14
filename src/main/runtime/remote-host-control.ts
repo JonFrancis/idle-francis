@@ -1,5 +1,5 @@
 import type { HostKind } from "./runtime-coordinator.js";
-import type { HostControlStatus, HostControlTransport } from "./host-control.js";
+import { isGameControlKey, isHostKind, type HostControlStatus, type HostControlTransport } from "./host-control.js";
 
 export const DEFAULT_HOST_COORDINATOR_ORIGIN = "https://jonfrancisserver.tail74b2f3.ts.net:8443";
 
@@ -18,12 +18,16 @@ export class HttpHostControlClient implements HostControlTransport {
     this.#origin = parsed.origin;
   }
 
-  poll(): Promise<HostControlStatus> {
-    return this.#request(`/api/host-control?host=windows`);
+  poll(gameKeys: readonly string[] = []): Promise<HostControlStatus> {
+    return this.#request("/api/host-control/poll", "POST", { host: "windows", gameKeys });
   }
 
   requestSwitch(target: HostKind): Promise<HostControlStatus> {
     return this.#request("/api/host-control/switch", "POST", { target });
+  }
+
+  requestGameSwitch(gameKey: string, target: HostKind): Promise<HostControlStatus> {
+    return this.#request("/api/host-control/game", "POST", { gameKey, target });
   }
 
   acknowledgeStopped(transitionId: string): Promise<HostControlStatus> {
@@ -69,6 +73,16 @@ function isHostControlStatus(value: unknown): value is HostControlStatus {
     || !("windows" in candidate.hosts) || typeof candidate.hosts.windows !== "boolean"
     || (candidate.error !== null && typeof candidate.error !== "string")) return false;
 
+  if (candidate.gameHosts !== undefined) {
+    if (typeof candidate.gameHosts !== "object" || candidate.gameHosts === null
+      || !Object.entries(candidate.gameHosts).every(([key, host]) => isGameControlKey(key) && isHostKind(host))) return false;
+  }
+  if (candidate.gameKeys !== undefined) {
+    if (typeof candidate.gameKeys !== "object" || candidate.gameKeys === null) return false;
+    const keys = candidate.gameKeys as Record<string, unknown>;
+    if (![keys.ubuntu, keys.windows].every((items) => Array.isArray(items) && items.every(isGameControlKey))) return false;
+  }
+
   if (candidate.phase === "active") return candidate.activeHost !== null && candidate.transition === null;
   if (candidate.phase === "unknown") return candidate.activeHost === null && candidate.transition === null;
   if (typeof candidate.transition !== "object" || candidate.transition === null) return false;
@@ -77,6 +91,16 @@ function isHostControlStatus(value: unknown): value is HostControlStatus {
     || (transition.fromHost !== "windows" && transition.fromHost !== "ubuntu")
     || (transition.toHost !== "windows" && transition.toHost !== "ubuntu")
     || transition.fromHost === transition.toHost) return false;
+  if (transition.gameKey !== undefined && !isGameControlKey(transition.gameKey)) return false;
+  if (transition.gameKey !== undefined) {
+    const gameHosts = candidate.gameHosts as Record<string, unknown> | undefined;
+    const gameKeys = candidate.gameKeys as Record<string, unknown> | undefined;
+    const expectedGameHost = candidate.phase === "stopping" ? transition.fromHost : transition.toHost;
+    return candidate.activeHost !== null
+      && gameHosts?.[transition.gameKey] === expectedGameHost
+      && Array.isArray(gameKeys?.ubuntu) && gameKeys.ubuntu.includes(transition.gameKey)
+      && Array.isArray(gameKeys?.windows) && gameKeys.windows.includes(transition.gameKey);
+  }
   return candidate.phase === "stopping"
     ? candidate.activeHost === transition.fromHost
     : candidate.activeHost === transition.toHost;

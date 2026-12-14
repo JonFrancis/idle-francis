@@ -49,13 +49,14 @@ O MVP foi concluído após o reboot completo registrado na #9 em 7 de dezembro d
 
 **Automações nativas (#19) ficam no backlog, sem prioridade atual.** O Passe diário foi confirmado nas quatro contas, a entrada automática do Grand Line foi confirmada em uso real e o proprietário confirmou em 9 de dezembro que já validou a troca de Hunt e está tudo certo. As demais ideias já registradas permanecem adiadas. Novas ideias serão incluídas quando o proprietário as trouxer.
 
-### Coordenação do computador ativo (#20)
+### Coordenação dos computadores de execução (#20, #38)
 
-- O estado compartilhado fica no serviço privado existente do Ubuntu. O painel no celular e o cliente Windows usam o mesmo estado.
-- Toda troca exige confirmação e segue duas etapas: confirmar que o computador atual encerrou as sessões; depois permitir que o destino inicie.
-- Se o computador atual não confirmar a parada, a troca espera. Se o destino estiver offline depois da parada, ele fica selecionado como pendente e nenhuma sessão roda até conectar.
-- A disponibilidade do controle precisa ser recente para o Windows abrir novas sessões. Falhas de rede não autorizam tomada de controle automática.
-- Uma troca confirmada inicia todas as contas cadastradas no destino mesmo quando `restoreGameSessions` está desligada. Essa preferência continua valendo para uma inicialização normal sem troca pendente.
+- O serviço privado existente no Ubuntu mantém o computador padrão, as atribuições por jogo e a transição pendente. O painel móvel e o cliente Windows usam essa autoridade compartilhada.
+- Cada cartão de jogo no app e no painel mostra Ubuntu ou Windows e permite mover somente aquele jogo. A origem precisa encerrar e confirmar as contas correspondentes antes de o destino iniciar as contas locais; os outros jogos permanecem onde estão.
+- O pareamento entre computadores usa a integração do jogo ou sua URL normalizada, não os IDs locais de grupos ou contas. O destino precisa ter esse jogo cadastrado.
+- Inícios manuais e restauração normal seguem a atribuição do jogo. Uma troca explicitamente solicitada inicia as contas locais no destino mesmo se `restoreGameSessions` estiver desligada.
+- A ação global continua disponível e transfere os jogos correspondentes um por vez. Jogos sem cadastro correspondente no destino impedem a operação global.
+- Se a origem não confirmar a parada ou o destino estiver offline, a troca permanece pendente e não inicia o jogo no destino. Falhas de rede não autorizam tomada de controle automática.
 - As configurações, grupos, logins, cookies e tokens continuam locais em cada computador. O Grand Line usa um cofre local cifrado também no Windows; nenhum token é enviado ao outro computador.
 - No Windows empacotado, iniciar com o login do usuário vem ativado por padrão e pode ser desligado na interface. O início ocorre oculto na bandeja.
 

@@ -125,8 +125,8 @@ function renderGroups(runtime, hostControl) {
   const localHost = runtime?.host ? hostLabel(runtime.host) : null;
   const activeHost = hostControl?.activeHost ? hostLabel(hostControl.activeHost) : null;
   byId("active-computer").textContent = activeHost && localHost && activeHost !== localHost
-    ? `Ativo: ${activeHost} · lista local: ${localHost}`
-    : activeHost ? `Computador ativo · ${activeHost}` : localHost ? `Instalação · ${localHost}` : "";
+    ? `Padrão: ${activeHost} · painel: ${localHost}`
+    : activeHost ? `Computador padrão · ${activeHost}` : localHost ? `Instalação · ${localHost}` : "";
 
   if (!groups.length) {
     byId("group-list").innerHTML = `<p class="empty-state">Nenhum jogo cadastrado nesta instalação.</p>`;
@@ -138,8 +138,17 @@ function renderGroups(runtime, hostControl) {
     const accountsMarkup = groupAccounts.length
       ? groupAccounts.map((account) => renderAccount(account, group, sessionsById)).join("")
       : `<p class="empty-state">Adicione uma conta para este jogo.</p>`;
+    const gameKey = group.controlKey || "";
+    const executionHost = group.executionHost || hostControl?.gameHosts?.[gameKey] || hostControl?.activeHost || "ubuntu";
+    const hostButtons = ["ubuntu", "windows"].map((target) => {
+      const selected = target === executionHost;
+      const available = Boolean(gameKey && hostControl?.gameKeys?.ubuntu?.includes(gameKey)
+        && hostControl?.gameKeys?.windows?.includes(gameKey));
+      const disabled = !available || !hostControl?.connected || hostControl.phase !== "active" || selected;
+      return `<button type="button" data-game-host-target="${escapeHtml(gameKey)}" data-target-host="${target}" aria-pressed="${selected}" title="Executar ${escapeHtml(group.name)} no ${hostLabel(target)}"${disabled ? " disabled" : ""}>${hostLabel(target)}</button>`;
+    }).join("");
     return `<section class="game-group">
-      <div class="game-heading"><h3>${escapeHtml(group.name)}</h3><span>${running}/${groupAccounts.length} · ${escapeHtml(formatMemory(group.memoryMiB))}</span></div>
+      <div class="game-heading"><h3>${escapeHtml(group.name)}</h3><div class="game-heading-controls"><span>${running}/${groupAccounts.length} · ${escapeHtml(formatMemory(group.memoryMiB))}</span><div class="game-host-buttons" role="group" aria-label="Computador do jogo ${escapeHtml(group.name)}">${hostButtons}</div></div></div>
       <div class="account-list">${accountsMarkup}</div>
     </section>`;
   }).join("");
@@ -152,25 +161,36 @@ function renderHostControl(control) {
     summary.textContent = "Sem conexão com o estado compartilhado.";
     note.textContent = control?.error || "Nenhum computador pode iniciar contas sem confirmar o estado.";
   } else if (control.phase === "stopping" && control.transition) {
-    summary.textContent = `Parando as sessões no ${hostLabel(control.transition.fromHost)}…`;
+    summary.textContent = control.transition.gameKey && !control.transition.batchId
+      ? `Parando este jogo no ${hostLabel(control.transition.fromHost)}…`
+      : `Parando os jogos no ${hostLabel(control.transition.fromHost)}…`;
     note.textContent = control.hosts[control.transition.fromHost]
-      ? "O destino só abrirá contas após a confirmação de parada."
+      ? control.transition.batchId
+        ? "Os jogos serão abertos um por vez depois da confirmação de cada parada."
+        : "O destino só abrirá este jogo depois da confirmação de parada."
       : `Aguardando o ${hostLabel(control.transition.fromHost)} confirmar a parada; nenhuma troca automática será feita.`;
   } else if (control.phase === "starting" && control.transition) {
-    summary.textContent = `Computador selecionado: ${hostLabel(control.activeHost)}.`;
-    note.textContent = control.hosts[control.activeHost]
-      ? "As contas locais estão sendo abertas no computador selecionado."
-      : `Aguardando o Idle Francis no ${hostLabel(control.activeHost)} iniciar; nenhuma sessão está rodando.`;
+    summary.textContent = control.transition.gameKey && !control.transition.batchId
+      ? `Abrindo este jogo no ${hostLabel(control.transition.toHost)}…`
+      : `Abrindo os jogos no ${hostLabel(control.transition.toHost)}…`;
+    note.textContent = control.hosts[control.transition.toHost]
+      ? control.transition.batchId
+        ? "A lista continua após a confirmação desta abertura."
+        : "Este jogo está sendo aberto depois da parada na origem."
+      : `Aguardando o Idle Francis no ${hostLabel(control.transition.toHost)} conectar; nenhum jogo será iniciado antes disso.`;
   } else {
-    summary.textContent = `Ativo: ${hostLabel(control.activeHost)}.`;
-    note.textContent = control.hosts[control.activeHost]
-      ? "O computador ativo está conectado ao controle privado."
-      : `O ${hostLabel(control.activeHost)} não está conectado; nenhuma troca será forçada.`;
+    const allUbuntu = control.allGamesOnHost?.ubuntu ?? control.activeHost === "ubuntu";
+    const allWindows = control.allGamesOnHost?.windows ?? control.activeHost === "windows";
+    summary.textContent = allUbuntu || allWindows
+      ? `Todos os jogos estão no ${hostLabel(allWindows ? "windows" : "ubuntu")}.`
+      : "Os jogos estão distribuídos entre Windows e Ubuntu.";
+    note.textContent = "Escolha o computador em cada jogo para movê-lo sozinho. Os botões em Configurações movem todos.";
   }
   for (const button of document.querySelectorAll("[data-host-target]")) {
     const target = button.dataset.hostTarget;
-    button.disabled = !control?.connected || control.phase !== "active" || target === control.activeHost;
-    button.setAttribute("aria-pressed", String(target === control?.activeHost));
+    const selected = control?.allGamesOnHost?.[target] ?? target === control?.activeHost;
+    button.disabled = !control?.connected || control.phase !== "active" || selected;
+    button.setAttribute("aria-pressed", String(selected));
   }
 }
 
@@ -381,9 +401,10 @@ byId("notification-toggle").addEventListener("click", () => { void toggleMobileN
 
 byId("reload-all-accounts").addEventListener("click", async () => {
   if (!latestHostControl?.connected || latestHostControl.phase !== "active") return;
-  const message = latestHostControl.activeHost === "ubuntu"
+  const allGamesOnUbuntu = latestHostControl.allGamesOnHost?.ubuntu ?? latestHostControl.activeHost === "ubuntu";
+  const message = allGamesOnUbuntu
     ? "Recarregar todas as contas do Ubuntu? As páginas abertas serão atualizadas e as paradas serão abertas. Isso pode interromper ações ainda não salvas. O login feito no celular não é copiado para o Ubuntu."
-    : "Trocar o computador ativo para Ubuntu? As sessões abertas no Windows serão fechadas; o Ubuntu abrirá todas as contas. Isso pode interromper ações ainda não salvas. O login feito no celular não é copiado para o Ubuntu.";
+    : "Mover todos os jogos para Ubuntu? Cada jogo será fechado no computador atual antes de o Ubuntu abrir as contas locais. Isso pode interromper ações ainda não salvas. O login feito no celular não é copiado para o Ubuntu.";
   if (!window.confirm(message)) return;
   const button = byId("reload-all-accounts");
   button.disabled = true;
@@ -423,6 +444,39 @@ byId("reload-all-accounts").addEventListener("click", async () => {
   }
 });
 
+byId("group-list").addEventListener("click", (event) => {
+  const button = event.target instanceof Element ? event.target.closest("[data-game-host-target]") : null;
+  if (!button) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const gameKey = button.dataset.gameHostTarget;
+  const target = button.dataset.targetHost;
+  if (!gameKey || (target !== "windows" && target !== "ubuntu")) return;
+  const group = latestRuntime?.groups?.find((item) => item.controlKey === gameKey);
+  const source = group?.executionHost || latestHostControl?.gameHosts?.[gameKey] || latestHostControl?.activeHost;
+  if (!group || !source || source === target) return;
+  if (!window.confirm(`Mover ${group.name} de ${hostLabel(source)} para ${hostLabel(target)}? As contas desse jogo param na origem antes de abrir no destino. Os outros jogos continuam onde estão.`)) return;
+  void (async () => {
+    try {
+      const response = await fetch("/api/host-control/game", {
+        method: "POST",
+        cache: "no-store",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ gameKey, target }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Não foi possível mover este jogo.");
+      latestHostControl = payload;
+      renderHostControl(payload);
+      byId("error").textContent = "";
+      void refresh();
+    } catch (error) {
+      byId("error").textContent = error instanceof Error ? error.message : String(error);
+    }
+  })();
+});
+
 for (const button of document.querySelectorAll("[data-host-target]")) {
   button.addEventListener("click", async () => {
     const target = button.dataset.hostTarget;
@@ -432,8 +486,8 @@ for (const button of document.querySelectorAll("[data-host-target]")) {
       if (!response.ok) throw new Error("Não foi possível confirmar o computador ativo.");
       const snapshot = await response.json();
       const control = snapshot.hostControl;
-      if (!control?.connected || !control.activeHost || target === control.activeHost) return;
-      if (!window.confirm(`Trocar as sessões de ${hostLabel(control.activeHost)} para ${hostLabel(target)}? O computador atual fechará as páginas antes de o destino abrir as contas. Se o destino estiver offline, as sessões aguardarão.`)) return;
+      if (!control?.connected || !control.activeHost || control.allGamesOnHost?.[target]) return;
+      if (!window.confirm(`Mover todos os jogos para ${hostLabel(target)}? Cada jogo vai parar no computador de origem antes de abrir no destino. Os jogos sem cadastro correspondente no destino impedem a troca.`)) return;
       const result = await fetch("/api/host-control/switch", {
         method: "POST",
         cache: "no-store",

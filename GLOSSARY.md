@@ -44,13 +44,21 @@ _Evitar_: checkbox de Hunt (ao falar da escolha entre critérios)
 O computador onde uma sessão está rodando: Windows ou Ubuntu.
 _Evitar_: servidor (ao falar do computador Windows)
 
-**Computador ativo**:
-O computador de execução escolhido para manter as sessões do Idle Francis em execução naquele momento. A escolha vale para a instalação inteira; desativar um computador não significa sair das contas nem remover a configuração local.
-_Evitar_: computador de execução (quando se refere ao host atualmente escolhido)
+**Computador do jogo**:
+O computador de execução atribuído a um grupo de jogo. Jogos diferentes podem ficar em computadores diferentes; cada instalação mantém seus próprios grupos, contas, autenticação e armazenamento.
+_Evitar_: computador ativo (ao indicar onde um jogo específico roda)
 
-**Troca de computador**:
-Operação confirmada que primeiro encerra e confirma as sessões no computador atual e só então permite que o destino abra as contas locais. Se um computador ou a autoridade Ubuntu estiver indisponível, a troca fica pendente e não inicia sessões no destino.
+**Computador padrão**:
+O computador definido pela ação global, usado como padrão para jogos sem uma atribuição individual. A ação global move os jogos correspondentes para esse computador.
+_Evitar_: computador do jogo (quando se refere à configuração global)
+
+**Troca de computador do jogo**:
+Operação confirmada que encerra e confirma as contas daquele jogo na origem antes de o destino abrir as contas locais correspondentes. Se um computador ou a autoridade Ubuntu estiver indisponível, a troca fica pendente e não inicia o jogo no destino.
 _Evitar_: transferência de sessão (cookies e autenticação continuam locais)
+
+**Troca global de computador**:
+Operação que transfere os jogos correspondentes um por vez para o mesmo computador, confirmando a parada de cada jogo antes de iniciar suas contas no destino.
+_Evitar_: computador ativo (ao falar de atribuições individuais)
 
 **Configuração local**:
 Os ajustes e grupos de jogo pertencentes a uma instalação do Idle Francis. As configurações do Windows e do Ubuntu são independentes.

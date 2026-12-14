@@ -123,6 +123,13 @@
 #home-screen .home-group-delete:focus-visible { outline: 2px solid var(--gold-pixel); outline-offset: 2px; }
 #home-screen .home-group-edit:focus-visible { outline: 2px solid var(--gold-pixel); outline-offset: 2px; }
 
+#home-screen .home-game-host-switch { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; color: var(--text-muted); font-size: 9px; white-space: nowrap; }
+#home-screen .home-game-host-switch button { min-height: 32px; padding: 0 7px; border: 1px solid var(--border-wine); border-radius: 4px; color: var(--text-muted); background: #1D1020; font-size: 9px; }
+#home-screen .home-game-host-switch button[aria-pressed="true"] { border-color: var(--border-glow); color: var(--text-main); background: var(--wine-primary); }
+#home-screen .home-game-host-switch button:disabled { cursor: default; opacity: .7; }
+#home-screen .home-game-host-switch button:not(:disabled):hover { border-color: var(--gold-pixel); }
+#home-screen .home-game-host-switch button:focus-visible { outline: 2px solid var(--gold-pixel); outline-offset: 2px; }
+
 #home-screen .home-group-delete {
   display: grid;
   width: 36px;

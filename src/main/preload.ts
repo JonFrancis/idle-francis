@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld("idleFrancis", {
   getRuntimeSnapshot: () => ipcRenderer.invoke("runtime:snapshot"),
   getHostControlSnapshot: () => ipcRenderer.invoke("host-control:snapshot"),
   requestHostSwitch: (target: "windows" | "ubuntu") => ipcRenderer.invoke("host-control:switch", target),
+  requestGameHostSwitch: (groupId: string, target: "windows" | "ubuntu") => ipcRenderer.invoke("host-control:game-switch", groupId, target),
   getLibrarySnapshot: () => ipcRenderer.invoke("library:snapshot"),
   getExtensionsSnapshot: () => ipcRenderer.invoke("extensions:snapshot"),
   setGroupExtensions: (groupId: string, extensionIds: string[]) =>
