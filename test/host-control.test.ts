@@ -31,6 +31,41 @@ function actions(calls: string[]): HostControlActions {
   };
 }
 
+test("the Hunt criterion is persisted on Ubuntu and propagated to Windows on polling", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "idle-francis-global-hunt-"));
+  const path = join(directory, "host-control.json");
+  const applied: string[] = [];
+  const coordinator = new UbuntuHostControlCoordinator(
+    new HostControlFileStore(path), actions([]), Date.now, () => [], (mode) => applied.push(mode), () => "outland",
+  );
+  let windowsMode = "";
+  const transport: HostControlTransport = {
+    async poll() { return coordinator.pollWindows([]); },
+    async setPokeIdleAutoHuntMode(mode) { return coordinator.setPokeIdleAutoHuntMode(mode); },
+    async requestSwitch(target) { return coordinator.requestSwitch(target); },
+    async acknowledgeStopped(id) { return coordinator.acknowledgeStopped("windows", id); },
+    async acknowledgeStarted(id) { return coordinator.acknowledgeStarted("windows", id); },
+  };
+  const windows = new WindowsHostControlAgent(transport, actions([]), false, 2_000, Date.now,
+    () => [], (mode) => { windowsMode = mode; });
+  try {
+    await coordinator.initialize(false);
+    await windows.synchronize();
+    assert.equal(windowsMode, "outland");
+    await windows.setPokeIdleAutoHuntMode("gold");
+    assert.equal(applied.at(-1), "gold");
+    assert.equal(windowsMode, "gold");
+    await coordinator.setPokeIdleAutoHuntMode("manual");
+    await windows.synchronize();
+    assert.equal(windowsMode, "manual");
+    assert.equal((await new HostControlFileStore(path).load()).pokeIdleAutoHuntMode, "manual");
+  } finally {
+    windows.stop();
+    coordinator.stop();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("host control persists a two-step handoff and rejects stale acknowledgements", async () => {
   const directory = await mkdtemp(join(tmpdir(), "idle-francis-host-control-"));
   try {

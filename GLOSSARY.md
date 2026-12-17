@@ -34,9 +34,12 @@ No Grand Line IdleVerse, a integração mantém grupos e sessões isoladas e, co
 Uma ação dentro de um jogo executada pelo Idle Francis para uma conta de jogo. Cada automação precisa ser estudada para o jogo correspondente e define as contas, o gatilho e o controle próprios; uma integração não implica autorização para executar ações.
 _Evitar_: modo econômico (quando se trata de uma ação no jogo), integração (quando se trata de automação)
 
-**Critério da troca automática de Hunt**:
-A preferência de uma conta PokéIdle que define se a Hunt fica manual ou se o jogo troca para a Hunt liberada de maior XP, para a de maior XP em Outland ou para a de maior ouro por hora.
+**Critério global da troca automática de Hunt**:
+A preferência compartilhada entre Windows e Ubuntu que define se as contas PokéIdle ficam manuais ou trocam para a Hunt liberada de maior XP, para a de maior XP em Outland ou para a de maior ouro por hora.
 _Evitar_: checkbox de Hunt (ao falar da escolha entre critérios)
+
+**Verificação diária de Hunt**:
+A abertura temporária das sessões dos jogos atribuídos a cada computador às 18h de São Paulo, para permitir que a automação reavalie a Hunt com os dados atualizados do jogo.
 
 ## Execução das sessões
 

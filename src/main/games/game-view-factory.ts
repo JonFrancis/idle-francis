@@ -174,7 +174,7 @@ export function createGameViewFactory(
       let pokeIdleAutoHuntMode: PokeIdleAutoHuntMode = "xp";
       let pokeIdleHuntAutomationInjected = false;
       const applyPokeIdleMode = () => {
-        if (!isAlive() || !pokeIdleBackgroundModeEnabled || !isPokeIdleUrl(contents.getURL()) || !isPokeIdleMode(gameMode)) return;
+        if (!isAlive() || (!pokeIdleBackgroundModeEnabled && gameMode !== "scene") || !isPokeIdleUrl(contents.getURL()) || !isPokeIdleMode(gameMode)) return;
         const flags = POKEIDLE_MODE_FLAGS[gameMode as keyof typeof POKEIDLE_MODE_FLAGS];
         void contents.executeJavaScript(`(() => {
           const wanted = ${JSON.stringify(flags)};
@@ -184,7 +184,7 @@ export function createGameViewFactory(
           }
           return changed;
         })()`).then((changed) => {
-          if (!changed || !pokeIdleBackgroundModeEnabled || pokeIdleModeReloadPending || !isAlive()) return;
+          if (!changed || (!pokeIdleBackgroundModeEnabled && gameMode !== "scene") || pokeIdleModeReloadPending || !isAlive()) return;
           // One reload applies the stored flags. Do not enter a reload loop if the game rewrites them on load.
           pokeIdleModeReloadPending = true;
           contents.reload();
@@ -309,9 +309,10 @@ export function createGameViewFactory(
         setGameMode: (mode) => {
           if (!isAlive()) return;
           if (isPokeIdleUrl(url) && isPokeIdleMode(mode)) {
+            if (gameMode === mode) return;
             // The manager sends a mode only after this session leaves the foreground.
             gameMode = mode;
-            if (pokeIdleBackgroundModeEnabled) applyPokeIdleMode();
+            if (pokeIdleBackgroundModeEnabled || mode === "scene") applyPokeIdleMode();
             return;
           }
           if (isGrandLine && mode === "light") applyGrandLineLightMode(true);

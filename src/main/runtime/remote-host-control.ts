@@ -1,3 +1,4 @@
+import { isPokeIdleAutoHuntMode, type PokeIdleAutoHuntMode } from "../games/game-library.js";
 import type { HostKind } from "./runtime-coordinator.js";
 import { isGameControlKey, isHostKind, type HostControlStatus, type HostControlTransport } from "./host-control.js";
 
@@ -20,6 +21,10 @@ export class HttpHostControlClient implements HostControlTransport {
 
   poll(gameKeys: readonly string[] = []): Promise<HostControlStatus> {
     return this.#request("/api/host-control/poll", "POST", { host: "windows", gameKeys });
+  }
+
+  setPokeIdleAutoHuntMode(mode: PokeIdleAutoHuntMode): Promise<HostControlStatus> {
+    return this.#request("/api/host-control/hunt", "POST", { mode });
   }
 
   setGamePower(gameKey: string, enabled: boolean): Promise<HostControlStatus> {
@@ -73,6 +78,15 @@ export class HttpHostControlClient implements HostControlTransport {
 function isHostControlStatus(value: unknown): value is HostControlStatus {
   if (typeof value !== "object" || value === null) return false;
   const candidate = value as Record<string, unknown>;
+  if (candidate.gamePower !== undefined) {
+    if (typeof candidate.gamePower !== "object" || candidate.gamePower === null || Array.isArray(candidate.gamePower)) return false;
+    for (const [key, value] of Object.entries(candidate.gamePower)) {
+      if (!isGameControlKey(key) || typeof value !== "object" || value === null) return false;
+      const command = value as Record<string, unknown>;
+      if (typeof command.enabled !== "boolean" || typeof command.pending !== "boolean" || typeof command.id !== "string" || !command.id) return false;
+    }
+  }
+  if (candidate.pokeIdleAutoHuntMode !== undefined && !isPokeIdleAutoHuntMode(candidate.pokeIdleAutoHuntMode)) return false;
   if (typeof candidate.connected !== "boolean"
     || (candidate.activeHost !== null && candidate.activeHost !== "windows" && candidate.activeHost !== "ubuntu")
     || !["active", "stopping", "starting", "unknown"].includes(String(candidate.phase))

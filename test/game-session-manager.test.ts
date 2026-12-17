@@ -135,14 +135,35 @@ test("the chosen PokéIdle Hunt criterion reaches a running account session", ()
     },
   });
 
+  sessions.setPokeIdleAutoHuntMode("outland");
   sessions.start(
     "pokeidle-group",
     { id: "pokeidle-account", name: "Outland", autoHuntMode: "outland" },
     "https://pokeidle.io/",
   );
-  sessions.setPokeIdleAutoHuntMode("pokeidle-account", "manual");
+  sessions.setPokeIdleAutoHuntMode("manual");
 
   assert.deepEqual(modes, ["outland", "manual"]);
+  sessions.dispose();
+});
+
+test("daily checks temporarily run background PokéIdle sessions in scene mode", () => {
+  const state = { throttled: true, mode: "", focused: false };
+  const sessions = new GameSessionManager({
+    create() {
+      return {
+        show() {}, hide() {}, focus() { state.focused = true; }, close() {},
+        setBackgroundThrottling(value) { state.throttled = value; },
+        setBounds() {}, setGameMode(value) { state.mode = value; },
+      };
+    },
+  });
+  sessions.setBackgrounded(true);
+  sessions.setHuntCheckActive("account", true);
+  sessions.start("group", { id: "account", name: "Account" }, "https://pokeidle.io/");
+  assert.deepEqual(state, { throttled: false, mode: "scene", focused: false });
+  sessions.setHuntCheckActive("account", false);
+  assert.deepEqual(state, { throttled: true, mode: "ultra", focused: false });
   sessions.dispose();
 });
 

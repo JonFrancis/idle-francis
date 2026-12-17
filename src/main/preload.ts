@@ -3,6 +3,7 @@ import { contextBridge, ipcRenderer } from "electron";
 contextBridge.exposeInMainWorld("idleFrancis", {
   getRuntimeSnapshot: () => ipcRenderer.invoke("runtime:snapshot"),
   getHostControlSnapshot: () => ipcRenderer.invoke("host-control:snapshot"),
+  setGlobalPokeIdleHuntMode: (mode: string) => ipcRenderer.invoke("hunt:set-global", mode),
   requestHostSwitch: (target: "windows" | "ubuntu") => ipcRenderer.invoke("host-control:switch", target),
   setGamePower: (groupId: string, enabled: boolean) => ipcRenderer.invoke("host-control:game-power", groupId, enabled),
   requestGameHostSwitch: (groupId: string, target: "windows" | "ubuntu") => ipcRenderer.invoke("host-control:game-switch", groupId, target),

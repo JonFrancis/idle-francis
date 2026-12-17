@@ -661,6 +661,9 @@ async function refresh() {
 }
 
 function renderSettings() {
+  const huntMode = byId("global-hunt-mode");
+  huntMode.disabled = !hostControlStatus?.connected || !hostControlStatus?.pokeIdleAutoHuntMode;
+  if (hostControlStatus?.pokeIdleAutoHuntMode) huntMode.value = hostControlStatus.pokeIdleAutoHuntMode;
   for (const tabButton of document.querySelectorAll("[data-settings-tab]")) {
     const selected = tabButton.dataset.settingsTab === settingsTab;
     tabButton.setAttribute("aria-pressed", String(selected));
@@ -1008,6 +1011,11 @@ for (const [id, key] of [["launch-at-startup", "launchAtSystemStartup"], ["resto
     }
   }));
 }
+byId("global-hunt-mode").addEventListener("change", () => runAction(async () => {
+  await window.idleFrancis.setGlobalPokeIdleHuntMode(byId("global-hunt-mode").value);
+  await refresh();
+}));
+
 byId("economy-toggle").addEventListener("click", () => runAction(async () => {
   const enabled = !globalEconomy;
   await window.idleFrancis.setGlobalEconomy(enabled);

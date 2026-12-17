@@ -49,6 +49,8 @@ export class GameSessionManager {
   readonly #valorIdleStatuses = new Map<string, "login-required">();
   readonly #summaryObservedAt = new Map<string, number>();
   #selectedGroupId: string | null = null;
+  readonly #huntCheckAccounts = new Set<string>();
+  #pokeIdleAutoHuntMode: PokeIdleAutoHuntMode = "xp";
   #globalEconomy = true;
   #backgrounded = false;
   #occluded = false;
@@ -63,7 +65,7 @@ export class GameSessionManager {
     if (this.#disposed) throw new Error("O aplicativo está sendo encerrado.");
     const existing = this.#windows.get(account.id);
     if (existing) {
-      if (existing.isPokeIdle) existing.handle.setPokeIdleAutoHuntMode?.(account.autoHuntMode ?? "xp");
+      if (existing.isPokeIdle) existing.handle.setPokeIdleAutoHuntMode?.(this.#pokeIdleAutoHuntMode);
       existing.handle.setGrandLineAutoEnter?.(account.autoGrandLineEnter === true);
       this.#focusedByGroup.set(groupId, account.id);
       this.#selectedGroupId = groupId;
@@ -105,16 +107,18 @@ export class GameSessionManager {
       isValorIdle: integrationId === "valor-idle",
       handle: window,
     });
-    if (integrationId === "pokeidle") window.setPokeIdleAutoHuntMode?.(account.autoHuntMode ?? "xp");
+    if (integrationId === "pokeidle") window.setPokeIdleAutoHuntMode?.(this.#pokeIdleAutoHuntMode);
     if (integrationId === "grand-line-idleverse") window.setGrandLineAutoEnter?.(account.autoGrandLineEnter === true);
     const defaultBackgroundMode = integrationId === "grand-line-idleverse"
       ? "light"
       : account.backgroundMode ?? "ultra";
     this.#backgroundModes.set(account.id, defaultBackgroundMode);
-    this.#focusedByGroup.set(groupId, account.id);
-    this.#selectedGroupId = groupId;
+    if (!this.#huntCheckAccounts.has(account.id)) {
+      this.#focusedByGroup.set(groupId, account.id);
+      this.#selectedGroupId = groupId;
+    }
     this.#applyVisibility();
-    window.focus();
+    if (!this.#huntCheckAccounts.has(account.id)) window.focus();
     return { accountId: account.id, groupId, status: "running" };
   }
 
@@ -141,6 +145,7 @@ export class GameSessionManager {
   dispose(): void {
     if (this.#disposed) return;
     this.#disposed = true;
+    this.#huntCheckAccounts.clear();
     const entries = [...this.#windows.values()];
     // Remove every session before closing any view, so destroyed callbacks cannot select a fallback.
     this.#windows.clear();
@@ -270,9 +275,18 @@ export class GameSessionManager {
     this.#applyVisibility();
   }
 
-  setPokeIdleAutoHuntMode(accountId: string, mode: PokeIdleAutoHuntMode): void {
-    const entry = this.#windows.get(accountId);
-    if (entry?.isPokeIdle) entry.handle.setPokeIdleAutoHuntMode?.(mode);
+  setPokeIdleAutoHuntMode(mode: PokeIdleAutoHuntMode): void {
+    if (this.#pokeIdleAutoHuntMode === mode) return;
+    this.#pokeIdleAutoHuntMode = mode;
+    for (const entry of this.#windows.values()) {
+      if (entry.isPokeIdle) entry.handle.setPokeIdleAutoHuntMode?.(mode);
+    }
+  }
+
+  setHuntCheckActive(accountId: string, active: boolean): void {
+    if (active) this.#huntCheckAccounts.add(accountId);
+    else this.#huntCheckAccounts.delete(accountId);
+    this.#applyVisibility();
   }
 
   updateBounds(bounds: GameViewBounds): void {
@@ -307,9 +321,12 @@ export class GameSessionManager {
     const focusedAccount = this.#selectedGroupId ? this.#focusedByGroup.get(this.#selectedGroupId) : undefined;
     for (const [accountId, entry] of this.#windows) {
       const visible = !this.#backgrounded && !this.#occluded && accountId === focusedAccount;
-      entry.handle.setBackgroundThrottling(this.#globalEconomy && !visible);
+      const checking = this.#huntCheckAccounts.has(accountId);
+      entry.handle.setBackgroundThrottling(this.#globalEconomy && !visible && !checking);
+      // Scene mode lets the game update while the daily check is running.
+      if (checking && entry.isPokeIdle) entry.handle.setGameMode("scene");
       // Game modes are applied only while a session is outside the foreground.
-      if (this.#globalEconomy && !visible) {
+      if (this.#globalEconomy && !visible && !checking) {
         entry.handle.setGameMode(this.#backgroundModes.get(accountId) ?? "ultra");
       }
       if (visible) entry.handle.show();

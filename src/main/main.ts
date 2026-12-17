@@ -8,7 +8,7 @@ import { hostLabel, identifyHost } from "./host-kind.js";
 import { bindGameViewLifetime, createGameViewFactory } from "./games/game-view-factory.js";
 import { gameControlKey } from "./games/game-control-key.js";
 import { GRAND_LINE_TOKEN_CHANNEL, GrandLineSessionVault } from "./games/grand-line-session-vault.js";
-import { GameLibrary, isPokeIdleAutoHuntMode } from "./games/game-library.js";
+import { GameLibrary, isPokeIdleAutoHuntMode, type PokeIdleAutoHuntMode } from "./games/game-library.js";
 import { GameExtensionManager, type ExtensionSessionLike } from "./games/game-extension-manager.js";
 import { POKEIDLE_EXTENSIONS, ROTOM_SNIPER_EXTENSION_ID } from "./games/extension-catalog.js";
 import { GameSessionManager, partitionForAccount, type GameViewBounds } from "./games/game-session-manager.js";
@@ -26,6 +26,7 @@ import { MobileGameNotificationMonitor, type MobileNotificationAccount } from ".
 import { IdleterinoChannels } from "./channels/idleterino-adapter.js";
 import { sumWorkingSetMiB } from "./process-memory.js";
 import { nextPokeIdlePassRun } from "./games/pokeidle-pass-schedule.js";
+import { DailyGameCheck } from "./runtime/daily-game-check.js";
 
 const host = identifyHost();
 let runtime: RuntimeCoordinator;
@@ -48,6 +49,8 @@ const rotomCockpitWindows = new Map<string, BrowserWindow>();
 let isQuitting = false;
 let showWindowWhenReady = false;
 let pokeIdlePassTimer: ReturnType<typeof setTimeout> | undefined;
+let dailyGameCheck: DailyGameCheck | undefined;
+const checkedAccounts = new Map<string, { opened: boolean; timer: ReturnType<typeof setTimeout> | undefined }>();
 const backgroundLaunch = process.env.IDLE_FRANCIS_BACKGROUND === "1" || process.argv.includes("--background");
 const execFileAsync = promisify(execFile);
 const originalUserAgent = app.userAgentFallback;
@@ -89,6 +92,15 @@ function canStartGameSessions(gameKey?: string): boolean {
   return host === "ubuntu"
     ? ubuntuHostControl?.canStartSessions(host, gameKey) === true
     : windowsHostControl?.canStartSessions(gameKey) === true;
+}
+
+async function setGlobalPokeIdleHuntMode(mode: PokeIdleAutoHuntMode): Promise<PokeIdleAutoHuntMode> {
+  const control = host === "ubuntu" ? ubuntuHostControl : windowsHostControl;
+  if (!control) throw new Error("O controle compartilhado de Hunt está indisponível.");
+  const status = await control.setPokeIdleAutoHuntMode(mode);
+  if (!status.pokeIdleAutoHuntMode) throw new Error("O Ubuntu ainda não oferece o controle global de Hunt.");
+  gameSessions.setPokeIdleAutoHuntMode(status.pokeIdleAutoHuntMode);
+  return status.pokeIdleAutoHuntMode;
 }
 
 function mobilePanelSnapshot() {
@@ -189,6 +201,43 @@ async function runPokeIdlePassAutomation(): Promise<void> {
   }
 }
 
+function finishAccountCheck(accountId: string): void {
+  const check = checkedAccounts.get(accountId);
+  if (!check) return;
+  if (check.timer) clearTimeout(check.timer);
+  checkedAccounts.delete(accountId);
+  gameSessions.setHuntCheckActive(accountId, false);
+}
+
+async function runDailyGameCheck(): Promise<void> {
+  const accounts = library.snapshot()
+    .filter((group) => canStartGameSessions(gameControlKey(group)))
+    .flatMap((group) => group.accounts.map((account) => ({ group, account })));
+  await Promise.all(accounts.map(async ({ group, account }) => {
+    if (checkedAccounts.has(account.id) || !canStartGameSessions(gameControlKey(group))) return;
+    const status = runtime.snapshot().sessions.find((session) => session.id === account.id)?.status;
+    const check = { opened: status !== "running" && status !== "starting", timer: undefined as ReturnType<typeof setTimeout> | undefined };
+    checkedAccounts.set(account.id, check);
+    gameSessions.setHuntCheckActive(account.id, true);
+    try {
+      if (check.opened) await runtime.startSession(account.id);
+      if (checkedAccounts.get(account.id) !== check) return;
+      check.timer = setTimeout(() => {
+        if (checkedAccounts.get(account.id) !== check) return;
+        const close = check.opened;
+        finishAccountCheck(account.id);
+        if (close) void runtime.stopSession(account.id).catch(console.error);
+      }, 5 * 60_000);
+      check.timer.unref?.();
+    } catch (error) {
+      console.error(`Falha na verificação diária de ${group.name} · ${account.name}:`, error);
+      if (checkedAccounts.get(account.id) !== check) return;
+      finishAccountCheck(account.id);
+      if (check.opened) await runtime.stopSession(account.id).catch(console.error);
+    }
+  }));
+}
+
 function gameHostActions(): HostControlActions {
   return {
     async stopAllGameSessions() {
@@ -208,6 +257,7 @@ function gameHostActions(): HostControlActions {
       const groups = library.snapshot().filter((group) => gameControlKey(group) === controlKey);
       if (groups.length === 0) throw new Error("Este jogo não está cadastrado neste computador.");
       const accountIds = groups.flatMap((group) => group.accounts.map((account) => account.id));
+      for (const id of accountIds) finishAccountCheck(id);
       const results = await Promise.allSettled(accountIds.map((id) => runtime.stopSession(id)));
       const failed = results.flatMap((result, index) => result.status === "rejected" ? [accountIds[index]] : []);
       const stillActive = accountIds.filter((id) => runtime.snapshot().sessions.find((session) => session.id === id)?.status !== "stopped");
@@ -670,9 +720,11 @@ ipcMain.handle("account:set-pokeidle-hunt-mode", async (_event, groupId: unknown
   if (group.id !== groupId || getGameIntegration(group.url)?.id !== "pokeidle") {
     throw new Error("A troca automática de Hunt só está disponível em contas PokéIdle.");
   }
-  const updated = await library.setPokeIdleAutoHuntMode(groupId, accountId, mode);
-  gameSessions.setPokeIdleAutoHuntMode(accountId, mode);
-  return updated;
+  return setGlobalPokeIdleHuntMode(mode);
+});
+ipcMain.handle("hunt:set-global", (_event, mode: unknown) => {
+  if (!isPokeIdleAutoHuntMode(mode)) throw new Error("Critério de Hunt inválido.");
+  return setGlobalPokeIdleHuntMode(mode);
 });
 ipcMain.handle("account:delete", async (_event, groupId: string, accountId: string) => {
   const { group } = findGameAccount(accountId);
@@ -694,6 +746,8 @@ ipcMain.handle("account:start", (_event, groupId: string, accountId: string) => 
       : "Sem conexão com o controle privado do Ubuntu; as contas não serão abertas.");
   }
   if (gameSessions.status(accountId) === "running") gameSessions.start(group.id, account, group.url);
+  const check = checkedAccounts.get(accountId);
+  if (check) check.opened = false;
   return runtime.startSession(accountId);
 });
 
@@ -794,6 +848,7 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
       }
     },
     async stop(session) {
+      finishAccountCheck(session.id);
       await gameSessions.stop(session.id);
     },
   });
@@ -819,10 +874,18 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
       hostActions,
       Date.now,
       () => library.snapshot().map(gameControlKey),
+      (mode) => gameSessions.setPokeIdleAutoHuntMode(mode),
+      () => {
+        const modes = new Set(library.snapshot()
+          .filter((group) => getGameIntegration(group.url)?.id === "pokeidle")
+          .flatMap((group) => group.accounts.map((account) => account.autoHuntMode ?? "xp")));
+        return modes.size === 1 ? [...modes][0]! : "xp";
+      },
     );
   } else {
     windowsHostControl = new WindowsHostControlAgent(new HttpHostControlClient(), hostActions, appPreferences.restoreGameSessions,
-      2_000, Date.now, () => library.snapshot().map(gameControlKey));
+      2_000, Date.now, () => library.snapshot().map(gameControlKey),
+      (mode) => gameSessions.setPokeIdleAutoHuntMode(mode));
   }
   await mainWindow.loadFile(join(app.getAppPath(), "src", "renderer", "index.html"));
   if (showWindowWhenReady) {
@@ -870,6 +933,15 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
     void windowsHostControl!.start();
   }
   schedulePokeIdlePassAutomation();
+  dailyGameCheck = new DailyGameCheck(
+    join(userData, "daily-game-check.txt"),
+    () => {
+      const status = currentHostControlStatus();
+      return status.connected && status.phase === "active" && status.pokeIdleAutoHuntMode !== undefined;
+    },
+    runDailyGameCheck,
+  );
+  void dailyGameCheck.start().catch((error) => console.error("Falha ao iniciar a verificação diária:", error));
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       mainWindow = createWindow();
@@ -892,6 +964,9 @@ appEvents.on("session-end", () => {
 
 app.on("before-quit", () => {
   isQuitting = true;
+  dailyGameCheck?.stop();
+  for (const check of checkedAccounts.values()) if (check.timer) clearTimeout(check.timer);
+  checkedAccounts.clear();
   if (pokeIdlePassTimer) clearTimeout(pokeIdlePassTimer);
   pokeIdlePassTimer = undefined;
   if (mobileNotificationTimer) clearInterval(mobileNotificationTimer);

@@ -11,16 +11,8 @@ export function pokeIdleHuntAutomationScript(mode: PokeIdleAutoHuntMode): string
     const isMode = (value) => validModes.has(value);
     const previous = window[key];
     previous?.dispose?.();
-    let storedMode = null;
-    let legacyEnabled = null;
-    try {
-      storedMode = window.localStorage.getItem(preferenceKey);
-      if (!storedMode) legacyEnabled = window.localStorage.getItem(legacyPreferenceKey);
-    } catch { /* use the account default */ }
-    const initialMode = isMode(storedMode) ? storedMode
-      : legacyEnabled === "false" ? "manual"
-        : legacyEnabled === "true" ? "xp"
-          : __IDLE_FRANCIS_DEFAULT_HUNT_MODE__;
+    // The shared coordinator owns the criterion. Browser storage must never override it.
+    const initialMode = __IDLE_FRANCIS_DEFAULT_HUNT_MODE__;
     const state = {
       mode: initialMode,
       subscriptions: [],
@@ -246,6 +238,7 @@ export function pokeIdleHuntAutomationScript(mode: PokeIdleAutoHuntMode): string
     };
     const persistMode = (mode) => {
       if (!isMode(mode)) return;
+      const previousMode = state.mode;
       state.mode = mode;
       try {
         window.localStorage.setItem(preferenceKey, mode);
@@ -263,6 +256,12 @@ export function pokeIdleHuntAutomationScript(mode: PokeIdleAutoHuntMode): string
       if (typeof bridge?.setMode === "function") {
         Promise.resolve(bridge.setMode(mode)).catch((error) => {
           state.lastError = String(error?.message ?? error);
+          if (state.disposed || state.mode !== mode) return;
+          state.mode = previousMode;
+          updateModeSelector();
+          stopAutomation();
+          state.lastFingerprint = "";
+          if (isAutomatic()) { state.setupAttempts = 0; bind(); }
         });
       }
     };
