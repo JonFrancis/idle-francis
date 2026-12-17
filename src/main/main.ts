@@ -25,7 +25,6 @@ import { restoreGameSessions } from "./runtime/restore-game-sessions.js";
 import { startUbuntuPanel, type MobileAccountReloadResult } from "./remote/ubuntu-panel.js";
 import { MobilePushService } from "./remote/mobile-push.js";
 import { MobileGameNotificationMonitor, type MobileNotificationAccount } from "./remote/mobile-game-notifications.js";
-import { IdleterinoChannels } from "./channels/idleterino-adapter.js";
 import { sumWorkingSetMiB } from "./process-memory.js";
 import { nextPokeIdlePassRun } from "./games/pokeidle-pass-schedule.js";
 import { DailyGameCheck } from "./runtime/daily-game-check.js";
@@ -44,7 +43,6 @@ let mobilePush: MobilePushService | undefined;
 let mobileGameNotificationMonitor: MobileGameNotificationMonitor | undefined;
 let mobileNotificationTimer: ReturnType<typeof setInterval> | undefined;
 let grandLineSessionVault: GrandLineSessionVault | undefined;
-let channels: IdleterinoChannels | undefined;
 let ubuntuHostControl: UbuntuHostControlCoordinator | undefined;
 let windowsHostControl: WindowsHostControlAgent | undefined;
 const rotomCockpitWindows = new Map<string, BrowserWindow>();
@@ -55,10 +53,6 @@ let dailyGameCheck: DailyGameCheck | undefined;
 const checkedAccounts = new Map<string, { opened: boolean; timer: ReturnType<typeof setTimeout> | undefined }>();
 const backgroundLaunch = process.env.IDLE_FRANCIS_BACKGROUND === "1" || process.argv.includes("--background");
 const execFileAsync = promisify(execFile);
-const originalUserAgent = app.userAgentFallback;
-app.userAgentFallback = originalUserAgent.replace(/ (Electron|idle-francis|IdleFrancis)\/\S+/g, "");
-app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
-app.commandLine.appendSwitch("disable-background-media-suspend");
 if (process.platform === "linux") app.commandLine.appendSwitch("password-store", "gnome-libsecret");
 app.setName("Idle Francis");
 if (process.env.IDLE_FRANCIS_DATA_DIR) app.setPath("userData", resolve(process.env.IDLE_FRANCIS_DATA_DIR));
@@ -640,7 +634,6 @@ ipcMain.handle("extensions:open-rotom-cockpit", async (_event, groupId: unknown)
   }
 });
 ipcMain.handle("preferences:snapshot", () => preferences.snapshot());
-ipcMain.handle("channels:open", () => channels?.open());
 ipcMain.handle("integration:for-url", (_event, url: string) => getGameIntegration(url) ?? null);
 ipcMain.handle("preferences:update", async (_event, changes: { launchAtSystemStartup?: boolean; restoreGameSessions?: boolean }) => {
   if (!changes || typeof changes !== "object"
@@ -839,12 +832,6 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
     } else console.warn("Grand Line session restoration is unavailable because secure storage is not ready.");
   }
   createWindowsTray();
-  channels = new IdleterinoChannels(originalUserAgent, () => preferences.snapshot().launchAtSystemStartup, () => {
-    const states = channels?.summary().states ?? {};
-    const active = Object.entries(states).filter(([, state]) => (state as { farming?: boolean }).farming).length;
-    tray?.setToolTip(`Idle Francis — ${active} conta(s) de canal acompanhadas`);
-  });
-  await channels.initialize();
   mainWindow = createWindow();
   gameSessions = new GameSessionManager(
     createGameViewFactory(mainWindow, gameViewBounds, grandLineSessionVault, gameExtensions,
@@ -990,7 +977,6 @@ app.on("before-quit", () => {
   gameSessions?.dispose();
   ubuntuHostControl?.stop();
   windowsHostControl?.stop();
-  channels?.dispose();
   void ubuntuPanel?.close().catch(() => {});
 });
 

@@ -6,7 +6,7 @@ Aplicativo pessoal para Windows e Ubuntu que reúne jogos de navegador em uma ú
 
 O objetivo é facilitar o uso diário de vários jogos idle, com mais espaço para jogar, controle do consumo e acesso remoto a uma instalação Ubuntu que pode ficar ligada sem monitor.
 
-> 🚧 **Em desenvolvimento — MVP.** O aplicativo já roda no Windows e no Ubuntu. A integração técnica de Twitch e Kick foi implantada; login, pontos e recompensas ainda precisam de validação nas contas reais.
+> 🚧 **Em desenvolvimento — MVP.** O aplicativo já roda no Windows e no Ubuntu. A integração Twitch/Kick foi removida do Idle Francis.
 
 ## O que ele faz
 
@@ -18,7 +18,7 @@ O objetivo é facilitar o uso diário de vários jogos idle, com mais espaço pa
 - **Restauração global opcional:** reabra todas as contas ao iniciar ou mantenha todas fechadas.
 - **Painel privado do Ubuntu:** acompanhe o estado das contas e abra a interface remota pelo navegador usando Tailscale.
 - **Consulta pelo celular:** veja se as sessões do Ubuntu estão rodando, sem controles completos de jogo.
-- **Twitch e Kick:** o botão lateral abre os controles de canais, com contas separadas, reprodução econômica, rodízio e opções de recompensa.
+
 
 O app tem integrações para **PokéIdle** e **Grand Line IdleVerse**, além do cadastro de outros jogos por URL. As integrações respeitam os limites locais conhecidos; os limites de contas usados em outros aplicativos e computadores continuam sendo responsabilidade de quem joga. Consulte as [pesquisas dos jogos](docs/research/).
 
@@ -87,8 +87,8 @@ Consulte o [guia de preparação, implantação e operação](docs/UBUNTU.md). O
 ```text
 src/main/       Processo principal, integrações, sessões e painel HTTP
 src/renderer/  Interface desktop
-src/channels/  Controles de Twitch e Kick
-src/vendor/    Módulos do Idleterino e licença MIT
+
+
 src/panel/     Interface web do painel Ubuntu
 scripts/       Empacotamento, implantação e verificações do Electron
 test/          Testes automatizados
@@ -102,7 +102,7 @@ docs/          Especificação, decisões, pesquisas e validações
 - Adicionar exportação/importação da estrutura de jogos e contas, mantendo os logins locais.
 - Desenvolver automações por jogo dentro do Idle Francis; acompanhe a issue [#19](https://github.com/JonFrancis/idle-francis/issues/19).
 
-Twitch e Kick fazem parte do MVP; o proprietário aceitou o mínimo de uso real e as issues #7 e #8 foram concluídas. A validação geral do MVP continua na #11. Veja o [roadmap](docs/ROADMAP.md) e acompanhe as tarefas nas [GitHub Issues](https://github.com/JonFrancis/idle-francis/issues).
+A integração Twitch/Kick foi removida do produto conforme a issue #37. Veja o [roadmap](docs/ROADMAP.md) e acompanhe as tarefas nas [GitHub Issues](https://github.com/JonFrancis/idle-francis/issues).
 
 ## Documentação
 

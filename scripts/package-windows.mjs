@@ -19,8 +19,6 @@ try {
   await cp(join(projectRoot, "src", "renderer"), join(stagingPath, "src", "renderer"), { recursive: true });
   await cp(join(projectRoot, "src", "assets"), join(stagingPath, "src", "assets"), { recursive: true });
   await cp(join(projectRoot, "src", "panel"), join(stagingPath, "src", "panel"), { recursive: true });
-  await cp(join(projectRoot, "src", "channels"), join(stagingPath, "src", "channels"), { recursive: true });
-  await cp(join(projectRoot, "src", "vendor"), join(stagingPath, "src", "vendor"), { recursive: true });
   // Install the full locked production dependency tree, including transitive
   // dependencies used by the main process on either host.
   await cp(join(projectRoot, "package.json"), join(stagingPath, "package.json"));

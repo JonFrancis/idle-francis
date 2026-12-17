@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Aplicativo pessoal para Windows e Ubuntu que organiza jogos idle em grupos, mantém contas isoladas em execução e oferece um modo econômico para sessões em segundo plano. O MVP inclui jogos, controle remoto do Ubuntu e integrações de Twitch e Kick conforme a experiência atual do Idleterino aprovada pelo proprietário.
+Aplicativo pessoal para Windows e Ubuntu que organiza jogos idle em grupos, mantém contas isoladas em execução e oferece um modo econômico para sessões em segundo plano. O MVP inclui jogos e controle remoto do Ubuntu. A integração Twitch/Kick foi removida conforme a issue #37.
 
 ## MVP: jogos
 
@@ -29,9 +29,9 @@ Aplicativo pessoal para Windows e Ubuntu que organiza jogos idle em grupos, mant
 8. Consultar pelo celular se os jogos do Ubuntu estão rodando, sem depender de uma interface completa de controle.
 9. Deixar o Idle Francis do Windows ativo em segundo plano para preservar as sessões mesmo sem a janela visível.
 
-## MVP: Twitch e Kick — mínimo aceito em 7 de dezembro de 2026
+## Histórico: Twitch e Kick — integração removida
 
-O proprietário aprovou o mínimo atual de Twitch e Kick para começar a usar o aplicativo, aceitou a experiência atual do Idleterino em suas contas pessoais e o risco de sanções das plataformas. A decisão define o escopo do produto, sem constituir autorização das plataformas. As issues #7 e #8 e [MVP_VALIDATION.md](MVP_VALIDATION.md) registram o aceite e as evidências. Não há observação semanal pendente para fechar o MVP.
+As issues #7 e #8 registram o aceite histórico. A integração foi posteriormente removida conforme a issue #37.
 
 ## Configurações
 

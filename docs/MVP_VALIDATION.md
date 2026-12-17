@@ -1,5 +1,9 @@
 # Validação do MVP de jogos
 
+## Remoção da regressão Twitch/Kick — 17 de dezembro de 2026
+
+A integração antiga voltou na atualização da Hunt porque ainda estava presente na `main` integrada. Foram removidos os botões, os handlers IPC, o adaptador e os módulos incorporados. O teste de regressão falhou antes da correção e passou depois. Typecheck, 78 testes e empacotamento Windows passaram. A validação de implantação está registrada abaixo quando concluída.
+
 ## Correção da sincronização por conta — 17 de dezembro de 2026
 
 A primeira versão aplicava um único critério a todas as contas. A correção usa um critério por nome de sincronização e preserva os valores locais antigos na inicialização de cada vínculo. O proprietário confirmou um par de nomes locais diferentes como a mesma conta.

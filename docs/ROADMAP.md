@@ -1,5 +1,9 @@
 # Roadmap do Idle Francis
 
+## Correção da regressão de Twitch/Kick — #37
+
+A integração removida voltou na integração da `main` usada na atualização da Hunt. A correção remove os controles, o processo de canais e os módulos incorporados, com teste de regressão. A validação de implantação está registrada em [MVP_VALIDATION.md](MVP_VALIDATION.md). As seções históricas abaixo sobre canais registram o escopo anterior à remoção.
+
 ## Hunt por conta e verificação diária — #19
 
 Cada conta PokéIdle tem seu próprio critério, compartilhado entre Windows e Ubuntu pelo nome de sincronização. Às 18h de São Paulo, cada computador abre os jogos atribuídos a ele e mantém as sessões por cinco minutos para permitir a reavaliação. Sessões abertas pela verificação são encerradas ao final; sessões já abertas continuam. Jogos desligados explicitamente permanecem desligados.

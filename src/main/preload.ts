@@ -34,5 +34,4 @@ contextBridge.exposeInMainWorld("idleFrancis", {
     ipcRenderer.invoke("account:set-background-mode", groupId, accountId, mode),
   deleteAccount: (groupId: string, accountId: string) => ipcRenderer.invoke("account:delete", groupId, accountId),
   startAccount: (groupId: string, accountId: string) => ipcRenderer.invoke("account:start", groupId, accountId),
-  openChannels: () => ipcRenderer.invoke("channels:open"),
 });

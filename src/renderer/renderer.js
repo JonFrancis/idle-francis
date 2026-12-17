@@ -877,10 +877,6 @@ homeScreen.addEventListener("click", (event) => {
       case "home":
         showHome();
         break;
-      case "twitch":
-      case "kick":
-        void runAction(() => window.idleFrancis.openChannels());
-        break;
       case "settings":
         settingsOpen = true;
         render();
@@ -944,7 +940,6 @@ byId("group-list").addEventListener("click", (event) => {
   const group = groups.find((item) => item.id === button.dataset.groupId);
   if (group) void openGameGroup(group);
 });
-byId("open-channels").addEventListener("click", () => runAction(() => window.idleFrancis.openChannels()));
 byId("open-settings").addEventListener("click", () => {
   settingsOpen = !settingsOpen;
   render();
