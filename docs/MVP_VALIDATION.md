@@ -2,7 +2,11 @@
 
 ## Correção da sincronização por conta — 17 de dezembro de 2026
 
-A primeira versão aplicava um único critério a todas as contas. A correção usa um critério por nome de sincronização e preserva os valores locais antigos na inicialização de cada vínculo. O proprietário confirmou um par de nomes locais diferentes como a mesma conta. O vínculo correspondente deve ser configurado explicitamente.
+A primeira versão aplicava um único critério a todas as contas. A correção usa um critério por nome de sincronização e preserva os valores locais antigos na inicialização de cada vínculo. O proprietário confirmou um par de nomes locais diferentes como a mesma conta.
+
+O vínculo confirmado foi configurado no Ubuntu. O controle recebeu quatro contas do Windows e preservou dois critérios XP e dois Outland. A release `main-f00c346` está ativa e habilitada, com health `ready` e painel aprovado. O Windows foi reaberto pelo atalho e o controle confirmou os dois computadores conectados.
+
+Passaram 77 testes em ambos os ambientes, typecheck e build. O primeiro pacote Windows falhou ao iniciar por faltar `web-push`. O empacotamento foi corrigido para incluir as dependências de produção do lockfile e o pacote instalado passou a conectar. A troca efetiva de Hunt no jogo ainda precisa de confirmação de uso real.
 
 ## Hunt global e verificação diária — 17 de dezembro de 2026
 
