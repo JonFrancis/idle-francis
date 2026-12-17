@@ -1,8 +1,8 @@
 # Roadmap do Idle Francis
 
-## Hunt global e verificação diária — #19
+## Hunt por conta e verificação diária — #19
 
-O critério do PokéIdle é compartilhado entre Windows e Ubuntu. Às 18h de São Paulo, cada computador abre os jogos atribuídos a ele e mantém as sessões por cinco minutos para permitir a reavaliação. Sessões abertas pela verificação são encerradas ao final; sessões já abertas continuam. Jogos desligados explicitamente permanecem desligados.
+Cada conta PokéIdle tem seu próprio critério, compartilhado entre Windows e Ubuntu pelo nome de sincronização. Às 18h de São Paulo, cada computador abre os jogos atribuídos a ele e mantém as sessões por cinco minutos para permitir a reavaliação. Sessões abertas pela verificação são encerradas ao final; sessões já abertas continuam. Jogos desligados explicitamente permanecem desligados.
 
 Implementação e validação técnica concluídas. Falta confirmar em uso real uma troca após a mudança diária do tipo mais forte. A abertura depende de o app estar em execução e conectado ao controle compartilhado.
 

@@ -209,9 +209,6 @@ function renderHostControl(control) {
 }
 
 function renderSettings(runtime, hostControl) {
-  const huntMode = byId("global-hunt-mode");
-  huntMode.disabled = !hostControl?.connected || !hostControl?.pokeIdleAutoHuntMode;
-  if (hostControl?.pokeIdleAutoHuntMode) huntMode.value = hostControl.pokeIdleAutoHuntMode;
   const economy = typeof runtime?.globalEconomy === "boolean" ? runtime.globalEconomy : null;
   byId("settings-economy").textContent = economy === null ? "Indisponível" : economy ? "Ligado" : "Desligado";
   const control = hostControl;
@@ -416,22 +413,6 @@ async function refresh() {
 byId("open-settings").addEventListener("click", () => showSettings(byId("settings-screen").hidden));
 byId("notification-toggle").addEventListener("click", () => { void toggleMobileNotifications(); });
 
-byId("global-hunt-mode").addEventListener("change", async () => {
-  try {
-    const response = await fetch("/api/host-control/hunt", {
-      method: "POST", credentials: "same-origin",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ mode: byId("global-hunt-mode").value }),
-    });
-    const status = await response.json();
-    if (!response.ok) throw new Error(status.error || "Não foi possível salvar o critério.");
-    latestHostControl = status;
-    renderSettings(latestRuntime, status);
-  } catch (error) {
-    byId("error").textContent = error instanceof Error ? error.message : String(error);
-    renderSettings(latestRuntime, latestHostControl);
-  }
-});
 
 byId("reload-all-accounts").addEventListener("click", async () => {
   if (!latestHostControl?.connected || latestHostControl.phase !== "active") return;

@@ -50,7 +50,7 @@ export class GameSessionManager {
   readonly #summaryObservedAt = new Map<string, number>();
   #selectedGroupId: string | null = null;
   readonly #huntCheckAccounts = new Set<string>();
-  #pokeIdleAutoHuntMode: PokeIdleAutoHuntMode = "xp";
+  readonly #pokeIdleHuntModes = new Map<string, PokeIdleAutoHuntMode>();
   #globalEconomy = true;
   #backgrounded = false;
   #occluded = false;
@@ -65,7 +65,7 @@ export class GameSessionManager {
     if (this.#disposed) throw new Error("O aplicativo está sendo encerrado.");
     const existing = this.#windows.get(account.id);
     if (existing) {
-      if (existing.isPokeIdle) existing.handle.setPokeIdleAutoHuntMode?.(this.#pokeIdleAutoHuntMode);
+      if (existing.isPokeIdle) existing.handle.setPokeIdleAutoHuntMode?.(this.#pokeIdleHuntModes.get(account.id) ?? account.autoHuntMode ?? "xp");
       existing.handle.setGrandLineAutoEnter?.(account.autoGrandLineEnter === true);
       this.#focusedByGroup.set(groupId, account.id);
       this.#selectedGroupId = groupId;
@@ -107,7 +107,7 @@ export class GameSessionManager {
       isValorIdle: integrationId === "valor-idle",
       handle: window,
     });
-    if (integrationId === "pokeidle") window.setPokeIdleAutoHuntMode?.(this.#pokeIdleAutoHuntMode);
+    if (integrationId === "pokeidle") window.setPokeIdleAutoHuntMode?.(this.#pokeIdleHuntModes.get(account.id) ?? account.autoHuntMode ?? "xp");
     if (integrationId === "grand-line-idleverse") window.setGrandLineAutoEnter?.(account.autoGrandLineEnter === true);
     const defaultBackgroundMode = integrationId === "grand-line-idleverse"
       ? "light"
@@ -275,11 +275,12 @@ export class GameSessionManager {
     this.#applyVisibility();
   }
 
-  setPokeIdleAutoHuntMode(mode: PokeIdleAutoHuntMode): void {
-    if (this.#pokeIdleAutoHuntMode === mode) return;
-    this.#pokeIdleAutoHuntMode = mode;
-    for (const entry of this.#windows.values()) {
-      if (entry.isPokeIdle) entry.handle.setPokeIdleAutoHuntMode?.(mode);
+  setPokeIdleAutoHuntModes(modes: ReadonlyMap<string, PokeIdleAutoHuntMode>): void {
+    for (const [accountId, mode] of modes) {
+      if (this.#pokeIdleHuntModes.get(accountId) === mode) continue;
+      this.#pokeIdleHuntModes.set(accountId, mode);
+      const entry = this.#windows.get(accountId);
+      if (entry?.isPokeIdle) entry.handle.setPokeIdleAutoHuntMode?.(mode);
     }
   }
 

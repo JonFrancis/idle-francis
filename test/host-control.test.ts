@@ -31,34 +31,37 @@ function actions(calls: string[]): HostControlActions {
   };
 }
 
-test("the Hunt criterion is persisted on Ubuntu and propagated to Windows on polling", async () => {
+test("Hunt criteria are shared per account without overwriting other accounts or stale local defaults", async () => {
   const directory = await mkdtemp(join(tmpdir(), "idle-francis-global-hunt-"));
   const path = join(directory, "host-control.json");
-  const applied: string[] = [];
+  const first = `h:${"a".repeat(64)}`;
+  const second = `h:${"b".repeat(64)}`;
+  let applied: Record<string, string> = {};
   const coordinator = new UbuntuHostControlCoordinator(
-    new HostControlFileStore(path), actions([]), Date.now, () => [], (mode) => applied.push(mode), () => "outland",
+    new HostControlFileStore(path), actions([]), Date.now, () => [], (modes) => { applied = modes; },
+    () => [{ key: first, mode: "outland" }, { key: second, mode: "xp" }],
   );
-  let windowsMode = "";
+  let windowsModes: Record<string, string> = {};
   const transport: HostControlTransport = {
-    async poll() { return coordinator.pollWindows([]); },
-    async setPokeIdleAutoHuntMode(mode) { return coordinator.setPokeIdleAutoHuntMode(mode); },
+    async poll(_keys, accounts) { return coordinator.pollWindows([], accounts); },
+    async setPokeIdleAutoHuntMode(key, mode) { return coordinator.setPokeIdleAutoHuntMode(key, mode); },
     async requestSwitch(target) { return coordinator.requestSwitch(target); },
     async acknowledgeStopped(id) { return coordinator.acknowledgeStopped("windows", id); },
     async acknowledgeStarted(id) { return coordinator.acknowledgeStarted("windows", id); },
   };
   const windows = new WindowsHostControlAgent(transport, actions([]), false, 2_000, Date.now,
-    () => [], (mode) => { windowsMode = mode; });
+    () => [], (modes) => { windowsModes = modes; }, () => [{ key: first, mode: "xp" }, { key: second, mode: "outland" }]);
   try {
     await coordinator.initialize(false);
     await windows.synchronize();
-    assert.equal(windowsMode, "outland");
-    await windows.setPokeIdleAutoHuntMode("gold");
-    assert.equal(applied.at(-1), "gold");
-    assert.equal(windowsMode, "gold");
-    await coordinator.setPokeIdleAutoHuntMode("manual");
+    assert.deepEqual(windowsModes, { [first]: "outland", [second]: "xp" });
+    await windows.setPokeIdleAutoHuntMode(second, "gold");
+    assert.equal(applied[second], "gold");
+    assert.equal(applied[first], "outland");
+    await coordinator.setPokeIdleAutoHuntMode(first, "manual");
     await windows.synchronize();
-    assert.equal(windowsMode, "manual");
-    assert.equal((await new HostControlFileStore(path).load()).pokeIdleAutoHuntMode, "manual");
+    assert.deepEqual(windowsModes, { [first]: "manual", [second]: "gold" });
+    assert.deepEqual((await new HostControlFileStore(path).load()).pokeIdleHuntModes, windowsModes);
   } finally {
     windows.stop();
     coordinator.stop();

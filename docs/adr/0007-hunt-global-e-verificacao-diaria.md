@@ -1,8 +1,8 @@
-# Critério global de Hunt e verificação diária
+# Critério de Hunt por conta e verificação diária
 
-O controle compartilhado no Ubuntu guarda um único critério de Hunt para todas as contas PokéIdle. O Windows recebe o valor pelo controle privado e envia alterações à mesma autoridade. Cookies, contas e demais preferências permanecem locais.
+O controle compartilhado no Ubuntu guarda um critério de Hunt por conta PokéIdle. O Windows recebe os valores pelo controle privado e envia alterações à mesma autoridade. Cookies, contas e demais preferências permanecem locais.
 
-Na primeira inicialização, um critério uniforme das contas PokéIdle do Ubuntu é aproveitado. Se houver critérios diferentes ou nenhuma conta, o padrão é XP. A seleção global pode ser alterada nas configurações ou no seletor dentro do jogo.
+O vínculo usa o nome de sincronização da conta, que por padrão é seu nome local, sem diferença de maiúsculas ou espaços nas pontas. Ao editar a conta, é possível informar um nome de sincronização diferente. Nomes duplicados na mesma instalação não são sincronizados. O valor inicial de cada conta vem de sua preferência local existente. Quando já há um valor compartilhado, ele prevalece sobre a cópia local.
 
 Às 18h de São Paulo, cada instalação verifica os jogos atribuídos a ela. Sessões em segundo plano recebem temporariamente modo cena no PokéIdle e deixam de sofrer redução de trabalho do navegador durante a verificação. Após cinco minutos, a economia volta a seguir as preferências; sessões abertas pela verificação são encerradas, salvo quando a pessoa as abriu manualmente nesse intervalo.
 

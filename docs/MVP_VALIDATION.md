@@ -1,5 +1,9 @@
 # Validação do MVP de jogos
 
+## Correção da sincronização por conta — 17 de dezembro de 2026
+
+A primeira versão aplicava um único critério a todas as contas. A correção usa um critério por nome de sincronização e preserva os valores locais antigos na inicialização de cada vínculo. O proprietário confirmou um par de nomes locais diferentes como a mesma conta. O vínculo correspondente deve ser configurado explicitamente.
+
 ## Hunt global e verificação diária — 17 de dezembro de 2026
 
 **Implementação:** um único critério é persistido no controle Ubuntu e sincronizado com Windows. O agendador abre as sessões atribuídas às 18h de São Paulo, usa modo cena no PokéIdle durante cinco minutos e restaura a economia. Sessões abertas temporariamente são encerradas ao final, salvo abertura manual. Jogos desligados permanecem desligados.

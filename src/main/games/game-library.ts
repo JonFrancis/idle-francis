@@ -9,6 +9,7 @@ export interface GameAccount {
   name: string;
   backgroundMode?: PokeIdleMode;
   autoHuntMode?: PokeIdleAutoHuntMode;
+  huntSyncName?: string;
   autoGrandLineEnter?: boolean;
 }
 
@@ -169,6 +170,22 @@ export class GameLibrary {
     });
   }
 
+  async setHuntSyncName(groupId: string, accountId: string, name: string): Promise<GameAccount> {
+    const validName = requireName(name, "Nome de sincronização");
+    return this.#change((draft) => {
+      const group = this.#requireGroup(draft, groupId);
+      if (getGameIntegration(group.url)?.id !== "pokeidle") throw new Error("A sincronização é exclusiva do PokéIdle.");
+      const account = this.#requireAccount(draft, groupId, accountId);
+      const key = validName.normalize("NFC").toLocaleLowerCase("pt-BR");
+      const duplicate = draft.filter((item) => getGameIntegration(item.url)?.id === "pokeidle")
+        .flatMap((item) => item.accounts).some((other) => other.id !== accountId
+          && (other.huntSyncName || other.name).trim().normalize("NFC").toLocaleLowerCase("pt-BR") === key);
+      if (duplicate) throw new Error("Outra conta já usa esse nome de sincronização.");
+      account.huntSyncName = validName;
+      return { ...account };
+    });
+  }
+
   async setBackgroundMode(groupId: string, accountId: string, backgroundMode: PokeIdleMode): Promise<GameAccount> {
     return this.#change((draft) => {
       const account = this.#requireAccount(draft, groupId, accountId);
@@ -294,6 +311,7 @@ function isGameGroups(value: unknown): value is GameGroup[] {
           && typeof item.name === "string"
           && (item.backgroundMode === undefined || isPokeIdleMode(item.backgroundMode))
           && (item.autoHuntMode === undefined || isPokeIdleAutoHuntMode(item.autoHuntMode))
+          && (item.huntSyncName === undefined || typeof item.huntSyncName === "string" && item.huntSyncName.trim().length > 0 && item.huntSyncName.length <= 80)
           && (item.autoXpHunt === undefined || typeof item.autoXpHunt === "boolean")
           && (item.autoGrandLineEnter === undefined || typeof item.autoGrandLineEnter === "boolean");
       });

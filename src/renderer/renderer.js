@@ -661,9 +661,6 @@ async function refresh() {
 }
 
 function renderSettings() {
-  const huntMode = byId("global-hunt-mode");
-  huntMode.disabled = !hostControlStatus?.connected || !hostControlStatus?.pokeIdleAutoHuntMode;
-  if (hostControlStatus?.pokeIdleAutoHuntMode) huntMode.value = hostControlStatus.pokeIdleAutoHuntMode;
   for (const tabButton of document.querySelectorAll("[data-settings-tab]")) {
     const selected = tabButton.dataset.settingsTab === settingsTab;
     tabButton.setAttribute("aria-pressed", String(selected));
@@ -813,6 +810,9 @@ function openAccountDialog(groupId, account = null) {
   byId("account-dialog-title").textContent = account ? "Renomear conta" : "Adicionar conta";
   byId("save-account").textContent = account ? "Salvar nome" : "Adicionar conta";
   const group = groups.find((item) => item.id === groupId);
+  const syncField = byId("hunt-sync-name-field");
+  syncField.hidden = !account || group?.integration?.id !== "pokeidle";
+  form.elements.huntSyncName.value = account?.huntSyncName || account?.name || "";
   const note = byId("account-rule-note");
   note.hidden = Boolean(account) || !group?.integration?.accountRuleNote;
   if (!note.hidden) {
@@ -1011,11 +1011,6 @@ for (const [id, key] of [["launch-at-startup", "launchAtSystemStartup"], ["resto
     }
   }));
 }
-byId("global-hunt-mode").addEventListener("change", () => runAction(async () => {
-  await window.idleFrancis.setGlobalPokeIdleHuntMode(byId("global-hunt-mode").value);
-  await refresh();
-}));
-
 byId("economy-toggle").addEventListener("click", () => runAction(async () => {
   const enabled = !globalEconomy;
   await window.idleFrancis.setGlobalEconomy(enabled);
@@ -1055,9 +1050,14 @@ byId("group-form").addEventListener("submit", (event) => {
 byId("account-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const name = event.currentTarget.elements.name.value;
+  const syncName = event.currentTarget.elements.huntSyncName.value.trim();
+  const syncEnabled = !byId("hunt-sync-name-field").hidden;
   runAction(async () => {
     try {
-      if (editingAccountId) await window.idleFrancis.renameAccount(accountDialogGroupId, editingAccountId, name);
+      if (editingAccountId) {
+        if (syncEnabled) await window.idleFrancis.setHuntSyncName(accountDialogGroupId, editingAccountId, syncName || name);
+        await window.idleFrancis.renameAccount(accountDialogGroupId, editingAccountId, name);
+      }
       else await window.idleFrancis.createAccount(accountDialogGroupId, name);
       accountDialog.close();
       await refresh();

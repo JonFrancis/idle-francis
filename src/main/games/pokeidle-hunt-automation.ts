@@ -284,7 +284,7 @@ export function pokeIdleHuntAutomationScript(mode: PokeIdleAutoHuntMode): string
       if (!state.modeSelect) {
         const selector = document.createElement("select");
         selector.className = "pih-btn idle-francis-hunt-mode";
-        selector.setAttribute("aria-label", "Critério da troca automática de Hunt");
+        selector.setAttribute("aria-label", "Critério de Hunt desta conta, sincronizado entre computadores");
         for (const [value, label] of [
           ["manual", "Nenhum (manual)"],
           ["xp", "XP"],

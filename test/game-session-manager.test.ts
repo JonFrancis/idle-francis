@@ -135,13 +135,13 @@ test("the chosen PokéIdle Hunt criterion reaches a running account session", ()
     },
   });
 
-  sessions.setPokeIdleAutoHuntMode("outland");
+  sessions.setPokeIdleAutoHuntModes(new Map([["pokeidle-account", "outland"]]));
   sessions.start(
     "pokeidle-group",
     { id: "pokeidle-account", name: "Outland", autoHuntMode: "outland" },
     "https://pokeidle.io/",
   );
-  sessions.setPokeIdleAutoHuntMode("manual");
+  sessions.setPokeIdleAutoHuntModes(new Map([["pokeidle-account", "manual"]]));
 
   assert.deepEqual(modes, ["outland", "manual"]);
   sessions.dispose();

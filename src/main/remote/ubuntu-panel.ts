@@ -1,7 +1,8 @@
 import { isPokeIdleAutoHuntMode } from "../games/game-library.js";
 import { createServer, request as proxyRequest, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
-import { isGameControlKey, isHostKind, normalizeGameKeys, type HostControlStatus, type UbuntuHostControlCoordinator } from "../runtime/host-control.js";
+import { isGameControlKey, isHostKind, normalizeGameKeys, validHuntAccounts, type HostControlStatus, type UbuntuHostControlCoordinator } from "../runtime/host-control.js";
+import { isHuntAccountKey } from "../games/pokeidle-hunt-sync.js";
 import type { MobilePushService } from "./mobile-push.js";
 
 export interface UbuntuPanelOptions {
@@ -238,11 +239,14 @@ async function handleHostControlPost(
       let gameKeys: string[];
       try { gameKeys = normalizeGameKeys(values.gameKeys as string[]); }
       catch (error) { sendJson(response, 400, { error: error instanceof Error ? error.message : "Lista de jogos inválida." }); return; }
-      status = await hostControl.pollWindows(gameKeys);
+      if (values.huntAccounts !== undefined && !validHuntAccounts(values.huntAccounts)) {
+        sendJson(response, 400, { error: "Contas de Hunt inválidas." }); return;
+      }
+      status = await hostControl.pollWindows(gameKeys, values.huntAccounts);
     } else if (path === "/api/host-control/hunt") {
-      if (!isPokeIdleAutoHuntMode(values.mode)) { sendJson(response, 400, { error: "Critério de Hunt inválido." }); return; }
+      if (!isHuntAccountKey(values.key) || !isPokeIdleAutoHuntMode(values.mode)) { sendJson(response, 400, { error: "Critério de Hunt inválido." }); return; }
       if (!hostControl.setPokeIdleAutoHuntMode) { sendJson(response, 503, { error: "Controle de Hunt indisponível." }); return; }
-      status = await hostControl.setPokeIdleAutoHuntMode(values.mode);
+      status = await hostControl.setPokeIdleAutoHuntMode(values.key, values.mode);
     } else if (path === "/api/host-control/power" || path === "/api/host-control/power-ack") {
       if (!isGameControlKey(values.gameKey)) { sendJson(response, 400, { error: "Jogo inválido." }); return; }
       if (path.endsWith("/power")) {
