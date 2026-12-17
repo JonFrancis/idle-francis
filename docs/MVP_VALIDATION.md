@@ -2,7 +2,9 @@
 
 ## Remoção da regressão Twitch/Kick — 17 de dezembro de 2026
 
-A integração antiga voltou na atualização da Hunt porque ainda estava presente na `main` integrada. Foram removidos os botões, os handlers IPC, o adaptador e os módulos incorporados. O teste de regressão falhou antes da correção e passou depois. Typecheck, 78 testes e empacotamento Windows passaram. A validação de implantação está registrada abaixo quando concluída.
+A integração antiga voltou na atualização da Hunt porque ainda estava presente na `main` integrada. Foram removidos os botões, os handlers IPC, o adaptador e os módulos incorporados. O teste de regressão falhou antes da correção e passou depois. Typecheck, 78 testes e empacotamento Windows passaram.
+
+A release `main-2a31a45` foi implantada no Ubuntu. O serviço está ativo e habilitado, `/health` retornou `ready`, os diretórios de canais estão ausentes e a checagem do painel passou. Os 78 testes e os seis cenários de carga e encerramento passaram no servidor. No Windows, o pacote instalado foi comparado por SHA256, reaberto pelo atalho existente e seus processos usam o executável esperado. O arquivo `app.asar` não contém os módulos de canais. Os dados locais foram preservados. A conferência visual pelo proprietário permanece pendente.
 
 ## Correção da sincronização por conta — 17 de dezembro de 2026
 
