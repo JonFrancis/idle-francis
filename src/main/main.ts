@@ -202,7 +202,7 @@ function gameHostActions(): HostControlActions {
       }
     },
     async startAllGameSessions() {
-      await restoreGameSessions(true, library.snapshot(), (id) => runtime.startSession(id));
+      await restoreGameSessions(true, library.snapshot().filter((group) => currentHostControlStatus().gamePower?.[gameControlKey(group)]?.enabled !== false), (id) => runtime.startSession(id));
     },
     async stopGameGroupSessions(controlKey) {
       const groups = library.snapshot().filter((group) => gameControlKey(group) === controlKey);
@@ -216,6 +216,7 @@ function gameHostActions(): HostControlActions {
       }
     },
     async startGameGroupSessions(controlKey) {
+      if (currentHostControlStatus().gamePower?.[controlKey]?.enabled === false) return;
       const groups = library.snapshot().filter((group) => gameControlKey(group) === controlKey);
       if (groups.length === 0) throw new Error("Este jogo não está cadastrado neste computador.");
       const accountIds = groups.flatMap((group) => group.accounts.map((account) => account.id));
@@ -227,7 +228,7 @@ function gameHostActions(): HostControlActions {
       const status = currentHostControlStatus();
       const assigned = library.snapshot().filter((group) => {
         const key = gameControlKey(group);
-        return (status.gameHosts?.[key] ?? status.activeHost) === targetHost;
+        return (status.gameHosts?.[key] ?? status.activeHost) === targetHost && status.gamePower?.[key]?.enabled !== false;
       });
       await restoreGameSessions(true, assigned, (id) => runtime.startSession(id));
     },
@@ -252,6 +253,7 @@ async function reloadUbuntuAccounts(): Promise<MobileAccountReloadResult> {
   let reloaded = 0;
   const failed: string[] = [];
   for (const group of library.snapshot()) {
+    if (control.gamePower?.[gameControlKey(group)]?.enabled === false) continue;
     for (const account of group.accounts) {
       if (runningIds.has(account.id)) {
         try {
@@ -400,6 +402,14 @@ ipcMain.handle("host-control:switch", async (_event, target: unknown) => {
   }
   if (!windowsHostControl) throw new Error("O controle do computador ativo ainda não está pronto.");
   return windowsHostControl.requestSwitch(target);
+});
+ipcMain.handle("host-control:game-power", async (_event, groupId: unknown, enabled: unknown) => {
+  if (typeof groupId !== "string" || typeof enabled !== "boolean") throw new Error("Jogo ou estado inválido.");
+  const group = library.snapshot().find((item) => item.id === groupId);
+  if (!group) throw new Error("O jogo não está cadastrado nesta instalação.");
+  const control = host === "ubuntu" ? ubuntuHostControl : windowsHostControl;
+  if (!control) throw new Error("O controle dos computadores ainda não está pronto.");
+  return control.setGamePower(gameControlKey(group), enabled);
 });
 ipcMain.handle("host-control:game-switch", async (_event, groupId: unknown, target: unknown) => {
   if (typeof groupId !== "string" || !isHostKind(target)) throw new Error("Selecione um jogo e Windows ou Ubuntu.");
@@ -676,6 +686,7 @@ ipcMain.handle("account:delete", async (_event, groupId: string, accountId: stri
 ipcMain.handle("account:start", (_event, groupId: string, accountId: string) => {
   const { group, account } = findGameAccount(accountId);
   if (group.id !== groupId) throw new Error("Account does not belong to this game group.");
+  if (currentHostControlStatus().gamePower?.[gameControlKey(group)]?.enabled === false) throw new Error("Ligue este jogo antes de abrir uma conta.");
   if (gameSessions.status(accountId) !== "running" && !canStartGameSessions(gameControlKey(group))) {
     const status = currentHostControlStatus();
     throw new Error(status.connected
@@ -773,6 +784,7 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
   runtime = new RuntimeCoordinator(host, {
     async start(session) {
       const { group, account } = findGameAccount(session.id);
+      if (currentHostControlStatus().gamePower?.[gameControlKey(group)]?.enabled === false) throw new Error("Este jogo está desligado.");
       gameSessions.start(group.id, account, group.url);
       try {
         await gameSessions.waitUntilLoaded(account.id);

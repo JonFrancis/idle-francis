@@ -1,5 +1,21 @@
 # Validação do MVP de jogos
 
+## Energia por jogo — issue #39 — 17 de dezembro de 2026
+
+**Implementação:** o botão de energia ao lado de Executar em desliga todas as contas do jogo no computador atribuído. O estado desligado é persistido no Ubuntu e impede a abertura automática. Ligar solicita a abertura das contas locais do jogo. A operação aguarda a confirmação do computador responsável.
+
+**Validação técnica:** na versão integrada à main, 73 testes passaram no Windows, incluindo parada seletiva, persistência, retomada e reversão de comandos pendentes. Typecheck, build e verificações de sintaxe passaram. Uma versão anterior passou pelos testes no Ubuntu e teve o painel verificado. O primeiro pacote Windows foi instalado no destino dos atalhos e os botões foram confirmados pela árvore de acessibilidade.
+
+**Uso real:** falta o proprietário confirmar desligamento e retomada de um jogo com contas reais. A validação técnica não comprova autenticação ou progresso dentro do jogo.
+
+## Hunt global e verificação diária — 17 de dezembro de 2026
+
+**Implementação:** um único critério é persistido no controle Ubuntu e sincronizado com Windows. O agendador abre as sessões atribuídas às 18h de São Paulo, usa modo cena no PokéIdle durante cinco minutos e restaura a economia. Sessões abertas temporariamente são encerradas ao final, salvo abertura manual. Jogos desligados permanecem desligados.
+
+**Validação técnica:** 73 testes passaram no Windows e Ubuntu, incluindo sincronização do critério, horário, persistência diária e modo cena. Typecheck e build aprovados. Os seis cenários Electron e o teste do painel privado passaram no Ubuntu. A release `hunt-global-20261217-01` está ativa e habilitada, com health `ready`. O pacote Windows foi instalado no destino existente do atalho e reaberto. Os dados locais foram preservados.
+
+**Uso real pendente:** confirmar uma mudança efetiva de Hunt após as 18h com uma conta autenticada. A janela de cinco minutos pode terminar antes de um cooldown do jogo.
+
 ## Duração da Hunt PokéIdle — issue #33 — 17 de dezembro de 2026
 
 Os resumos Windows e móvel mostram horas totais e minutos junto ao Pokémon durante a Hunt ativa, usando o cronômetro da sessão do jogo. Sem cronômetro disponível, a duração fica oculta. O tempo pode continuar após uma troca de Pokémon quando o jogo mantém o mesmo cronômetro.

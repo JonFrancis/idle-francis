@@ -130,6 +130,10 @@
 #home-screen .home-game-host-switch button:not(:disabled):hover { border-color: var(--gold-pixel); }
 #home-screen .home-game-host-switch button:focus-visible { outline: 2px solid var(--gold-pixel); outline-offset: 2px; }
 
+#home-screen .home-game-host-switch .game-power-button { display: grid; place-items: center; min-width: 32px; padding: 0 7px; color: #F0C05A; }
+#home-screen .home-game-host-switch .game-power-button[aria-pressed="false"] { color: var(--text-muted); background: #1D1020; }
+
+
 #home-screen .home-group-delete {
   display: grid;
   width: 36px;

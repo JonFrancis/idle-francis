@@ -340,6 +340,10 @@ function renderHome() {
     const groupName = escapeHtml(group.name);
     const groupId = escapeHtml(group.id);
     const executionHost = group.executionHost || hostControlStatus?.gameHosts?.[group.controlKey] || hostControlStatus?.activeHost || "ubuntu";
+    const power = hostControlStatus?.gamePower?.[group.controlKey];
+    const powerOn = power?.enabled !== false;
+    const powerDisabled = !hostControlStatus?.connected || !hostControlStatus.gamePower || hostControlStatus.phase !== "active";
+    const powerLabel = powerOn ? "Desligar" : "Ligar";
     const gameHostButtons = ["windows", "ubuntu"].map((target) => {
       const available = Boolean(hostControlStatus?.connected
         && hostControlStatus.gameKeys?.ubuntu?.includes(group.controlKey)
@@ -419,6 +423,8 @@ function renderHome() {
         <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0">
           <div class="home-game-host-switch" role="group" aria-label="Computador do jogo ${groupName}">
             <span>Executar em</span>${gameHostButtons}
+            <button type="button" class="game-power-button" data-game-power="${groupId}" data-enabled="${!powerOn}" aria-label="${powerLabel} ${groupName}" title="${powerLabel} ${groupName}" aria-pressed="${powerOn}"${powerDisabled ? " disabled" : ""}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v10M6.3 5.8a9 9 0 1 0 11.4 0"/></svg></button>
+
           </div>
           <div class="w-36">
             <div class="flex items-center justify-between text-[11px] mb-1">
@@ -892,6 +898,17 @@ homeScreen.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();
     void runAction(() => deleteGameGroup(deleteButton.dataset.deleteGroup));
+    return;
+  }
+
+  const powerButton = event.target instanceof Element ? event.target.closest("[data-game-power]") : null;
+  if (powerButton) {
+    event.preventDefault();
+    event.stopPropagation();
+    void runAction(async () => {
+      hostControlStatus = await window.idleFrancis.setGamePower(powerButton.dataset.gamePower, powerButton.dataset.enabled === "true");
+      await refresh();
+    });
     return;
   }
 

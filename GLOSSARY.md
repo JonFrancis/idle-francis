@@ -72,6 +72,10 @@ _Evitar_: parada, congelada (quando a sessão continua conectada)
 Ajuste que reduz o trabalho do navegador nas sessões sem foco e aciona os modos de segundo plano confirmados para cada jogo. Ao desligá-la, o app para de aplicar novos modos automaticamente; um modo já selecionado dentro do jogo permanece.
 _Evitar_: pausa geral dos jogos
 
+**Energia do jogo**:
+Controle que encerra as sessões de todas as contas de um jogo no computador atribuído e mantém o jogo desligado até que seja ligado novamente.
+_Evitar_: economia global (as sessões continuam abertas no modo econômico)
+
 **Painel do Ubuntu**:
 A tela remota que mostra e controla as sessões em execução no Ubuntu.
 _Evitar_: painel do Windows

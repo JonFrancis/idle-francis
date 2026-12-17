@@ -22,6 +22,14 @@ export class HttpHostControlClient implements HostControlTransport {
     return this.#request("/api/host-control/poll", "POST", { host: "windows", gameKeys });
   }
 
+  setGamePower(gameKey: string, enabled: boolean): Promise<HostControlStatus> {
+    return this.#request("/api/host-control/power", "POST", { gameKey, enabled });
+  }
+
+  acknowledgeGamePower(gameKey: string, id: string): Promise<HostControlStatus> {
+    return this.#request("/api/host-control/power-ack", "POST", { host: "windows", gameKey, id });
+  }
+
   requestSwitch(target: HostKind): Promise<HostControlStatus> {
     return this.#request("/api/host-control/switch", "POST", { target });
   }
@@ -73,6 +81,14 @@ function isHostControlStatus(value: unknown): value is HostControlStatus {
     || !("windows" in candidate.hosts) || typeof candidate.hosts.windows !== "boolean"
     || (candidate.error !== null && typeof candidate.error !== "string")) return false;
 
+  if (candidate.gamePower !== undefined) {
+    if (typeof candidate.gamePower !== "object" || candidate.gamePower === null || Array.isArray(candidate.gamePower)) return false;
+    for (const [key, value] of Object.entries(candidate.gamePower)) {
+      if (!isGameControlKey(key) || typeof value !== "object" || value === null) return false;
+      const command = value as Record<string, unknown>;
+      if (typeof command.enabled !== "boolean" || typeof command.pending !== "boolean" || typeof command.id !== "string" || !command.id) return false;
+    }
+  }
   if (candidate.gameHosts !== undefined) {
     if (typeof candidate.gameHosts !== "object" || candidate.gameHosts === null
       || !Object.entries(candidate.gameHosts).every(([key, host]) => isGameControlKey(key) && isHostKind(host))) return false;

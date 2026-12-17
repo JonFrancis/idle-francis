@@ -80,6 +80,8 @@ h1 { color: #F6EEF5; font-size: 23px; letter-spacing: -.03em; }
 .game-host-buttons button:disabled { cursor: default; opacity: .56; }
 .game-host-buttons button:not(:disabled):hover { border-color: #F0C05A; }
 .game-host-buttons button:focus-visible { outline: 2px solid #F0C05A; outline-offset: 2px; }
+.game-host-buttons .game-power-button { display: grid; place-items: center; min-width: 30px; color: #F0C05A; }
+.game-host-buttons .game-power-button[aria-pressed="false"] { color: #D8B4D4; background: #1D1020; }
 .account-list { display: grid; }
 .account-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: 10px; padding: 9px 0; border-top: 1px solid rgba(71,34,63,.4); }
 .account-main { display: grid; gap: 4px; min-width: 0; }

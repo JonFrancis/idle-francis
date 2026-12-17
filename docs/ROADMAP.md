@@ -2,6 +2,10 @@
 
 - **#34 — painel móvel:** status exibido uma vez no resumo de cada conta, com indicador colorido junto ao nome. A revisão visual no Chrome Android continua pendente.
 
+## Energia por jogo — #39
+
+O botão de energia ao lado de **Executar em** está publicado no Windows e no painel Ubuntu. Desligar fecha as contas do jogo no computador atribuído e mantém o jogo desligado após a restauração automática. Ligar reabre as contas locais daquele jogo. Os demais jogos continuam como estavam. A validação técnica passou. Falta confirmar a parada e a retomada com uma conta real pelo proprietário.
+
 ## MVP: jogos e plataformas de vídeo
 
 - Gerenciar um grupo por jogo, com uma URL por grupo e várias contas isoladas.

@@ -3,6 +3,12 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { HostKind } from "./runtime-coordinator.js";
 
+export interface GamePowerCommand {
+  enabled: boolean;
+  id: string;
+  pending: boolean;
+}
+
 export type HostControlPhase = "active" | "stopping" | "starting";
 
 export interface HostControlTransition {
@@ -33,6 +39,7 @@ export interface HostControlRecord {
   gameHosts: Record<string, HostKind>;
   gameKeys: Record<HostKind, string[]>;
   knownHosts: Record<HostKind, boolean>;
+  gamePower?: Record<string, GamePowerCommand>;
   batch: HostControlBatch | null;
 }
 
@@ -43,6 +50,7 @@ export interface HostControlStatus {
   transition: HostControlTransition | null;
   hosts: Record<HostKind, boolean>;
   error: string | null;
+  gamePower?: Record<string, GamePowerCommand>;
   gameHosts?: Record<string, HostKind>;
   gameKeys?: Record<HostKind, string[]>;
   allGamesOnHost?: Record<HostKind, boolean>;
@@ -114,6 +122,7 @@ export class HostControlFileStore {
 
   canStartSessions(host: HostKind, gameKey?: string): boolean {
     const current = this.snapshot();
+    if (gameKey && current.gamePower?.[gameKey]?.enabled === false) return false;
     if (gameKey === undefined) return current.phase === "active" && current.activeHost === host;
     if (current.phase === "active") return assignedHost(current, gameKey) === host;
     if (current.phase === "starting" && current.transition?.toHost === host) {
@@ -135,8 +144,36 @@ export class HostControlFileStore {
     });
   }
 
+  setGamePower(gameKey: string, enabled: boolean): Promise<HostControlRecord> {
+    if (!isGameControlKey(gameKey) || typeof enabled !== "boolean") return Promise.reject(new Error("Jogo ou estado inválido."));
+    return this.#update((current) => {
+      if (current.phase !== "active") throw new Error("Aguarde a troca de computador.");
+      if (!current.gameKeys.ubuntu.includes(gameKey) && !current.gameKeys.windows.includes(gameKey)) {
+        throw new Error("Este jogo não está cadastrado no controle compartilhado.");
+      }
+      const previous = current.gamePower?.[gameKey];
+      if ((previous?.enabled ?? true) === enabled) return current;
+
+      return { ...current, revision: current.revision + 1,
+        gamePower: { ...current.gamePower, [gameKey]: { enabled, id: randomUUID(), pending: true } } };
+    });
+  }
+
+  acknowledgeGamePower(host: HostKind, gameKey: string, id: string): Promise<HostControlRecord> {
+    return this.#update((current) => {
+      const command = current.gamePower?.[gameKey];
+      if (!command || command.id !== id || assignedHost(current, gameKey) !== host) {
+        throw new Error("A confirmação de energia não corresponde ao jogo.");
+      }
+      if (!command.pending) return current;
+      return { ...current, revision: current.revision + 1,
+        gamePower: { ...current.gamePower, [gameKey]: { ...command, pending: false } } };
+    });
+  }
+
   requestSwitch(target: HostKind): Promise<HostControlRecord> {
     return this.#update((current) => {
+      if (Object.values(current.gamePower ?? {}).some((command) => command.pending)) throw new Error("Aguarde a operação de energia dos jogos.");
       if (current.phase !== "active") {
         const legacyGlobalSwitch = !current.batch
           && current.transition?.gameKey === undefined
@@ -170,6 +207,7 @@ export class HostControlFileStore {
     if (!isGameControlKey(gameKey)) return Promise.reject(new Error("Jogo inválido."));
     return this.#update((current) => {
       if (current.phase !== "active") throw new Error("Aguarde a troca de jogos em andamento.");
+      if (Object.values(current.gamePower ?? {}).some((command) => command.pending)) throw new Error("Aguarde a operação de energia dos jogos.");
       const knownHere = current.gameKeys.ubuntu.includes(gameKey) || current.gameKeys.windows.includes(gameKey);
       if (!knownHere) throw new Error("Este jogo não está cadastrado no controle compartilhado.");
       if (!current.knownHosts[target] || !current.gameKeys[target].includes(gameKey)) {
@@ -301,6 +339,7 @@ export class UbuntuHostControlCoordinator {
       },
       error: this.#lastError,
       gameHosts,
+      gamePower: structuredClone(record?.gamePower ?? {}),
       gameKeys: { ubuntu: [...gameKeys.ubuntu], windows: [...gameKeys.windows] },
       allGamesOnHost: record ? {
         ubuntu: keys.size > 0 ? [...keys].every((key) => assignedHost(record!, key) === "ubuntu") : record.activeHost === "ubuntu",
@@ -322,6 +361,17 @@ export class UbuntuHostControlCoordinator {
   async requestSwitch(target: HostKind): Promise<HostControlStatus> {
     await this.store.requestSwitch(target);
     await this.#reconcileLocal(false);
+    return this.snapshot();
+  }
+
+  async setGamePower(gameKey: string, enabled: boolean): Promise<HostControlStatus> {
+    await this.store.setGamePower(gameKey, enabled);
+    void this.#reconcileLocal(false).catch(() => {});
+    return this.snapshot();
+  }
+
+  async acknowledgeGamePower(host: HostKind, gameKey: string, id: string): Promise<HostControlStatus> {
+    await this.store.acknowledgeGamePower(host, gameKey, id);
     return this.snapshot();
   }
 
@@ -367,6 +417,13 @@ export class UbuntuHostControlCoordinator {
     const operation = this.#localQueue.then(async () => {
       this.#lastError = null;
       let record = this.store.snapshot();
+      if (record.phase === "active") {
+        for (const [key, command] of Object.entries(record.gamePower ?? {})) {
+          if (!command.pending || assignedHost(record, key) !== "ubuntu") continue;
+          await applyGamePower(this.actions, key, command.enabled);
+          record = await this.store.acknowledgeGamePower("ubuntu", key, command.id);
+        }
+      }
       if (record.phase === "stopping" && record.transition?.fromHost === "ubuntu") {
         await this.#stopTransitionGame(record.transition.gameKey);
         record = await this.store.acknowledgeStopped("ubuntu", record.transition.id);
@@ -402,7 +459,15 @@ export class UbuntuHostControlCoordinator {
   }
 }
 
+async function applyGamePower(actions: HostControlActions, key: string, enabled: boolean): Promise<void> {
+  const action = enabled ? actions.startGameGroupSessions : actions.stopGameGroupSessions;
+  if (!action) throw new Error("Controle de energia por jogo indisponível.");
+  await action.call(actions, key);
+}
+
 export interface HostControlTransport {
+  setGamePower?(gameKey: string, enabled: boolean): Promise<HostControlStatus>;
+  acknowledgeGamePower?(gameKey: string, id: string): Promise<HostControlStatus>;
   poll(gameKeys?: readonly string[]): Promise<HostControlStatus>;
   requestSwitch(target: HostKind): Promise<HostControlStatus>;
   requestGameSwitch?(gameKey: string, target: HostKind): Promise<HostControlStatus>;
@@ -448,6 +513,7 @@ export class WindowsHostControlAgent {
 
   canStartSessions(gameKey?: string): boolean {
     const status = this.#status;
+    if (gameKey && status.gamePower?.[gameKey]?.enabled === false) return false;
     if (!status.connected || this.now() - this.#lastSuccessfulPollAt >= 3_000) return false;
     if (gameKey === undefined) return status.phase === "active" && status.activeHost === "windows";
     if (status.phase === "active") return (status.gameHosts?.[gameKey] ?? status.activeHost) === "windows";
@@ -480,6 +546,13 @@ export class WindowsHostControlAgent {
     return this.snapshot();
   }
 
+  async setGamePower(gameKey: string, enabled: boolean): Promise<HostControlStatus> {
+    if (!this.transport.setGamePower) throw new Error("Controle de energia por jogo indisponível.");
+    this.#acceptStatus(await this.transport.setGamePower(gameKey, enabled));
+    await this.synchronize();
+    return this.snapshot();
+  }
+
   async requestGameSwitch(gameKey: string, target: HostKind): Promise<HostControlStatus> {
     if (!this.transport.requestGameSwitch) throw new Error("O controle por jogo não está disponível nesta versão do cliente Ubuntu.");
     this.#acceptStatus(await this.transport.requestGameSwitch(gameKey, target));
@@ -498,6 +571,20 @@ export class WindowsHostControlAgent {
     try {
       let status = await this.transport.poll(this.localGameKeys());
       this.#acceptStatus(status);
+      if (status.connected && status.phase === "active") {
+        for (const [key, command] of Object.entries(status.gamePower ?? {})) {
+          if (!command.pending || status.gameHosts?.[key] !== "windows") continue;
+          if (!this.transport.acknowledgeGamePower) throw new Error("Confirmação de energia indisponível.");
+          try {
+            await applyGamePower(this.actions, key, command.enabled);
+            status = await this.transport.acknowledgeGamePower(key, command.id);
+            this.#acceptStatus(status);
+          } catch (error) {
+            this.#status.error = error instanceof Error ? error.message : "Falha na operação de energia.";
+            return;
+          }
+        }
+      }
       if (status.connected && status.phase === "stopping" && status.transition?.fromHost === "windows") {
         if (status.transition.gameKey && this.actions.stopGameGroupSessions) {
           await this.actions.stopGameGroupSessions(status.transition.gameKey);
@@ -645,6 +732,14 @@ function migrateRecord(record: Extract<HostControlRecord, { version: 1 }> | {
 function isHostControlRecord(value: unknown): value is HostControlRecord {
   if (typeof value !== "object" || value === null) return false;
   const candidate = value as Record<string, unknown>;
+  if (candidate.gamePower !== undefined) {
+    if (typeof candidate.gamePower !== "object" || candidate.gamePower === null || Array.isArray(candidate.gamePower)) return false;
+    for (const [key, value] of Object.entries(candidate.gamePower)) {
+      if (!isGameControlKey(key) || typeof value !== "object" || value === null) return false;
+      const command = value as Record<string, unknown>;
+      if (typeof command.enabled !== "boolean" || typeof command.pending !== "boolean" || typeof command.id !== "string" || !command.id) return false;
+    }
+  }
   if (candidate.version !== 2 || !Number.isInteger(candidate.revision) || !isHostKind(candidate.activeHost)
     || !["active", "stopping", "starting"].includes(String(candidate.phase))
     || (candidate.lastTransitionId !== null && typeof candidate.lastTransitionId !== "string")
