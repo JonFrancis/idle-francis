@@ -10,6 +10,8 @@
 
 Na integração com a versão atual da `main`, passaram 76 testes, typecheck, build e verificações de sintaxe dos scripts de interface.
 
+A revisão `629f56f` foi implantada no Ubuntu em `main-629f56f`. Passaram 74 testes no Linux, typecheck, os seis cenários Electron e `check-panel.py`. O serviço está ativo e habilitado e o health retornou `ready`.
+
 ## Energia por jogo — issue #39 — 17 de dezembro de 2026
 
 **Implementação:** o botão de energia ao lado de Executar em desliga todas as contas do jogo no computador atribuído. O estado desligado é persistido no Ubuntu e impede a abertura automática. Ligar solicita a abertura das contas locais do jogo. A operação aguarda a confirmação do computador responsável.
