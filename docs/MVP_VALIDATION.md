@@ -1,5 +1,11 @@
 # Validação do MVP de jogos
 
+## Status no painel móvel — issue #34 — 17 de dezembro de 2026
+
+O painel móvel exibe o status uma vez no resumo abaixo do nome de cada conta. O indicador colorido permanece junto ao nome. A interface Windows permanece inalterada neste ajuste.
+
+A release Ubuntu `mobile-account-status-20261216-01` foi verificada com serviço ativo e habilitado, health `ready` e `check-panel.py` aprovado. A conferência visual no Chrome Android continua pendente.
+
 ## Avisos de bônus e imagem das notificações — issue #26 — 9 de dezembro de 2026
 
 **Implementação:** Twitch e Kick deixam `notifyBonus` desligado mesmo quando uma instalação existente ainda salva essa preferência como ligada. O controle IPC também não consegue reativá-la. As notificações de canal que continuarem ativas não definem a imagem do Idleterino.

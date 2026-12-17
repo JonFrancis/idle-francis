@@ -89,10 +89,6 @@ h1 { color: #F6EEF5; font-size: 23px; letter-spacing: -.03em; }
 .account-dot.warning { color: #FBBF24; background: #FBBF24; }
 .account-dot.error { color: #F87171; background: #F87171; }
 .account-name { overflow: hidden; color: #F6EEF5; font-size: 12px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
-.account-status { flex: 0 0 auto; color: #B69DB3; font-size: 10px; }
-.account-status.good { color: #4ADE80; }
-.account-status.warning { color: #FBBF24; }
-.account-status.error { color: #FCA5A5; }
 .account-summary { display: grid; gap: 2px; padding-left: 14px; color: #B69DB3; font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
 .account-summary .good { color: #4ADE80; }
 .account-summary .warning { color: #F0C05A; }
@@ -142,7 +138,6 @@ h1 { color: #F6EEF5; font-size: 23px; letter-spacing: -.03em; }
   .game-heading { align-items: flex-start; }
   .game-heading-controls { flex-direction: column; align-items: flex-end; gap: 5px; }
   .account-row { gap: 6px; }
-  .account-status { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .account-memory { font-size: 7px; }
   .setting-section { grid-template-columns: 1fr; gap: 13px; }
   .host-buttons button { flex: 1; }
@@ -158,7 +153,6 @@ h1 { color: #F6EEF5; font-size: 23px; letter-spacing: -.03em; }
   .overview { grid-template-columns: 1fr; gap: 15px; }
   .overview-secondary { grid-template-columns: 1fr 1fr; }
   .game-heading h3 { font-size: 10px; }
-  .account-status { max-width: 78px; }
   .setting-readouts { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }

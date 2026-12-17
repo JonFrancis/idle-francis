@@ -87,7 +87,8 @@ function renderValorIdleSummary(summary, session) {
   const chests = Array.isArray(summary.chests)
     ? summary.chests.map((chest) => `${chestNames[chest.type] || "Baú"} ${Number.isSafeInteger(chest.count) && chest.count >= 0 ? chest.count : "—"}`).join(" · ")
     : "—";
-  return `<span>Equipe: ${heroes}</span><span>Baús: ${chests}</span>`;
+  const status = statusPresentation(session, "valor-idle");
+  return `<span class="${status.tone}">${escapeHtml(status.label)}</span><span>Equipe: ${heroes}</span><span>Baús: ${chests}</span>`;
 }
 
 function renderAccount(account, group, sessionsById) {
@@ -101,10 +102,11 @@ function renderAccount(account, group, sessionsById) {
   if (integrationId === "pokeidle") summary = renderPokeIdleSummary(session?.pokeIdleSummary, session);
   else if (integrationId === "grand-line-idleverse") summary = renderGrandLineSummary(session?.grandLineSummary, session);
   else if (integrationId === "valor-idle") summary = renderValorIdleSummary(session?.valorIdleSummary, session);
+  else summary = `<span class="${status.tone}">${escapeHtml(status.label)}</span>`;
   const memory = session && session.status !== "stopped" ? formatMemory(session.memoryMiB) : "0 MiB";
   return `<article class="account-row">
     <div class="account-main">
-      <div class="account-title"><span class="account-dot ${stateClass}" aria-hidden="true"></span><span class="account-name">${escapeHtml(account.name)}</span><span class="account-status ${status.tone}">${escapeHtml(status.label)}</span></div>
+      <div class="account-title"><span class="account-dot ${stateClass}" aria-hidden="true"></span><span class="account-name">${escapeHtml(account.name)}</span></div>
       ${summary ? `<div class="account-summary">${summary}</div>` : ""}
     </div>
     <span class="account-memory" title="RAM do renderizador desta conta">${escapeHtml(memory)}</span>

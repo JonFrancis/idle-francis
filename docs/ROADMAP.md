@@ -1,5 +1,7 @@
 # Roadmap do Idle Francis
 
+- **#34 — painel móvel:** status exibido uma vez no resumo de cada conta, com indicador colorido junto ao nome. A revisão visual no Chrome Android continua pendente.
+
 ## MVP: jogos e plataformas de vídeo
 
 - Gerenciar um grupo por jogo, com uma URL por grupo e várias contas isoladas.

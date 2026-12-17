@@ -4,10 +4,31 @@ import { createServer, request } from "node:http";
 import { connect } from "node:net";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
 import { startUbuntuPanel, type UbuntuPanelOptions } from "../src/main/remote/ubuntu-panel.js";
 
 const origin = "https://idle.example.ts.net";
 const ownerHeaders = { "tailscale-user-login": "owner@example.com" };
+
+test("mobile account titles omit status text and keep it once in the summary", async () => {
+  const source = await readFile("src/panel/panel.js", "utf8");
+  const render = runInNewContext(`${source.slice(0, source.indexOf("function renderGroups("))}; renderAccount`) as
+    (account: object, group: object, sessions: Map<string, object>) => string;
+  const cases = [
+    { integrationId: "pokeidle", session: { status: "running", pokeIdleSummary: { huntState: "hunting" } }, label: "Hunt ativa" },
+    { integrationId: "grand-line-idleverse", session: { status: "running", grandLineSummary: { huntState: "hunting", accountLevel: 12 } }, label: "Caçando" },
+    { integrationId: "valor-idle", session: { status: "running", valorIdleSummary: { heroes: [], chests: [] } }, label: "Página aberta" },
+    { integrationId: "other", session: { status: "running" }, label: "Página aberta" },
+    { integrationId: "pokeidle", session: { status: "failed" }, label: "Jogo sem conexão" },
+  ];
+  for (const { integrationId, session, label } of cases) {
+    const html = render({ id: "a", name: "Conta" }, { integrationId }, new Map([["a", session]]));
+    const title = html.match(/<div class="account-title">([\s\S]*?)<\/div>/)?.[1];
+    assert.ok(title, integrationId);
+    assert.ok(!title.includes(label), integrationId);
+    assert.equal(html.split(label).length - 1, 1, integrationId);
+  }
+});
 
 function hostControlStub(): UbuntuPanelOptions["hostControl"] {
   const status = {
