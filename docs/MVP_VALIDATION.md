@@ -1,5 +1,11 @@
 # Validação do MVP de jogos
 
+## Duração da Hunt PokéIdle — issue #33 — 17 de dezembro de 2026
+
+Os resumos Windows e móvel mostram horas totais e minutos junto ao Pokémon durante a Hunt ativa, usando o cronômetro da sessão do jogo. Sem cronômetro disponível, a duração fica oculta. O tempo pode continuar após uma troca de Pokémon quando o jogo mantém o mesmo cronômetro.
+
+A duração foi instalada no Windows e implantada no Ubuntu na release `pokeidle-hunt-duration-20261216-01`, com typecheck e testes aprovados. A comparação visual com o cronômetro em uma Hunt real permanece pendente.
+
 ## Status no painel móvel — issue #34 — 17 de dezembro de 2026
 
 O painel móvel exibe o status uma vez no resumo abaixo do nome de cada conta. O indicador colorido permanece junto ao nome. A interface Windows permanece inalterada neste ajuste.

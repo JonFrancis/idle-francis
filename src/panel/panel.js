@@ -51,12 +51,19 @@ function statusPresentation(session, integrationId) {
   return { label: statusLabels[sessionStatus(session)], tone: session?.status === "running" ? "good" : session?.status === "failed" ? "error" : session?.status === "starting" || session?.status === "stopping" ? "warning" : "" };
 }
 
+function formatPokeIdleHuntDuration(summary, state, now = Date.now()) {
+  if (state !== "hunting" || !Number.isSafeInteger(summary?.sessionStartedAt) || summary.sessionStartedAt < 0) return "";
+  const minutes = Math.floor(Math.max(0, now - summary.sessionStartedAt) / 60_000);
+  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}min`;
+}
+
 function renderPokeIdleSummary(summary, session) {
   if (!summary) return `<span>${escapeHtml(statusPresentation(session, "pokeidle").label)}</span>`;
   const state = pokeIdleState(session);
   const status = statusPresentation(session, "pokeidle");
   const level = Number.isSafeInteger(summary.trainerLevel) ? summary.trainerLevel : "—";
   const activePokemon = summary.activePokemon?.name ? ` · ${escapeHtml(summary.activePokemon.name)}` : "";
+  const huntDuration = formatPokeIdleHuntDuration(summary, state);
   const best = summary.bestPokemon
     ? `Destaque: ${summary.bestPokemon.shiny ? "✦ " : ""}${escapeHtml(summary.bestPokemon.name)}${summary.bestPokemon.note == null ? "" : ` · nota ${summary.bestPokemon.note.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}`}`
     : "Destaque: nenhuma captura nesta sessão";
@@ -64,7 +71,7 @@ function renderPokeIdleSummary(summary, session) {
     ? summary.rareDrops.map((drop) => `${drop.count}× ${escapeHtml(drop.name)}`).join(" · ")
     : "nenhum drop raro";
   const safeStatus = state === "hunting" ? "good" : state === "idle" || state === "outside" || state === "disconnected" ? status.tone : "warning";
-  return `<span class="${safeStatus}">${escapeHtml(status.label)}${activePokemon}</span>
+  return `<span class="${safeStatus}">${escapeHtml(status.label)}${activePokemon}${huntDuration ? ` · ${huntDuration}` : ""}</span>
     <span>Nv. ${level} · Shiny: ${Number(summary.shiniesSeen) || 0} vistos / ${Number(summary.shiniesCaught) || 0} capturados</span>
     <span>${best}</span>
     <span>Drops raros: ${rareDrops}</span>`;
