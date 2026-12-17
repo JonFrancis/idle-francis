@@ -4,7 +4,7 @@
 
 **Implementação:** o botão de energia ao lado de Executar em desliga todas as contas do jogo no computador atribuído. O estado desligado é persistido no Ubuntu e impede a abertura automática. Ligar solicita a abertura das contas locais do jogo. A operação aguarda a confirmação do computador responsável.
 
-**Validação técnica:** na versão integrada à main, 73 testes passaram no Windows, incluindo parada seletiva, persistência, retomada e reversão de comandos pendentes. Typecheck, build e verificações de sintaxe passaram. Uma versão anterior passou pelos testes no Ubuntu e teve o painel verificado. O primeiro pacote Windows foi instalado no destino dos atalhos e os botões foram confirmados pela árvore de acessibilidade.
+**Validação técnica:** 73 testes passaram no Windows e no Ubuntu na revisão 4f9aa9a, incluindo parada seletiva, persistência, retomada e reversão de comandos pendentes. Typecheck, build, verificações de sintaxe e testes de carregamento e encerramento do Electron passaram. A release Ubuntu game-power-main-4f9aa9a está ativa e habilitada, com health ready e check-panel aprovado. O primeiro pacote Windows foi instalado no destino dos atalhos e os botões foram confirmados pela árvore de acessibilidade. A revisão 4f9aa9a ainda não foi instalada no Windows.
 
 **Uso real:** falta o proprietário confirmar desligamento e retomada de um jogo com contas reais. A validação técnica não comprova autenticação ou progresso dentro do jogo.
 
