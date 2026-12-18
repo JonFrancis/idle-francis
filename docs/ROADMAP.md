@@ -1,5 +1,9 @@
 # Roadmap do Idle Francis
 
+## Ultra Economia do PokéIdle — #40
+
+A correção da recarga após troca rápida de foco foi implantada no Windows e no Ubuntu. Os testes passaram e o proprietário confirmou o resultado em uso. A tarefa está concluída.
+
 ## Correção da regressão de Twitch/Kick — #37
 
 A integração removida voltou na integração da `main` usada na atualização da Hunt. A correção remove os controles, o processo de canais e os módulos incorporados, com teste de regressão. A validação de implantação está registrada em [MVP_VALIDATION.md](MVP_VALIDATION.md). As seções históricas abaixo sobre canais registram o escopo anterior à remoção.

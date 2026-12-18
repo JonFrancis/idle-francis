@@ -1,5 +1,13 @@
 # Validação do MVP de jogos
 
+## Ultra Economia após troca de foco — #40 — 18 de dezembro de 2026
+
+**Implementação:** a view conserva a necessidade de recarga quando a conta ganha foco durante a gravação das flags. Ao voltar ao segundo plano, a recarga pendente aplica o modo no jogo.
+
+**Validação técnica:** a reprodução com a fábrica real e uma view simulada falhou antes da correção e passou depois. Os 74 testes e o typecheck passaram no Windows, e os 78 testes, typecheck e cenários Electron passaram no Ubuntu. Os testes de foco e segundo plano passaram no app.asar instalado no Windows. A release Ubuntu `pokeidle-ultra-20261218-01` está ativa, habilitada e com health `ready`.
+
+**Uso real:** o proprietário confirmou que o resultado está correto após a atualização.
+
 ## Remoção da regressão Twitch/Kick — 17 de dezembro de 2026
 
 A integração antiga voltou na atualização da Hunt porque ainda estava presente na `main` integrada. Foram removidos os botões, os handlers IPC, o adaptador e os módulos incorporados. O teste de regressão falhou antes da correção e passou depois. Typecheck, 78 testes e empacotamento Windows passaram.

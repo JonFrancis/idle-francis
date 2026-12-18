@@ -169,6 +169,7 @@ export function createGameViewFactory(
       let backgroundThrottlingEnabled = true;
       let pokeIdleBackgroundModeEnabled = false;
       let pokeIdleModeReloadPending = false;
+      let pokeIdleModeNeedsReload = false;
       let grandLineLightModeEnabled = false;
       let grandLineAutoEnterEnabled = false;
       let pokeIdleAutoHuntMode: PokeIdleAutoHuntMode = "xp";
@@ -184,9 +185,11 @@ export function createGameViewFactory(
           }
           return changed;
         })()`).then((changed) => {
-          if (!changed || (!pokeIdleBackgroundModeEnabled && gameMode !== "scene") || pokeIdleModeReloadPending || !isAlive()) return;
+          if (changed) pokeIdleModeNeedsReload = true;
+          if (!pokeIdleModeNeedsReload || (!pokeIdleBackgroundModeEnabled && gameMode !== "scene") || pokeIdleModeReloadPending || !isAlive()) return;
           // One reload applies the stored flags. Do not enter a reload loop if the game rewrites them on load.
           pokeIdleModeReloadPending = true;
+          pokeIdleModeNeedsReload = false;
           contents.reload();
         }).catch(() => {});
       };
@@ -219,6 +222,7 @@ export function createGameViewFactory(
       contents.on("did-finish-load", () => {
         if (pokeIdleModeReloadPending) {
           pokeIdleModeReloadPending = false;
+          pokeIdleModeNeedsReload = false;
           return;
         }
         applyPokeIdleMode();
@@ -309,7 +313,10 @@ export function createGameViewFactory(
         setGameMode: (mode) => {
           if (!isAlive()) return;
           if (isPokeIdleUrl(url) && isPokeIdleMode(mode)) {
-            if (gameMode === mode) return;
+            if (gameMode === mode) {
+              if (pokeIdleModeNeedsReload && pokeIdleBackgroundModeEnabled) applyPokeIdleMode();
+              return;
+            }
             // The manager sends a mode only after this session leaves the foreground.
             gameMode = mode;
             if (pokeIdleBackgroundModeEnabled || mode === "scene") applyPokeIdleMode();
