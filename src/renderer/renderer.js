@@ -176,12 +176,6 @@ function grandLineSummaryStatus(session) {
   return state === "hunting" || state === "idle" ? state : "unknown";
 }
 
-function formatPokeIdleHuntDuration(summary, state, now = Date.now()) {
-  if (state !== "hunting" || !Number.isSafeInteger(summary?.sessionStartedAt) || summary.sessionStartedAt < 0) return "";
-  const minutes = Math.floor(Math.max(0, now - summary.sessionStartedAt) / 60_000);
-  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}min`;
-}
-
 function renderPokeIdleAccountSummary(summary, state) {
   if (!summary) {
     const placeholder = state === "stopped" ? "Sessão parada"
@@ -201,7 +195,6 @@ function renderPokeIdleAccountSummary(summary, state) {
         <span>${escapeHtml(summary.activePokemon.name)}</span>
       </span>`
     : "";
-  const huntDuration = formatPokeIdleHuntDuration(summary, state);
   const best = summary.bestPokemon
     ? `Destaque: ${summary.bestPokemon.shiny ? "✦ " : ""}${escapeHtml(summary.bestPokemon.name)}${summary.bestPokemon.note == null ? "" : ` · nota ${summary.bestPokemon.note.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}`}`
     : "Destaque: nenhuma captura nesta sessão";
@@ -213,7 +206,7 @@ function renderPokeIdleAccountSummary(summary, state) {
     : "<span>nenhum drop raro</span>";
   return `<div class="pokeidle-summary" title="${escapeHtml(statusText)}">
     <div class="pokeidle-summary-line pokeidle-summary-statusline">
-      <span class="pokeidle-summary-status">${escapeHtml(statusText)}</span>${activePokemon}${huntDuration ? `<span> · ${huntDuration}</span>` : ""}
+      <span class="pokeidle-summary-status">${escapeHtml(statusText)}</span>${activePokemon}
     </div>
     <span class="pokeidle-summary-line">Nv. ${level} · Shiny: ${summary.shiniesSeen} vistos / ${summary.shiniesCaught} capturados</span>
     <span class="pokeidle-summary-line">${best}</span>
@@ -332,10 +325,6 @@ function renderHome() {
     const groupId = escapeHtml(group.id);
     const controlKey = escapeHtml(group.controlKey || "");
     const executionHost = group.executionHost || hostControlStatus?.gameHosts?.[group.controlKey] || hostControlStatus?.activeHost || "ubuntu";
-    const power = hostControlStatus?.gamePower?.[group.controlKey];
-    const powerOn = power?.enabled !== false;
-    const powerDisabled = !hostControlStatus?.connected || !hostControlStatus.gamePower || hostControlStatus.phase !== "active";
-    const powerLabel = powerOn ? "Desligar" : "Ligar";
     const gameHostButtons = ["windows", "ubuntu"].map((target) => {
       const available = Boolean(hostControlStatus?.connected
         && hostControlStatus.gameKeys?.ubuntu?.includes(group.controlKey)
@@ -415,7 +404,6 @@ function renderHome() {
         <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0">
           <div class="home-game-host-switch" role="group" aria-label="Computador do jogo ${groupName}">
             <span>Executar em</span>${gameHostButtons}
-            <button type="button" class="game-power-button" data-game-power="${groupId}" data-enabled="${!powerOn}" aria-label="${powerLabel} ${groupName}" title="${powerLabel} ${groupName}" aria-pressed="${powerOn}"${powerDisabled ? " disabled" : ""}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v10M6.3 5.8a9 9 0 1 0 11.4 0"/></svg></button>
           </div>
           <div class="w-36">
             <div class="flex items-center justify-between text-[11px] mb-1">
@@ -800,9 +788,6 @@ function openAccountDialog(groupId, account = null) {
   byId("account-dialog-title").textContent = account ? "Renomear conta" : "Adicionar conta";
   byId("save-account").textContent = account ? "Salvar nome" : "Adicionar conta";
   const group = groups.find((item) => item.id === groupId);
-  const syncField = byId("hunt-sync-name-field");
-  syncField.hidden = !account || group?.integration?.id !== "pokeidle";
-  form.elements.huntSyncName.value = account?.huntSyncName || account?.name || "";
   const note = byId("account-rule-note");
   note.hidden = Boolean(account) || !group?.integration?.accountRuleNote;
   if (!note.hidden) {
@@ -887,17 +872,6 @@ homeScreen.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();
     void runAction(() => deleteGameGroup(deleteButton.dataset.deleteGroup));
-    return;
-  }
-
-  const powerButton = event.target instanceof Element ? event.target.closest("[data-game-power]") : null;
-  if (powerButton) {
-    event.preventDefault();
-    event.stopPropagation();
-    void runAction(async () => {
-      hostControlStatus = await window.idleFrancis.setGamePower(powerButton.dataset.gamePower, powerButton.dataset.enabled === "true");
-      await refresh();
-    });
     return;
   }
 
@@ -996,7 +970,6 @@ for (const [id, key] of [["launch-at-startup", "launchAtSystemStartup"], ["resto
     }
   }));
 }
-
 byId("economy-toggle").addEventListener("click", () => runAction(async () => {
   const enabled = !globalEconomy;
   await window.idleFrancis.setGlobalEconomy(enabled);
@@ -1036,14 +1009,9 @@ byId("group-form").addEventListener("submit", (event) => {
 byId("account-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const name = event.currentTarget.elements.name.value;
-  const syncName = event.currentTarget.elements.huntSyncName.value.trim();
-  const syncEnabled = !byId("hunt-sync-name-field").hidden;
   runAction(async () => {
     try {
-      if (editingAccountId) {
-        if (syncEnabled) await window.idleFrancis.setHuntSyncName(accountDialogGroupId, editingAccountId, syncName || name);
-        await window.idleFrancis.renameAccount(accountDialogGroupId, editingAccountId, name);
-      }
+      if (editingAccountId) await window.idleFrancis.renameAccount(accountDialogGroupId, editingAccountId, name);
       else await window.idleFrancis.createAccount(accountDialogGroupId, name);
       accountDialog.close();
       await refresh();
@@ -1052,10 +1020,6 @@ byId("account-form").addEventListener("submit", (event) => {
     }
   });
 });
-
-void window.idleFrancis.getAppVersion().then((version) => {
-  byId("app-version").textContent = `v${version}`;
-}).catch(() => {});
 
 void refresh().catch(showError);
 setInterval(() => { void refresh().catch(() => {}); }, 3000);
