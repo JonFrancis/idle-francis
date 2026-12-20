@@ -97,6 +97,15 @@ function isHostControlStatus(value) {
         return false;
     if (transition.gameKey !== undefined && !(0, host_control_js_1.isGameControlKey)(transition.gameKey))
         return false;
+    if (transition.gameKey !== undefined) {
+        const gameHosts = candidate.gameHosts;
+        const gameKeys = candidate.gameKeys;
+        const expectedGameHost = candidate.phase === "stopping" ? transition.fromHost : transition.toHost;
+        return candidate.activeHost !== null
+            && gameHosts?.[transition.gameKey] === expectedGameHost
+            && Array.isArray(gameKeys?.ubuntu) && gameKeys.ubuntu.includes(transition.gameKey)
+            && Array.isArray(gameKeys?.windows) && gameKeys.windows.includes(transition.gameKey);
+    }
     return candidate.phase === "stopping"
         ? candidate.activeHost === transition.fromHost
         : candidate.activeHost === transition.toHost;
