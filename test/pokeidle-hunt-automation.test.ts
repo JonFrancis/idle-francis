@@ -296,12 +296,12 @@ test("the selector persists each criterion and applies XP, Outland, and gold ord
   assert.deepEqual(scenario.bridgeModes, ["outland", "gold", "manual"]);
 });
 
-test("local browser preferences cannot override the shared Hunt criterion", async () => {
+test("a previously disabled XP switch migrates to the manual selector choice", async () => {
   const scenario = makeScenario("xp", false, "false");
-  assert.equal(scenario.mode(), "xp");
+  assert.equal(scenario.mode(), "manual");
   await scenario.advance(0);
-  assert.equal(scenario.analysisCalls.length, 1);
-  assert.equal(scenario.mode(), "xp");
+  assert.equal(scenario.analysisCalls.length, 0);
+  assert.equal(scenario.modeOptions()[0]?.value, "manual");
 });
 
 test("retries a rejected XP Hunt choice while the automation still owns the map", async () => {

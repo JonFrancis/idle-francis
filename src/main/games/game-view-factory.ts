@@ -126,6 +126,7 @@ export function createGameViewFactory(
   grandLineSessionVault?: GrandLineSessionVault,
   extensionManager?: GameExtensionManager,
   findGroup?: (groupId: string) => GameGroup | undefined,
+  includePokeIdleVoteStatus = false,
 ): GameWindowFactory {
   return {
     create({ accountId, groupId, partition, url, onClosed }) {
@@ -168,41 +169,26 @@ export function createGameViewFactory(
       let backgroundThrottlingEnabled = true;
       let pokeIdleBackgroundModeEnabled = false;
       let pokeIdleModeReloadPending = false;
-      let pokeIdleModeNeedsReload = false;
-      let pokeIdleModeApplying = false;
-      let pokeIdleModeRequested = false;
       let grandLineLightModeEnabled = false;
       let grandLineAutoEnterEnabled = false;
       let pokeIdleAutoHuntMode: PokeIdleAutoHuntMode = "xp";
       let pokeIdleHuntAutomationInjected = false;
       const applyPokeIdleMode = () => {
-        pokeIdleModeRequested = true;
-        if (pokeIdleModeApplying || pokeIdleModeReloadPending) return;
-        pokeIdleModeApplying = true;
-        void (async () => {
-          while (pokeIdleModeRequested && !pokeIdleModeReloadPending) {
-            pokeIdleModeRequested = false;
-            if (!isAlive() || (!pokeIdleBackgroundModeEnabled && gameMode !== "scene") || !isPokeIdleUrl(contents.getURL()) || !isPokeIdleMode(gameMode)) return;
-            const flags = POKEIDLE_MODE_FLAGS[gameMode];
-            const changed = await contents.executeJavaScript(`(() => {
-              const wanted = ${JSON.stringify(flags)};
-              let changed = false;
-              for (const [key, value] of Object.entries(wanted)) {
-                if (localStorage.getItem(key) !== value) { localStorage.setItem(key, value); changed = true; }
-              }
-              return changed;
-            })()`);
-            if (changed) pokeIdleModeNeedsReload = true;
-            if (pokeIdleModeRequested) continue;
-            if (!pokeIdleModeNeedsReload || (!pokeIdleBackgroundModeEnabled && gameMode !== "scene") || !isAlive()) return;
-            pokeIdleModeReloadPending = true;
-            pokeIdleModeNeedsReload = false;
-            contents.reload();
+        if (!isAlive() || !pokeIdleBackgroundModeEnabled || !isPokeIdleUrl(contents.getURL()) || !isPokeIdleMode(gameMode)) return;
+        const flags = POKEIDLE_MODE_FLAGS[gameMode as keyof typeof POKEIDLE_MODE_FLAGS];
+        void contents.executeJavaScript(`(() => {
+          const wanted = ${JSON.stringify(flags)};
+          let changed = false;
+          for (const [key, value] of Object.entries(wanted)) {
+            if (localStorage.getItem(key) !== value) { localStorage.setItem(key, value); changed = true; }
           }
-        })().catch(() => {}).finally(() => {
-          pokeIdleModeApplying = false;
-          if (pokeIdleModeRequested && !pokeIdleModeReloadPending) applyPokeIdleMode();
-        });
+          return changed;
+        })()`).then((changed) => {
+          if (!changed || !pokeIdleBackgroundModeEnabled || pokeIdleModeReloadPending || !isAlive()) return;
+          // One reload applies the stored flags. Do not enter a reload loop if the game rewrites them on load.
+          pokeIdleModeReloadPending = true;
+          contents.reload();
+        }).catch(() => {});
       };
       const applyGrandLineLightMode = (enabled: boolean) => {
         grandLineLightModeEnabled = enabled;
@@ -233,7 +219,6 @@ export function createGameViewFactory(
       contents.on("did-finish-load", () => {
         if (pokeIdleModeReloadPending) {
           pokeIdleModeReloadPending = false;
-          if (pokeIdleModeRequested) applyPokeIdleMode();
           return;
         }
         applyPokeIdleMode();
@@ -246,7 +231,7 @@ export function createGameViewFactory(
       contents.on("did-finish-load", () => applyPokeIdleAutoHuntMode(pokeIdleAutoHuntMode));
       contents.on("did-finish-load", () => {
         if (!isAlive() || !isPokeIdleUrl(contents.getURL())) return;
-        void contents.executeJavaScript(pokeIdleSummaryScript()).catch(() => {});
+        void contents.executeJavaScript(pokeIdleSummaryScript(includePokeIdleVoteStatus)).catch(() => {});
       });
       contents.on("did-finish-load", () => {
         if (!isAlive() || !isGrandLine || getGameIntegration(contents.getURL())?.id !== "grand-line-idleverse") return;
@@ -285,6 +270,7 @@ export function createGameViewFactory(
           attached = false;
         },
         focus: () => { if (isAlive()) contents.focus(); },
+        reload: () => { if (isAlive()) contents.reload(); },
         claimPokeIdlePass: async (keepPassOpen) => {
           if (!isAlive() || !isPokeIdleUrl(contents.getURL())) return "not-ready";
           contents.setBackgroundThrottling(false);
@@ -314,25 +300,18 @@ export function createGameViewFactory(
         },
         setBackgroundThrottling: (enabled) => {
           if (!isAlive()) return;
-          const enteredBackground = enabled && !pokeIdleBackgroundModeEnabled;
           backgroundThrottlingEnabled = enabled;
           contents.setBackgroundThrottling(enabled);
           if (isPokeIdleUrl(url)) pokeIdleBackgroundModeEnabled = enabled;
-          // The game may have changed its own settings since the last background visit.
-          if (isPokeIdleUrl(url) && enteredBackground) applyPokeIdleMode();
           if (isGrandLine && !enabled) applyGrandLineLightMode(false);
         },
         setBounds: (bounds) => { if (isAlive()) view.setBounds(bounds); },
         setGameMode: (mode) => {
           if (!isAlive()) return;
           if (isPokeIdleUrl(url) && isPokeIdleMode(mode)) {
-            if (gameMode === mode) {
-              if (pokeIdleModeNeedsReload && pokeIdleBackgroundModeEnabled) applyPokeIdleMode();
-              return;
-            }
             // The manager sends a mode only after this session leaves the foreground.
             gameMode = mode;
-            if (pokeIdleBackgroundModeEnabled || mode === "scene") applyPokeIdleMode();
+            if (pokeIdleBackgroundModeEnabled) applyPokeIdleMode();
             return;
           }
           if (isGrandLine && mode === "light") applyGrandLineLightMode(true);

@@ -6,11 +6,8 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { hostLabel, identifyHost } from "./host-kind.js";
 import { bindGameViewLifetime, createGameViewFactory } from "./games/game-view-factory.js";
-import { gameControlKey } from "./games/game-control-key.js";
 import { GRAND_LINE_TOKEN_CHANNEL, GrandLineSessionVault } from "./games/grand-line-session-vault.js";
-import { GameLibrary, isPokeIdleAutoHuntMode, type PokeIdleAutoHuntMode } from "./games/game-library.js";
-import { huntAccounts } from "./games/pokeidle-hunt-sync.js";
-import type { HuntModes } from "./runtime/host-control.js";
+import { GameLibrary, isPokeIdleAutoHuntMode } from "./games/game-library.js";
 import { GameExtensionManager, type ExtensionSessionLike } from "./games/game-extension-manager.js";
 import { POKEIDLE_EXTENSIONS, ROTOM_SNIPER_EXTENSION_ID } from "./games/extension-catalog.js";
 import { GameSessionManager, partitionForAccount, type GameViewBounds } from "./games/game-session-manager.js";
@@ -22,10 +19,12 @@ import { HttpHostControlClient } from "./runtime/remote-host-control.js";
 import { buildUbuntuUserService } from "./runtime/startup-manager.js";
 import { bindWindowsBackgroundBehavior } from "./runtime/windows-background.js";
 import { restoreGameSessions } from "./runtime/restore-game-sessions.js";
-import { startUbuntuPanel } from "./remote/ubuntu-panel.js";
+import { startUbuntuPanel, type MobileAccountReloadResult } from "./remote/ubuntu-panel.js";
+import { MobilePushService } from "./remote/mobile-push.js";
+import { MobileGameNotificationMonitor, type MobileNotificationAccount } from "./remote/mobile-game-notifications.js";
+import { IdleterinoChannels } from "./channels/idleterino-adapter.js";
 import { sumWorkingSetMiB } from "./process-memory.js";
 import { nextPokeIdlePassRun } from "./games/pokeidle-pass-schedule.js";
-import { DailyGameCheck } from "./runtime/daily-game-check.js";
 
 const host = identifyHost();
 let runtime: RuntimeCoordinator;
@@ -37,17 +36,23 @@ let mainWindow: BrowserWindow | undefined;
 let tray: Tray | undefined;
 let reportedGameBounds: GameViewBounds | undefined;
 let ubuntuPanel: Awaited<ReturnType<typeof startUbuntuPanel>> | undefined;
+let mobilePush: MobilePushService | undefined;
+let mobileGameNotificationMonitor: MobileGameNotificationMonitor | undefined;
+let mobileNotificationTimer: ReturnType<typeof setInterval> | undefined;
 let grandLineSessionVault: GrandLineSessionVault | undefined;
+let channels: IdleterinoChannels | undefined;
 let ubuntuHostControl: UbuntuHostControlCoordinator | undefined;
 let windowsHostControl: WindowsHostControlAgent | undefined;
 const rotomCockpitWindows = new Map<string, BrowserWindow>();
 let isQuitting = false;
 let showWindowWhenReady = false;
 let pokeIdlePassTimer: ReturnType<typeof setTimeout> | undefined;
-let dailyGameCheck: DailyGameCheck | undefined;
-const checkedAccounts = new Map<string, { opened: boolean; timer: ReturnType<typeof setTimeout> | undefined }>();
 const backgroundLaunch = process.env.IDLE_FRANCIS_BACKGROUND === "1" || process.argv.includes("--background");
 const execFileAsync = promisify(execFile);
+const originalUserAgent = app.userAgentFallback;
+app.userAgentFallback = originalUserAgent.replace(/ (Electron|idle-francis|IdleFrancis)\/\S+/g, "");
+app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
+app.commandLine.appendSwitch("disable-background-media-suspend");
 if (process.platform === "linux") app.commandLine.appendSwitch("password-store", "gnome-libsecret");
 app.setName("Idle Francis");
 if (process.env.IDLE_FRANCIS_DATA_DIR) app.setPath("userData", resolve(process.env.IDLE_FRANCIS_DATA_DIR));
@@ -79,30 +84,13 @@ function currentHostControlStatus(): HostControlStatus {
   };
 }
 
-function canStartGameSessions(gameKey?: string): boolean {
+function canStartGameSessions(): boolean {
   return host === "ubuntu"
-    ? ubuntuHostControl?.canStartSessions(host, gameKey) === true
-    : windowsHostControl?.canStartSessions(gameKey) === true;
-}
-
-function localHuntAccounts() {
-  return huntAccounts(library.snapshot()).map(({ key, mode }) => ({ key, mode }));
-}
-
-function applySharedHuntModes(modes: HuntModes): void {
-  const byAccount = new Map<string, PokeIdleAutoHuntMode>();
-  for (const group of library.snapshot()) {
-    if (getGameIntegration(group.url)?.id !== "pokeidle") continue;
-    for (const account of group.accounts) byAccount.set(account.id, account.autoHuntMode ?? "xp");
-  }
-  for (const { account, key, mode } of huntAccounts(library.snapshot())) {
-    byAccount.set(account.id, modes[key] ?? mode);
-  }
-  gameSessions.setPokeIdleAutoHuntModes(byAccount);
+    ? ubuntuHostControl?.canStartSessions(host) === true
+    : windowsHostControl?.canStartSessions() === true;
 }
 
 function mobilePanelSnapshot() {
-  const hostControl = currentHostControlStatus();
   const metrics = app.getAppMetrics();
   const bindings = gameSessions.processBindings();
   const bindingByAccount = new Map(bindings.map((binding) => [binding.accountId, binding]));
@@ -126,13 +114,10 @@ function mobilePanelSnapshot() {
     };
   });
   const groups = library.snapshot().map((group) => {
-    const controlKey = gameControlKey(group);
     const groupBindings = bindings.filter((binding) => binding.groupId === group.id);
     return {
       id: group.id,
       name: group.name,
-      controlKey,
-      executionHost: hostControl.gameHosts?.[controlKey] ?? hostControl.activeHost,
       integrationId: getGameIntegration(group.url)?.id ?? null,
       memoryMiB: memoryForBindings(groupBindings),
       accounts: group.accounts.map((account) => ({ id: account.id, name: account.name })),
@@ -146,6 +131,24 @@ function mobilePanelSnapshot() {
     globalEconomy: gameSessions.globalEconomyEnabled(),
     memoryMiB: memoryForBindings(bindings),
   };
+}
+
+function mobileNotificationAccounts(): MobileNotificationAccount[] {
+  const sessionById = new Map(runtime.snapshot().sessions.map((item) => [item.id, item]));
+  return library.snapshot().flatMap((group) => {
+    const integrationId = getGameIntegration(group.url)?.id;
+    if (integrationId !== "pokeidle" && integrationId !== "grand-line-idleverse") return [];
+    return group.accounts.map((account) => ({
+      id: account.id,
+      groupName: group.name,
+      accountName: account.name,
+      integrationId,
+      status: sessionById.get(account.id)?.status ?? "stopped",
+      summaryObservedAt: gameSessions.summaryObservedAt(account.id),
+      pokeIdleSummary: integrationId === "pokeidle" ? gameSessions.pokeIdleSummary(account.id) : null,
+      grandLineSummary: integrationId === "grand-line-idleverse" ? gameSessions.grandLineSummary(account.id) : null,
+    }));
+  });
 }
 
 function schedulePokeIdlePassAutomation(): void {
@@ -165,8 +168,11 @@ function schedulePokeIdlePassAutomation(): void {
 async function runPokeIdlePassAutomation(): Promise<void> {
   const accounts = library.snapshot()
     .filter((group) => getGameIntegration(group.url)?.id === "pokeidle")
-    .filter((group) => canStartGameSessions(gameControlKey(group)))
     .flatMap((group) => group.accounts.map((account) => ({ group: group.name, ...account })));
+  if (!canStartGameSessions()) {
+    console.info("Passe diário PokéIdle: execução ignorada neste computador porque ele não é o computador ativo.");
+    return;
+  }
 
   for (const account of accounts) {
     let result: string;
@@ -178,43 +184,6 @@ async function runPokeIdlePassAutomation(): Promise<void> {
     console.info(`Passe diário PokéIdle · ${account.group} · ${account.name}: ${result}`);
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
-}
-
-function finishAccountCheck(accountId: string): void {
-  const check = checkedAccounts.get(accountId);
-  if (!check) return;
-  if (check.timer) clearTimeout(check.timer);
-  checkedAccounts.delete(accountId);
-  gameSessions.setHuntCheckActive(accountId, false);
-}
-
-async function runDailyGameCheck(): Promise<void> {
-  const accounts = library.snapshot()
-    .filter((group) => canStartGameSessions(gameControlKey(group)))
-    .flatMap((group) => group.accounts.map((account) => ({ group, account })));
-  await Promise.all(accounts.map(async ({ group, account }) => {
-    if (checkedAccounts.has(account.id) || !canStartGameSessions(gameControlKey(group))) return;
-    const status = runtime.snapshot().sessions.find((session) => session.id === account.id)?.status;
-    const check = { opened: status !== "running" && status !== "starting", timer: undefined as ReturnType<typeof setTimeout> | undefined };
-    checkedAccounts.set(account.id, check);
-    gameSessions.setHuntCheckActive(account.id, true);
-    try {
-      if (check.opened) await runtime.startSession(account.id);
-      if (checkedAccounts.get(account.id) !== check) return;
-      check.timer = setTimeout(() => {
-        if (checkedAccounts.get(account.id) !== check) return;
-        const close = check.opened;
-        finishAccountCheck(account.id);
-        if (close) void runtime.stopSession(account.id).catch(console.error);
-      }, 5 * 60_000);
-      check.timer.unref?.();
-    } catch (error) {
-      console.error(`Falha na verificação diária de ${group.name} · ${account.name}:`, error);
-      if (checkedAccounts.get(account.id) !== check) return;
-      finishAccountCheck(account.id);
-      if (check.opened) await runtime.stopSession(account.id).catch(console.error);
-    }
-  }));
 }
 
 function gameHostActions(): HostControlActions {
@@ -230,38 +199,48 @@ function gameHostActions(): HostControlActions {
       }
     },
     async startAllGameSessions() {
-      await restoreGameSessions(true, library.snapshot().filter((group) => currentHostControlStatus().gamePower?.[gameControlKey(group)]?.enabled !== false), (id) => runtime.startSession(id));
-    },
-    async stopGameGroupSessions(controlKey) {
-      const groups = library.snapshot().filter((group) => gameControlKey(group) === controlKey);
-      if (groups.length === 0) throw new Error("Este jogo não está cadastrado neste computador.");
-      const accountIds = groups.flatMap((group) => group.accounts.map((account) => account.id));
-      for (const id of accountIds) finishAccountCheck(id);
-      const results = await Promise.allSettled(accountIds.map((id) => runtime.stopSession(id)));
-      const failed = results.flatMap((result, index) => result.status === "rejected" ? [accountIds[index]] : []);
-      const stillActive = accountIds.filter((id) => runtime.snapshot().sessions.find((session) => session.id === id)?.status !== "stopped");
-      if (failed.length > 0 || stillActive.length > 0) {
-        throw new Error(`Não foi possível confirmar a parada de ${new Set([...failed, ...stillActive]).size} conta(s) deste jogo.`);
-      }
-    },
-    async startGameGroupSessions(controlKey) {
-      if (currentHostControlStatus().gamePower?.[controlKey]?.enabled === false) return;
-      const groups = library.snapshot().filter((group) => gameControlKey(group) === controlKey);
-      if (groups.length === 0) throw new Error("Este jogo não está cadastrado neste computador.");
-      const accountIds = groups.flatMap((group) => group.accounts.map((account) => account.id));
-      const results = await Promise.allSettled(accountIds.map((id) => runtime.startSession(id)));
-      const failed = results.flatMap((result, index) => result.status === "rejected" ? [accountIds[index]] : []);
-      if (failed.length > 0) throw new Error(`Não foi possível abrir ${failed.length} conta(s) deste jogo.`);
-    },
-    async startAssignedGameSessions(targetHost) {
-      const status = currentHostControlStatus();
-      const assigned = library.snapshot().filter((group) => {
-        const key = gameControlKey(group);
-        return (status.gameHosts?.[key] ?? status.activeHost) === targetHost && status.gamePower?.[key]?.enabled !== false;
-      });
-      await restoreGameSessions(true, assigned, (id) => runtime.startSession(id));
+      await restoreGameSessions(true, library.snapshot(), (id) => runtime.startSession(id));
     },
   };
+}
+
+async function reloadUbuntuAccounts(): Promise<MobileAccountReloadResult> {
+  if (host !== "ubuntu" || !ubuntuHostControl) throw new Error("O painel não está conectado à instalação Ubuntu.");
+  const control = ubuntuHostControl.snapshot();
+  if (!control.connected || !control.activeHost) throw new Error("O computador ativo ainda não foi confirmado.");
+  if (control.phase !== "active" || control.activeHost !== "ubuntu") {
+    const hostControl = await ubuntuHostControl.requestSwitch("ubuntu");
+    return { mode: "switching", hostControl, started: 0, reloaded: 0, failed: [] };
+  }
+  if (!ubuntuHostControl.canStartSessions("ubuntu")) throw new Error("O Ubuntu ainda não pode iniciar contas.");
+
+  const runningIds = new Set(runtime.snapshot().sessions
+    .filter((session) => session.kind === "game" && session.status === "running")
+    .map((session) => session.id));
+  let started = 0;
+  let reloaded = 0;
+  const failed: string[] = [];
+  for (const group of library.snapshot()) {
+    for (const account of group.accounts) {
+      if (runningIds.has(account.id)) {
+        try {
+          if (!gameSessions.reload(account.id)) throw new Error("A página não está disponível para recarga.");
+          reloaded++;
+        } catch {
+          failed.push(`${group.name} · ${account.name}`);
+        }
+        continue;
+      }
+      try {
+        const session = await runtime.startSession(account.id);
+        if (session.status === "running") started++;
+        else failed.push(`${group.name} · ${account.name}`);
+      } catch {
+        failed.push(`${group.name} · ${account.name}`);
+      }
+    }
+  }
+  return { mode: "complete", hostControl: ubuntuHostControl.snapshot(), started, reloaded, failed };
 }
 
 async function restartRunningGroupSessions(groupId: string): Promise<void> {
@@ -364,12 +343,9 @@ function createWindow(): BrowserWindow {
     bindWindowsBackgroundBehavior({
       minimize: (listener) => window.on("minimize", listener),
       restore: (listener) => window.on("restore", listener),
-      focus: (listener) => window.on("focus", listener),
-      blur: (listener) => window.on("blur", listener),
       close: (listener) => window.on("close", listener),
       hide: () => window.hide(),
-    }, (backgrounded) => gameSessions?.setBackgrounded(backgrounded), () => isQuitting,
-    (focused) => gameSessions?.setWindowFocused(focused));
+    }, (backgrounded) => gameSessions?.setBackgrounded(backgrounded), () => isQuitting);
   }
   window.once("closed", () => {
     if (mainWindow === window) mainWindow = undefined;
@@ -377,7 +353,6 @@ function createWindow(): BrowserWindow {
   return window;
 }
 
-ipcMain.handle("app:version", () => app.getVersion());
 ipcMain.handle("runtime:snapshot", () => ({
   ...runtime.snapshot(),
   hostLabel: hostLabel(host),
@@ -394,26 +369,6 @@ ipcMain.handle("host-control:switch", async (_event, target: unknown) => {
   }
   if (!windowsHostControl) throw new Error("O controle do computador ativo ainda não está pronto.");
   return windowsHostControl.requestSwitch(target);
-});
-ipcMain.handle("host-control:game-power", async (_event, groupId: unknown, enabled: unknown) => {
-  if (typeof groupId !== "string" || typeof enabled !== "boolean") throw new Error("Jogo ou estado inválido.");
-  const group = library.snapshot().find((item) => item.id === groupId);
-  if (!group) throw new Error("O jogo não está cadastrado nesta instalação.");
-  const control = host === "ubuntu" ? ubuntuHostControl : windowsHostControl;
-  if (!control) throw new Error("O controle dos computadores ainda não está pronto.");
-  return control.setGamePower(gameControlKey(group), enabled);
-});
-ipcMain.handle("host-control:game-switch", async (_event, groupId: unknown, target: unknown) => {
-  if (typeof groupId !== "string" || !isHostKind(target)) throw new Error("Selecione um jogo e Windows ou Ubuntu.");
-  const group = library.snapshot().find((candidate) => candidate.id === groupId);
-  if (!group) throw new Error("O jogo não está cadastrado nesta instalação.");
-  const controlKey = gameControlKey(group);
-  if (host === "ubuntu") {
-    if (!ubuntuHostControl) throw new Error("O controle dos computadores ainda não está pronto.");
-    return ubuntuHostControl.requestGameSwitch(controlKey, target);
-  }
-  if (!windowsHostControl) throw new Error("O controle dos computadores ainda não está pronto.");
-  return windowsHostControl.requestGameSwitch(controlKey, target);
 });
 
 ipcMain.on(GRAND_LINE_TOKEN_CHANNEL, (event, accountId: unknown) => {
@@ -467,8 +422,6 @@ ipcMain.handle("library:snapshot", () => {
     const allMetricsAvailable = processIds.every((processId) => processId !== null && metricPids.has(processId));
     return {
       ...group,
-      controlKey: gameControlKey(group),
-      executionHost: currentHostControlStatus().gameHosts?.[gameControlKey(group)] ?? currentHostControlStatus().activeHost,
       integration: getGameIntegration(group.url) ?? null,
       memoryMiB: allMetricsAvailable ? sumWorkingSetMiB(metrics, processIds as number[]) : null,
     };
@@ -572,6 +525,7 @@ ipcMain.handle("extensions:open-rotom-cockpit", async (_event, groupId: unknown)
   }
 });
 ipcMain.handle("preferences:snapshot", () => preferences.snapshot());
+ipcMain.handle("channels:open", () => channels?.open());
 ipcMain.handle("integration:for-url", (_event, url: string) => getGameIntegration(url) ?? null);
 ipcMain.handle("preferences:update", async (_event, changes: { launchAtSystemStartup?: boolean; restoreGameSessions?: boolean }) => {
   if (!changes || typeof changes !== "object"
@@ -660,21 +614,9 @@ ipcMain.handle("account:set-pokeidle-hunt-mode", async (_event, groupId: unknown
   if (group.id !== groupId || getGameIntegration(group.url)?.id !== "pokeidle") {
     throw new Error("A troca automática de Hunt só está disponível em contas PokéIdle.");
   }
-  const match = huntAccounts(library.snapshot()).find((item) => item.account.id === accountId);
-  if (!match) throw new Error("O nome de sincronização desta conta está duplicado.");
-  const control = host === "ubuntu" ? ubuntuHostControl : windowsHostControl;
-  if (!control) throw new Error("O controle compartilhado de Hunt está indisponível.");
-  if (!control.snapshot().pokeIdleHuntModes?.[match.key]) await control.synchronize();
-  const status = await control.setPokeIdleAutoHuntMode(match.key, mode);
-  applySharedHuntModes(status.pokeIdleHuntModes ?? {});
-  await library.setPokeIdleAutoHuntMode(groupId, accountId, mode);
-  return mode;
-});
-ipcMain.handle("account:set-hunt-sync-name", async (_event, groupId: string, accountId: string, name: string) => {
-  const account = await library.setHuntSyncName(groupId, accountId, name);
-  const control = host === "ubuntu" ? ubuntuHostControl : windowsHostControl;
-  await control?.synchronize();
-  return account;
+  const updated = await library.setPokeIdleAutoHuntMode(groupId, accountId, mode);
+  gameSessions.setPokeIdleAutoHuntMode(accountId, mode);
+  return updated;
 });
 ipcMain.handle("account:delete", async (_event, groupId: string, accountId: string) => {
   const { group } = findGameAccount(accountId);
@@ -688,16 +630,13 @@ ipcMain.handle("account:delete", async (_event, groupId: string, accountId: stri
 ipcMain.handle("account:start", (_event, groupId: string, accountId: string) => {
   const { group, account } = findGameAccount(accountId);
   if (group.id !== groupId) throw new Error("Account does not belong to this game group.");
-  if (currentHostControlStatus().gamePower?.[gameControlKey(group)]?.enabled === false) throw new Error("Ligue este jogo antes de abrir uma conta.");
-  if (gameSessions.status(accountId) !== "running" && !canStartGameSessions(gameControlKey(group))) {
+  if (gameSessions.status(accountId) !== "running" && !canStartGameSessions()) {
     const status = currentHostControlStatus();
     throw new Error(status.connected
-      ? `Este jogo está atribuído ao ${hostLabel(status.gameHosts?.[gameControlKey(group)] ?? status.activeHost ?? "ubuntu")}; ele não será aberto neste computador.`
+      ? "Este computador não é o computador ativo; as contas não serão abertas aqui."
       : "Sem conexão com o controle privado do Ubuntu; as contas não serão abertas.");
   }
   if (gameSessions.status(accountId) === "running") gameSessions.start(group.id, account, group.url);
-  const check = checkedAccounts.get(accountId);
-  if (check) check.opened = false;
   return runtime.startSession(accountId);
 });
 
@@ -733,6 +672,16 @@ async function setLaunchAtSystemStartup(enabled: boolean): Promise<void> {
 if (ownsSingleInstance) app.whenReady().then(async () => {
   const userData = app.getPath("userData");
   await mkdir(userData, { recursive: true });
+  if (host === "ubuntu" && process.env.IDLE_FRANCIS_PANEL_ORIGIN) {
+    try {
+      mobilePush = await MobilePushService.open(
+        join(userData, "mobile-notifications"),
+        process.env.IDLE_FRANCIS_PANEL_ORIGIN,
+      );
+    } catch (error) {
+      console.warn("Notificações móveis indisponíveis:", error instanceof Error ? error.message : String(error));
+    }
+  }
   preferences = new AppPreferencesStore(join(userData, "settings.json"), process.platform, host === "windows" && app.isPackaged);
   const appPreferences = await preferences.load();
   if (host === "windows" && app.isPackaged) await setLaunchAtSystemStartup(appPreferences.launchAtSystemStartup);
@@ -760,20 +709,24 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
     } else console.warn("Grand Line session restoration is unavailable because secure storage is not ready.");
   }
   createWindowsTray();
+  channels = new IdleterinoChannels(originalUserAgent, () => preferences.snapshot().launchAtSystemStartup, () => {
+    const states = channels?.summary().states ?? {};
+    const active = Object.entries(states).filter(([, state]) => (state as { farming?: boolean }).farming).length;
+    tray?.setToolTip(`Idle Francis — ${active} conta(s) de canal acompanhadas`);
+  });
+  await channels.initialize();
   mainWindow = createWindow();
   gameSessions = new GameSessionManager(
     createGameViewFactory(mainWindow, gameViewBounds, grandLineSessionVault, gameExtensions,
-      (groupId) => library.snapshot().find((group) => group.id === groupId)),
+      (groupId) => library.snapshot().find((group) => group.id === groupId), host === "ubuntu"),
     (accountId) => runtime?.markStoppedExternally(accountId),
   );
   bindGameViewLifetime(mainWindow, gameSessions);
   gameSessions.setGlobalEconomy(backgroundLaunch || appPreferences.globalEconomy);
   gameSessions.setBackgrounded(backgroundLaunch || (host === "windows" && (!mainWindow.isVisible() || mainWindow.isMinimized())));
-  if (host === "windows") gameSessions.setWindowFocused(mainWindow.isFocused());
   runtime = new RuntimeCoordinator(host, {
     async start(session) {
       const { group, account } = findGameAccount(session.id);
-      if (currentHostControlStatus().gamePower?.[gameControlKey(group)]?.enabled === false) throw new Error("Este jogo está desligado.");
       gameSessions.start(group.id, account, group.url);
       try {
         await gameSessions.waitUntilLoaded(account.id);
@@ -783,7 +736,6 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
       }
     },
     async stop(session) {
-      finishAccountCheck(session.id);
       await gameSessions.stop(session.id);
     },
   });
@@ -792,20 +744,24 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
       runtime.registerSession(definitionFor(group.name, account.name, account.id));
     }
   }
+  if (host === "ubuntu" && mobilePush) {
+    mobileGameNotificationMonitor = new MobileGameNotificationMonitor((message) => mobilePush!.send(message));
+    const refreshMobileNotifications = () => {
+      mobileGameNotificationMonitor?.update(mobileNotificationAccounts());
+      mobileGameNotificationMonitor?.retryPendingNotifications();
+    };
+    mobileNotificationTimer = setInterval(refreshMobileNotifications, 5_000);
+    mobileNotificationTimer.unref?.();
+    refreshMobileNotifications();
+  }
   const hostActions = gameHostActions();
   if (host === "ubuntu") {
     ubuntuHostControl = new UbuntuHostControlCoordinator(
       new HostControlFileStore(join(userData, "host-control.json")),
       hostActions,
-      Date.now,
-      () => library.snapshot().map(gameControlKey),
-      applySharedHuntModes,
-      localHuntAccounts,
     );
   } else {
-    windowsHostControl = new WindowsHostControlAgent(new HttpHostControlClient(), hostActions, appPreferences.restoreGameSessions,
-      2_000, Date.now, () => library.snapshot().map(gameControlKey),
-      applySharedHuntModes, localHuntAccounts);
+    windowsHostControl = new WindowsHostControlAgent(new HttpHostControlClient(), hostActions, appPreferences.restoreGameSessions);
   }
   await mainWindow.loadFile(join(app.getAppPath(), "src", "renderer", "index.html"));
   if (showWindowWhenReady) {
@@ -819,6 +775,10 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
     for (const [path, file, contentType] of [["/", "index.html", "text/html; charset=utf-8"], ["/panel.js", "panel.js", "text/javascript; charset=utf-8"], ["/panel.css", "panel.css", "text/css; charset=utf-8"], ["/manifest.webmanifest", "manifest.webmanifest", "application/manifest+json; charset=utf-8"]]) {
       assets.set(path!, { contentType: contentType!, body: await readFile(join(app.getAppPath(), "src", "panel", file!), "utf8") });
     }
+    assets.set("/service-worker.js", {
+      contentType: "text/javascript; charset=utf-8",
+      body: await readFile(join(app.getAppPath(), "src", "panel", "service-worker.js"), "utf8"),
+    });
     for (const file of ["inter-latin.woff2", "silkscreen-regular-latin.woff2"]) {
       assets.set(`/fonts/${file}`, { contentType: "font/woff2", body: await readFile(join(app.getAppPath(), "src", "renderer", "fonts", file)) });
     }
@@ -833,6 +793,9 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
       assets,
       hostControl: ubuntuHostControl!,
       snapshot: mobilePanelSnapshot,
+      reloadAllAccounts: reloadUbuntuAccounts,
+      ...(mobilePush ? { pushNotifications: mobilePush } : {}),
+      onPushSubscriptionAdded: () => mobileGameNotificationMonitor?.subscriptionAdded(),
       onViewingChanged(viewing) {
         if (!mainWindow || mainWindow.isDestroyed()) return;
         gameSessions.setBackgrounded(!viewing);
@@ -846,15 +809,6 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
     void windowsHostControl!.start();
   }
   schedulePokeIdlePassAutomation();
-  dailyGameCheck = new DailyGameCheck(
-    join(userData, "daily-game-check.txt"),
-    () => {
-      const status = currentHostControlStatus();
-      return status.connected && status.phase === "active" && status.pokeIdleHuntModes !== undefined;
-    },
-    runDailyGameCheck,
-  );
-  void dailyGameCheck.start().catch((error) => console.error("Falha ao iniciar a verificação diária:", error));
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       mainWindow = createWindow();
@@ -877,16 +831,16 @@ appEvents.on("session-end", () => {
 
 app.on("before-quit", () => {
   isQuitting = true;
-  dailyGameCheck?.stop();
-  for (const check of checkedAccounts.values()) if (check.timer) clearTimeout(check.timer);
-  checkedAccounts.clear();
   if (pokeIdlePassTimer) clearTimeout(pokeIdlePassTimer);
   pokeIdlePassTimer = undefined;
+  if (mobileNotificationTimer) clearInterval(mobileNotificationTimer);
+  mobileNotificationTimer = undefined;
   tray?.destroy();
   tray = undefined;
   gameSessions?.dispose();
   ubuntuHostControl?.stop();
   windowsHostControl?.stop();
+  channels?.dispose();
   void ubuntuPanel?.close().catch(() => {});
 });
 
