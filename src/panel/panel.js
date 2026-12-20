@@ -151,8 +151,8 @@ function renderGroups(runtime, hostControl) {
     const executionHost = group.executionHost || hostControl?.gameHosts?.[gameKey] || hostControl?.activeHost || "ubuntu";
     const power = hostControl?.gamePower?.[gameKey];
     const powerOn = power?.enabled !== false;
-    const powerDisabled = !hostControl?.connected || !hostControl.gamePower || hostControl.phase !== "active";
-    const powerLabel = powerOn ? "Desligar" : "Ligar";
+    const powerDisabled = !hostControl?.connected || !hostControl.gamePower || hostControl.phase !== "active" || power?.pending;
+    const powerLabel = power?.pending ? "Operação de energia em andamento" : powerOn ? "Desligar" : "Ligar";
     const powerButton = `<button type="button" class="game-power-button" data-game-power="${escapeHtml(gameKey)}" data-enabled="${!powerOn}" aria-label="${powerLabel} ${escapeHtml(group.name)}" title="${powerLabel} ${escapeHtml(group.name)}" aria-pressed="${powerOn}"${powerDisabled ? " disabled" : ""}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v10M6.3 5.8a9 9 0 1 0 11.4 0"/></svg></button>`;
     const hostButtons = ["ubuntu", "windows"].map((target) => {
       const selected = target === executionHost;
@@ -203,6 +203,9 @@ function renderHostControl(control) {
 }
 
 function renderSettings(runtime, hostControl) {
+  const huntMode = byId("global-hunt-mode");
+  huntMode.disabled = !hostControl?.connected || !hostControl?.pokeIdleAutoHuntMode;
+  if (hostControl?.pokeIdleAutoHuntMode) huntMode.value = hostControl.pokeIdleAutoHuntMode;
   const economy = typeof runtime?.globalEconomy === "boolean" ? runtime.globalEconomy : null;
   byId("settings-economy").textContent = economy === null ? "Indisponível" : economy ? "Ligado" : "Desligado";
   const control = hostControl;
@@ -265,6 +268,22 @@ async function refresh() {
 
 byId("open-settings").addEventListener("click", () => showSettings(byId("settings-screen").hidden));
 
+byId("global-hunt-mode").addEventListener("change", async () => {
+  try {
+    const response = await fetch("/api/host-control/hunt", {
+      method: "POST", credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ mode: byId("global-hunt-mode").value }),
+    });
+    const status = await response.json();
+    if (!response.ok) throw new Error(status.error || "Não foi possível salvar o critério.");
+    latestHostControl = status;
+    renderSettings(latestRuntime, status);
+  } catch (error) {
+    byId("error").textContent = error instanceof Error ? error.message : String(error);
+    renderSettings(latestRuntime, latestHostControl);
+  }
+});
 
 for (const button of document.querySelectorAll("[data-host-target]")) {
   button.addEventListener("click", async () => {

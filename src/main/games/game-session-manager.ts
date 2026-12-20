@@ -48,10 +48,9 @@ export class GameSessionManager {
   readonly #valorIdleStatuses = new Map<string, "login-required">();
   #selectedGroupId: string | null = null;
   readonly #huntCheckAccounts = new Set<string>();
-  readonly #pokeIdleHuntModes = new Map<string, PokeIdleAutoHuntMode>();
+  #pokeIdleAutoHuntMode: PokeIdleAutoHuntMode = "xp";
   #globalEconomy = true;
   #backgrounded = false;
-  #windowFocused = true;
   #occluded = false;
   #disposed = false;
 
@@ -64,7 +63,7 @@ export class GameSessionManager {
     if (this.#disposed) throw new Error("O aplicativo está sendo encerrado.");
     const existing = this.#windows.get(account.id);
     if (existing) {
-      if (existing.isPokeIdle) existing.handle.setPokeIdleAutoHuntMode?.(this.#pokeIdleHuntModes.get(account.id) ?? account.autoHuntMode ?? "xp");
+      if (existing.isPokeIdle) existing.handle.setPokeIdleAutoHuntMode?.(this.#pokeIdleAutoHuntMode);
       existing.handle.setGrandLineAutoEnter?.(account.autoGrandLineEnter === true);
       this.#focusedByGroup.set(groupId, account.id);
       this.#selectedGroupId = groupId;
@@ -105,7 +104,7 @@ export class GameSessionManager {
       isValorIdle: integrationId === "valor-idle",
       handle: window,
     });
-    if (integrationId === "pokeidle") window.setPokeIdleAutoHuntMode?.(this.#pokeIdleHuntModes.get(account.id) ?? account.autoHuntMode ?? "xp");
+    if (integrationId === "pokeidle") window.setPokeIdleAutoHuntMode?.(this.#pokeIdleAutoHuntMode);
     if (integrationId === "grand-line-idleverse") window.setGrandLineAutoEnter?.(account.autoGrandLineEnter === true);
     const defaultBackgroundMode = integrationId === "grand-line-idleverse"
       ? "light"
@@ -251,22 +250,16 @@ export class GameSessionManager {
     this.#applyVisibility();
   }
 
-  setWindowFocused(focused: boolean): void {
-    this.#windowFocused = focused;
-    this.#applyVisibility();
-  }
-
   setBackgroundMode(accountId: string, mode: string): void {
     this.#backgroundModes.set(accountId, mode);
     this.#applyVisibility();
   }
 
-  setPokeIdleAutoHuntModes(modes: ReadonlyMap<string, PokeIdleAutoHuntMode>): void {
-    for (const [accountId, mode] of modes) {
-      if (this.#pokeIdleHuntModes.get(accountId) === mode) continue;
-      this.#pokeIdleHuntModes.set(accountId, mode);
-      const entry = this.#windows.get(accountId);
-      if (entry?.isPokeIdle) entry.handle.setPokeIdleAutoHuntMode?.(mode);
+  setPokeIdleAutoHuntMode(mode: PokeIdleAutoHuntMode): void {
+    if (this.#pokeIdleAutoHuntMode === mode) return;
+    this.#pokeIdleAutoHuntMode = mode;
+    for (const entry of this.#windows.values()) {
+      if (entry.isPokeIdle) entry.handle.setPokeIdleAutoHuntMode?.(mode);
     }
   }
 
@@ -308,13 +301,12 @@ export class GameSessionManager {
     const focusedAccount = this.#selectedGroupId ? this.#focusedByGroup.get(this.#selectedGroupId) : undefined;
     for (const [accountId, entry] of this.#windows) {
       const visible = !this.#backgrounded && !this.#occluded && accountId === focusedAccount;
-      const foreground = visible && this.#windowFocused;
       const checking = this.#huntCheckAccounts.has(accountId);
-      entry.handle.setBackgroundThrottling(this.#globalEconomy && !foreground && !checking);
+      entry.handle.setBackgroundThrottling(this.#globalEconomy && !visible && !checking);
       // Scene mode lets the game update while the daily check is running.
       if (checking && entry.isPokeIdle) entry.handle.setGameMode("scene");
       // Game modes are applied only while a session is outside the foreground.
-      if (this.#globalEconomy && !foreground && !checking) {
+      if (this.#globalEconomy && !visible && !checking) {
         entry.handle.setGameMode(this.#backgroundModes.get(accountId) ?? "ultra");
       }
       if (visible) entry.handle.show();
