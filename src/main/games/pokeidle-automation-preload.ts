@@ -9,11 +9,9 @@ const isId = (value: string | undefined): value is string =>
 
 if (isId(groupId) && isId(accountId)) {
   contextBridge.exposeInMainWorld("idleFrancisPokeIdleAutomation", Object.freeze({
-    setMode: (mode: unknown) => {
-      if (!["manual", "xp", "outland", "gold"].includes(String(mode))) {
-        return Promise.reject(new TypeError("Invalid automatic Hunt criterion"));
-      }
-      return ipcRenderer.invoke("account:set-pokeidle-hunt-mode", groupId, accountId, mode);
+    setEnabled: (enabled: unknown) => {
+      if (typeof enabled !== "boolean") return Promise.reject(new TypeError("Automation state must be boolean"));
+      return ipcRenderer.invoke("account:set-auto-xp-hunt", groupId, accountId, enabled);
     },
     reportSummary: (summary: unknown) => {
       if (!summary || typeof summary !== "object" || Array.isArray(summary)) return;

@@ -15,6 +15,7 @@ let editingGroupId = null;
 let editingAccountId = null;
 let accountDialogGroupId = null;
 let globalEconomy = true;
+let localHost = null;
 let hostControlStatus = null;
 let extensions = [];
 let extensionSessions = [];
@@ -59,39 +60,39 @@ function hostLabel(host) {
   return host === "windows" ? "Windows" : "Ubuntu";
 }
 
+function canOpenGameSessions() {
+  return Boolean(hostControlStatus?.connected && hostControlStatus.phase === "active"
+    && hostControlStatus.activeHost === localHost);
+}
+
 function renderHostControl() {
   const summary = byId("host-control-summary");
   const note = byId("host-control-note");
   const status = hostControlStatus;
   if (!status?.connected || !status.activeHost) {
     summary.textContent = "Sem conexão com o controle privado do Ubuntu.";
-    note.textContent = status?.error || "Os jogos não serão abertos até o controle responder.";
+    note.textContent = status?.error || "As sessões não serão abertas até o controle responder.";
   } else if (status.phase === "stopping" && status.transition) {
-    summary.textContent = status.transition.gameKey
-      ? `Parando este jogo no ${hostLabel(status.transition.fromHost)}…`
-      : `Parando os jogos no ${hostLabel(status.transition.fromHost)}…`;
+    summary.textContent = `Parando as sessões no ${hostLabel(status.transition.fromHost)}…`;
     note.textContent = status.hosts[status.transition.fromHost]
-      ? "O destino só abre este jogo depois da confirmação de parada."
-      : `Aguardando o ${hostLabel(status.transition.fromHost)} confirmar a parada; nenhum jogo será iniciado no destino.`;
+      ? "O próximo computador só inicia depois da confirmação de parada."
+      : `Aguardando o ${hostLabel(status.transition.fromHost)} confirmar a parada; nenhum host novo iniciará.`;
   } else if (status.phase === "starting" && status.transition) {
-    summary.textContent = `Abrindo este jogo no ${hostLabel(status.transition.toHost)}…`;
-    note.textContent = status.hosts[status.transition.toHost]
-      ? "O jogo selecionado está sendo aberto depois da parada na origem."
-      : `Aguardando o Idle Francis no ${hostLabel(status.transition.toHost)} conectar; este jogo permanece parado.`;
+    summary.textContent = `Computador selecionado: ${hostLabel(status.activeHost)}.`;
+    note.textContent = status.hosts[status.activeHost]
+      ? "As contas locais estão sendo abertas no computador selecionado."
+      : `Aguardando o Idle Francis no ${hostLabel(status.activeHost)} iniciar; nenhuma sessão está rodando.`;
   } else {
-    const allUbuntu = status.allGamesOnHost?.ubuntu ?? status.activeHost === "ubuntu";
-    const allWindows = status.allGamesOnHost?.windows ?? status.activeHost === "windows";
-    summary.textContent = allUbuntu || allWindows
-      ? `Todos os jogos estão no ${hostLabel(allWindows ? "windows" : "ubuntu")}.`
-      : "Os jogos estão distribuídos entre Windows e Ubuntu.";
-    note.textContent = "Use os controles de cada jogo para movê-lo sozinho; os botões abaixo movem todos.";
+    summary.textContent = `Ativo: ${hostLabel(status.activeHost)}.`;
+    note.textContent = status.activeHost === localHost
+      ? "Este computador pode abrir as contas de jogo."
+      : "Este computador está inativo. As contas permanecem apenas nesta instalação.";
   }
 
   for (const button of document.querySelectorAll("[data-host-target]")) {
     const target = button.dataset.hostTarget;
-    const selected = status?.allGamesOnHost?.[target] ?? target === status?.activeHost;
-    button.disabled = !status?.connected || status.phase !== "active" || selected;
-    button.setAttribute("aria-pressed", String(selected));
+    button.disabled = !status?.connected || status.phase !== "active" || target === status.activeHost;
+    button.setAttribute("aria-pressed", String(target === status?.activeHost));
   }
 }
 
@@ -169,19 +170,6 @@ function pokeIdleSummaryStatus(session) {
     : "unknown";
 }
 
-function grandLineSummaryStatus(session) {
-  if (!session || session.status === "stopped") return "stopped";
-  if (session?.status !== "running") return "unknown";
-  const state = session.grandLineSummary?.huntState;
-  return state === "hunting" || state === "idle" ? state : "unknown";
-}
-
-function formatPokeIdleHuntDuration(summary, state, now = Date.now()) {
-  if (state !== "hunting" || !Number.isSafeInteger(summary?.sessionStartedAt) || summary.sessionStartedAt < 0) return "";
-  const minutes = Math.floor(Math.max(0, now - summary.sessionStartedAt) / 60_000);
-  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}min`;
-}
-
 function renderPokeIdleAccountSummary(summary, state) {
   if (!summary) {
     const placeholder = state === "stopped" ? "Sessão parada"
@@ -195,71 +183,17 @@ function renderPokeIdleAccountSummary(summary, state) {
       : state === "outside" ? "Sem Hunt"
         : state === "disconnected" ? summary.statusText || "Jogo sem conexão"
           : summary.statusText || "Verificando Hunt…";
-  const activePokemon = summary.activePokemon?.name
-    ? `<span class="pokeidle-active-pokemon" title="${escapeHtml(summary.activePokemon.name)}">
-        ${summary.activePokemon.sprite ? `<img src="${escapeHtml(summary.activePokemon.sprite)}" alt="" />` : ""}
-        <span>${escapeHtml(summary.activePokemon.name)}</span>
-      </span>`
-    : "";
-  const huntDuration = formatPokeIdleHuntDuration(summary, state);
   const best = summary.bestPokemon
     ? `Destaque: ${summary.bestPokemon.shiny ? "✦ " : ""}${escapeHtml(summary.bestPokemon.name)}${summary.bestPokemon.note == null ? "" : ` · nota ${summary.bestPokemon.note.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}`}`
     : "Destaque: nenhuma captura nesta sessão";
   const rareDrops = Array.isArray(summary.rareDrops) && summary.rareDrops.length > 0
-    ? summary.rareDrops.map((drop) => `<span class="pokeidle-rare-drop" title="${escapeHtml(drop.name)}">
-        ${drop.icon ? `<img src="${escapeHtml(drop.icon)}" alt="" />` : ""}
-        <span>${drop.count}× ${escapeHtml(drop.name)}</span>
-      </span>`).join("")
-    : "<span>nenhum drop raro</span>";
+    ? summary.rareDrops.map((drop) => `${drop.count}× ${escapeHtml(drop.name)}`).join(" · ")
+    : "nenhum drop raro";
   return `<div class="pokeidle-summary" title="${escapeHtml(statusText)}">
-    <div class="pokeidle-summary-line pokeidle-summary-statusline">
-      <span class="pokeidle-summary-status">${escapeHtml(statusText)}</span>${activePokemon}${huntDuration ? `<span> · ${huntDuration}</span>` : ""}
-    </div>
+    <span class="pokeidle-summary-line">${escapeHtml(statusText)}</span>
     <span class="pokeidle-summary-line">Nv. ${level} · Shiny: ${summary.shiniesSeen} vistos / ${summary.shiniesCaught} capturados</span>
     <span class="pokeidle-summary-line">${best}</span>
-    <div class="pokeidle-summary-line pokeidle-rare-drops"><span class="pokeidle-rare-drops-label">Drops raros:</span>${rareDrops}</div>
-  </div>`;
-}
-
-function renderGrandLineAccountSummary(summary, state) {
-  const level = Number.isSafeInteger(summary?.accountLevel) ? summary.accountLevel : "—";
-  const status = state === "hunting" ? "Caçando"
-    : state === "idle" || state === "stopped" ? "Sem Hunt"
-      : "Verificando";
-  return `<div class="grandline-summary"><span class="grandline-summary-line">Nv. ${level} · ${status}</span></div>`;
-}
-
-function renderValorIdleAccountSummary(summary, state, valorIdleStatus) {
-  if (!summary) {
-    const placeholder = state === "stopped" ? "Sessão parada"
-      : state === "failed" ? "Falha ao abrir"
-        : valorIdleStatus === "login-required" ? "Faça login no Valor Idle para carregar o resumo"
-          : "Lendo dados do Valor Idle…";
-    return `<div class="valoridle-summary"><span class="valoridle-summary-line">${placeholder}</span></div>`;
-  }
-  const heroes = Array.isArray(summary.heroes) ? summary.heroes : [];
-  const chestNames = { branco: "Branco", azul: "Azul", dourado: "Dourado", vermelho: "Vermelho", masmorra: "Masmorra" };
-  const chestShortNames = { branco: "Br", azul: "Az", dourado: "Do", vermelho: "Ve", masmorra: "Ma" };
-  const chestItems = Array.isArray(summary.chests) ? summary.chests.map((chest) => {
-    const name = chestNames[chest.type] || "Baú";
-    const count = Number.isSafeInteger(chest.count) && chest.count >= 0 ? chest.count : "—";
-    const image = typeof chest.imageUrl === "string" && chest.imageUrl
-      ? `<img src="${escapeHtml(chest.imageUrl)}" alt="" aria-hidden="true" />`
-      : `<span class="valoridle-chest-fallback" aria-hidden="true">${chestShortNames[chest.type] || "B"}</span>`;
-    return `<span class="valoridle-chest" title="${name}: ${count}" aria-label="${name}: ${count}">${image}<span>${count}</span></span>`;
-  }).join("") : "";
-  const heroLines = heroes.length
-    ? heroes.map((hero) => {
-      const image = typeof hero.imageUrl === "string" && hero.imageUrl
-        ? `<img src="${escapeHtml(hero.imageUrl)}" alt="" aria-hidden="true" />`
-        : "";
-      const level = Number.isSafeInteger(hero.level) ? hero.level : "—";
-      return `<span class="valoridle-hero-line">${image}<span class="valoridle-hero-name">${escapeHtml(hero.name)}</span><span class="valoridle-hero-level">Nv. ${level}</span></span>`;
-    }).join("")
-    : `<span class="valoridle-hero-line">Equipe não informada</span>`;
-  return `<div class="valoridle-summary">
-    <div class="valoridle-chest-row" aria-label="Baús"><span class="sr-only">Baús</span>${chestItems}</div>
-    <div class="valoridle-heroes">${heroLines}</div>
+    <span class="pokeidle-summary-line">Drops raros: ${rareDrops}</span>
   </div>`;
 }
 
@@ -304,8 +238,6 @@ function renderHome() {
     const openAccountIds = new Set(runningSessions.map((session) => session.accountId));
     const openCount = group.accounts.filter((account) => openAccountIds.has(account.id)).length;
     const isPokeIdle = group.integration?.id === "pokeidle";
-    const isGrandLine = group.integration?.id === "grand-line-idleverse";
-    const isValorIdle = group.integration?.id === "valor-idle";
     const huntingCount = isPokeIdle ? group.accounts.filter((account) => {
       const session = sessions.find((item) => item.accountId === account.id);
       return pokeIdleSummaryStatus(session) === "hunting";
@@ -313,14 +245,6 @@ function renderHome() {
     const unknownHuntCount = isPokeIdle ? group.accounts.filter((account) => {
       const session = sessions.find((item) => item.accountId === account.id);
       return session?.status === "running" && pokeIdleSummaryStatus(session) === "unknown";
-    }).length : 0;
-    const grandLineHuntingCount = isGrandLine ? group.accounts.filter((account) => {
-      const session = sessions.find((item) => item.accountId === account.id);
-      return grandLineSummaryStatus(session) === "hunting";
-    }).length : 0;
-    const grandLineUnknownCount = isGrandLine ? group.accounts.filter((account) => {
-      const session = sessions.find((item) => item.accountId === account.id);
-      return grandLineSummaryStatus(session) === "unknown";
     }).length : 0;
     const accountLimit = group.integration?.accountLimit ?? group.accounts.length;
     const ramAvailable = Number.isFinite(group.memoryMiB);
@@ -330,20 +254,6 @@ function renderHome() {
     const mode = escapeHtml(homeGameMode(group));
     const groupName = escapeHtml(group.name);
     const groupId = escapeHtml(group.id);
-    const controlKey = escapeHtml(group.controlKey || "");
-    const executionHost = group.executionHost || hostControlStatus?.gameHosts?.[group.controlKey] || hostControlStatus?.activeHost || "ubuntu";
-    const power = hostControlStatus?.gamePower?.[group.controlKey];
-    const powerOn = power?.enabled !== false;
-    const powerDisabled = !hostControlStatus?.connected || !hostControlStatus.gamePower || hostControlStatus.phase !== "active";
-    const powerLabel = powerOn ? "Desligar" : "Ligar";
-    const gameHostButtons = ["windows", "ubuntu"].map((target) => {
-      const available = Boolean(hostControlStatus?.connected
-        && hostControlStatus.gameKeys?.ubuntu?.includes(group.controlKey)
-        && hostControlStatus.gameKeys?.windows?.includes(group.controlKey));
-      const selected = target === executionHost;
-      const disabled = !available || !hostControlStatus?.connected || hostControlStatus.phase !== "active" || selected;
-      return `<button type="button" data-game-host="${groupId}" data-game-key="${controlKey}" data-target-host="${target}" aria-pressed="${selected}" title="Executar ${groupName} no ${hostLabel(target)}"${disabled ? " disabled" : ""}>${hostLabel(target)}</button>`;
-    }).join("");
     const tag = group.integration?.id === "pokeidle"
       ? "Economia por conta"
       : group.integration?.id === "grand-line-idleverse"
@@ -356,21 +266,13 @@ function renderHome() {
         const failed = session?.status === "failed";
         const pokeIdleState = isPokeIdle ? pokeIdleSummaryStatus(session) : null;
         const pokeIdleSummary = session?.pokeIdleSummary;
-        const grandLineState = isGrandLine ? grandLineSummaryStatus(session) : null;
-        const grandLineSummary = session?.grandLineSummary;
-        const valorIdleSummary = session?.valorIdleSummary;
-        const valorIdleStatus = session?.valorIdleStatus;
         const statusLabels = { running: "Página aberta", starting: "Abrindo…", stopping: "Fechando…", failed: "Falha ao abrir" };
         const statusLabel = statusLabels[session?.status] || "Sessão parada";
         const slotClass = isPokeIdle
           ? `pokeidle-slot ${pokeIdleState === "hunting" ? "hunt-active" : pokeIdleState === "unknown" ? "hunt-unknown" : "hunt-inactive"}`
-          : isGrandLine
-            ? `grandline-slot ${grandLineState === "hunting" ? "hunt-active" : grandLineState === "unknown" ? "hunt-unknown" : "hunt-inactive"}`
           : running ? "" : failed ? "offline has-error" : "offline";
         const dotColor = isPokeIdle
           ? pokeIdleState === "hunting" ? "bg-[#4ADE80]" : pokeIdleState === "unknown" ? "bg-[#FBBF24]" : "bg-[#F87171]"
-          : isGrandLine
-            ? grandLineState === "hunting" ? "bg-[#4ADE80]" : grandLineState === "unknown" ? "bg-[#FBBF24]" : "bg-[#F87171]"
           : running ? "bg-[#4ADE80]" : failed ? "bg-[#FBBF24]" : "bg-[#5E435C]";
         const accountMemory = session && session.status !== "stopped" ? formatMemoryMiB(session.memoryMiB) : "0 MiB";
         return `<div class="instance-slot ${slotClass} px-2.5 py-1.5 flex items-center justify-between gap-2">
@@ -381,10 +283,6 @@ function renderHome() {
             </div>
             ${isPokeIdle
               ? `<div class="pl-3">${renderPokeIdleAccountSummary(pokeIdleSummary, pokeIdleState)}</div>`
-              : isGrandLine
-                ? `<div class="pl-3">${renderGrandLineAccountSummary(grandLineSummary, grandLineState)}</div>`
-                : isValorIdle
-                  ? `<div class="pl-3">${renderValorIdleAccountSummary(valorIdleSummary, session?.status, valorIdleStatus)}</div>`
               : `<div class="text-[11px] text-[#B69DB3] truncate pl-3">${statusLabel}</div>`}
           </div>
           ${session && session.status !== "stopped" ? `<span class="font-pixel text-[10px] text-[#D8B4D4] shrink-0">${escapeHtml(accountMemory)}</span>` : ""}
@@ -403,8 +301,8 @@ function renderHome() {
             </div>
             <div class="flex items-center gap-3 mt-1 text-xs text-[#B69DB3]">
               <span class="flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-sm ${isPokeIdle ? huntingCount > 0 ? "bg-[#4ADE80]" : unknownHuntCount > 0 ? "bg-[#FBBF24]" : "bg-[#F87171]" : isGrandLine ? grandLineHuntingCount > 0 ? "bg-[#4ADE80]" : grandLineUnknownCount > 0 ? "bg-[#FBBF24]" : "bg-[#F87171]" : openCount > 0 ? "bg-[#4ADE80]" : "bg-[#7D647A]"}"></span>
-                <strong class="text-[#F6EEF5]">${isPokeIdle ? `${huntingCount}/${group.accounts.length}` : isGrandLine ? `${grandLineHuntingCount}/${group.accounts.length}` : `${openCount}/${accountLimit}`}</strong> ${isPokeIdle ? `contas em Hunt${unknownHuntCount ? ` · ${unknownHuntCount} verificando` : ""}` : isGrandLine ? `contas caçando${grandLineUnknownCount ? ` · ${grandLineUnknownCount} verificando` : ""}` : "contas com página aberta"}
+                <span class="w-2 h-2 rounded-sm ${isPokeIdle ? huntingCount > 0 ? "bg-[#4ADE80]" : unknownHuntCount > 0 ? "bg-[#FBBF24]" : "bg-[#F87171]" : openCount > 0 ? "bg-[#4ADE80]" : "bg-[#7D647A]"}"></span>
+                <strong class="text-[#F6EEF5]">${isPokeIdle ? `${huntingCount}/${group.accounts.length}` : `${openCount}/${accountLimit}`}</strong> ${isPokeIdle ? `contas em Hunt${unknownHuntCount ? ` · ${unknownHuntCount} verificando` : ""}` : "contas com página aberta"}
               </span>
               <span class="text-[#5B2953]">|</span>
               <span>${tag}</span>
@@ -413,10 +311,6 @@ function renderHome() {
         </div>
 
         <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0">
-          <div class="home-game-host-switch" role="group" aria-label="Computador do jogo ${groupName}">
-            <span>Executar em</span>${gameHostButtons}
-            <button type="button" class="game-power-button" data-game-power="${groupId}" data-enabled="${!powerOn}" aria-label="${powerLabel} ${groupName}" title="${powerLabel} ${groupName}" aria-pressed="${powerOn}"${powerDisabled ? " disabled" : ""}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v10M6.3 5.8a9 9 0 1 0 11.4 0"/></svg></button>
-          </div>
           <div class="w-36">
             <div class="flex items-center justify-between text-[11px] mb-1">
               <span class="text-[#B69DB3]">RAM</span>
@@ -572,7 +466,7 @@ function renderRotomButton(group) {
 
 function render() {
   requestAnimationFrame(updateGameViewLayout);
-  const state = JSON.stringify([groups, sessions, selectedGroupId, selectedAccountId, globalEconomy, hostControlStatus, extensions, extensionSessions, settingsOpen, settingsTab, extensionGroupId, gameSearchQuery, Math.floor(Date.now() / 60_000)]);
+  const state = JSON.stringify([groups, sessions, selectedGroupId, selectedAccountId, globalEconomy, localHost, hostControlStatus, extensions, extensionSessions, settingsOpen, settingsTab, extensionGroupId, gameSearchQuery, Math.floor(Date.now() / 60_000)]);
   if (state === lastRenderedState) return;
   lastRenderedState = state;
   const economyButton = byId("economy-toggle");
@@ -633,6 +527,7 @@ async function refresh() {
     ? "No Ubuntu Server, requer Xvfb e serviço do usuário com execução após o boot."
     : "No Windows, fechar oculta o app e mantém as sessões. Reabra pelo ícone da bandeja; use Sair ali para encerrar.";
   byId("host-name").textContent = runtime.hostLabel;
+  localHost = runtime.host;
   hostControlStatus = runtime.hostControl ?? await window.idleFrancis.getHostControlSnapshot();
   renderHostControl();
   groups = library.groups;
@@ -800,9 +695,6 @@ function openAccountDialog(groupId, account = null) {
   byId("account-dialog-title").textContent = account ? "Renomear conta" : "Adicionar conta";
   byId("save-account").textContent = account ? "Salvar nome" : "Adicionar conta";
   const group = groups.find((item) => item.id === groupId);
-  const syncField = byId("hunt-sync-name-field");
-  syncField.hidden = !account || group?.integration?.id !== "pokeidle";
-  form.elements.huntSyncName.value = account?.huntSyncName || account?.name || "";
   const note = byId("account-rule-note");
   note.hidden = Boolean(account) || !group?.integration?.accountRuleNote;
   if (!note.hidden) {
@@ -867,6 +759,10 @@ homeScreen.addEventListener("click", (event) => {
       case "home":
         showHome();
         break;
+      case "twitch":
+      case "kick":
+        void runAction(() => window.idleFrancis.openChannels());
+        break;
       case "settings":
         settingsOpen = true;
         render();
@@ -890,35 +786,6 @@ homeScreen.addEventListener("click", (event) => {
     return;
   }
 
-  const powerButton = event.target instanceof Element ? event.target.closest("[data-game-power]") : null;
-  if (powerButton) {
-    event.preventDefault();
-    event.stopPropagation();
-    void runAction(async () => {
-      hostControlStatus = await window.idleFrancis.setGamePower(powerButton.dataset.gamePower, powerButton.dataset.enabled === "true");
-      await refresh();
-    });
-    return;
-  }
-
-  const gameHostButton = event.target instanceof Element ? event.target.closest("[data-game-host]") : null;
-  if (gameHostButton) {
-    event.preventDefault();
-    event.stopPropagation();
-    void runAction(async () => {
-      const group = groups.find((item) => item.id === gameHostButton.dataset.gameHost);
-      const target = gameHostButton.dataset.targetHost;
-      if (!group || (target !== "windows" && target !== "ubuntu") || !hostControlStatus?.connected) return;
-      const source = group.executionHost || hostControlStatus.gameHosts?.[group.controlKey] || hostControlStatus.activeHost;
-      if (source === target) return;
-      if (!window.confirm(`Mover ${group.name} de ${hostLabel(source)} para ${hostLabel(target)}? As contas desse jogo param na origem antes de abrir no destino. Os outros jogos continuam onde estão.`)) return;
-      hostControlStatus = await window.idleFrancis.requestGameHostSwitch(group.id, target);
-      renderHostControl();
-      await refresh();
-    });
-    return;
-  }
-
   const row = event.target instanceof Element ? event.target.closest("[data-open-game], [data-game-row]") : null;
   const groupId = row?.dataset.openGame ?? row?.dataset.gameRow;
   const group = groups.find((item) => item.id === groupId);
@@ -930,6 +797,7 @@ byId("group-list").addEventListener("click", (event) => {
   const group = groups.find((item) => item.id === button.dataset.groupId);
   if (group) void openGameGroup(group);
 });
+byId("open-channels").addEventListener("click", () => runAction(() => window.idleFrancis.openChannels()));
 byId("open-settings").addEventListener("click", () => {
   settingsOpen = !settingsOpen;
   render();
@@ -979,9 +847,10 @@ for (const button of document.querySelectorAll("[data-host-target]")) {
   button.addEventListener("click", () => runAction(async () => {
     const target = button.dataset.hostTarget;
     if (target !== "windows" && target !== "ubuntu") return;
-    if (hostControlStatus?.allGamesOnHost?.[target] || !hostControlStatus?.connected || !hostControlStatus.activeHost) return;
+    if (target === hostControlStatus?.activeHost || !hostControlStatus?.connected) return;
+    const current = hostLabel(hostControlStatus.activeHost);
     const next = hostLabel(target);
-    if (!window.confirm(`Mover todos os jogos para ${next}? Cada jogo vai parar no computador de origem antes de abrir no destino. Os jogos sem cadastro correspondente em ${next} impedem a troca.`)) return;
+    if (!window.confirm(`Trocar as sessões de ${current} para ${next}? O computador atual fechará as páginas de jogo antes de o destino abrir as contas. Se o destino estiver offline, as sessões aguardarão.`)) return;
     hostControlStatus = await window.idleFrancis.requestHostSwitch(target);
     renderHostControl();
     await refresh();
@@ -996,7 +865,6 @@ for (const [id, key] of [["launch-at-startup", "launchAtSystemStartup"], ["resto
     }
   }));
 }
-
 byId("economy-toggle").addEventListener("click", () => runAction(async () => {
   const enabled = !globalEconomy;
   await window.idleFrancis.setGlobalEconomy(enabled);
@@ -1036,14 +904,9 @@ byId("group-form").addEventListener("submit", (event) => {
 byId("account-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const name = event.currentTarget.elements.name.value;
-  const syncName = event.currentTarget.elements.huntSyncName.value.trim();
-  const syncEnabled = !byId("hunt-sync-name-field").hidden;
   runAction(async () => {
     try {
-      if (editingAccountId) {
-        if (syncEnabled) await window.idleFrancis.setHuntSyncName(accountDialogGroupId, editingAccountId, syncName || name);
-        await window.idleFrancis.renameAccount(accountDialogGroupId, editingAccountId, name);
-      }
+      if (editingAccountId) await window.idleFrancis.renameAccount(accountDialogGroupId, editingAccountId, name);
       else await window.idleFrancis.createAccount(accountDialogGroupId, name);
       accountDialog.close();
       await refresh();
@@ -1052,10 +915,6 @@ byId("account-form").addEventListener("submit", (event) => {
     }
   });
 });
-
-void window.idleFrancis.getAppVersion().then((version) => {
-  byId("app-version").textContent = `v${version}`;
-}).catch(() => {});
 
 void refresh().catch(showError);
 setInterval(() => { void refresh().catch(() => {}); }, 3000);
