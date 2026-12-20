@@ -1,15 +1,17 @@
 const assert = require('node:assert/strict');
-const { join } = require('node:path');
-const { mkdtempSync, rmSync } = require('node:fs');
-const { tmpdir } = require('node:os');
+const Module = require('node:module');
+const { resolve } = require('node:path');
 const asar = require('@electron/asar');
 
 function loadSessionManager(archivePath) {
   if (!archivePath) return require('../dist/main/games/game-session-manager.js').GameSessionManager;
-  const directory = mkdtempSync(join(tmpdir(), 'idle-francis-focus-check-'));
-  process.once('exit', () => rmSync(directory, { recursive: true, force: true }));
-  asar.extractAll(archivePath, directory);
-  return require(join(directory, 'dist', 'main', 'games', 'game-session-manager.js')).GameSessionManager;
+  const source = asar.extractFile(archivePath, 'dist\\main\\games\\game-session-manager.js').toString();
+  const modulePath = resolve(archivePath) + '!dist\\main\\games\\game-session-manager.js';
+  const loadedModule = new Module(modulePath, module);
+  loadedModule.filename = modulePath;
+  loadedModule.paths = Module._nodeModulePaths(process.cwd());
+  loadedModule._compile(source, modulePath);
+  return loadedModule.exports.GameSessionManager;
 }
 
 const GameSessionManager = loadSessionManager(process.argv[2]);
