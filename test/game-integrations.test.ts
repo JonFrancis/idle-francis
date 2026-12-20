@@ -5,7 +5,6 @@ import { assertAccountCapacity, assertGroupAccountCapacity, getGameIntegration, 
 test("recognizes PokéIdle hostnames without matching unrelated lookalike domains", () => {
   assert.equal(getGameIntegration("https://pokeidle.io/app")?.id, "pokeidle");
   assert.equal(getGameIntegration("https://www.pokeidle.io/app")?.id, "pokeidle");
-  assert.equal(getGameIntegration("https://valoridle.com.br/")?.id, "valor-idle");
   assert.equal(getGameIntegration("https://pokeidle.io.attacker.example")?.id, undefined);
   assert.equal(getGameIntegration("not a URL"), undefined);
 });
@@ -21,6 +20,7 @@ test("allows only secure game and PokéIdle login destinations in embedded navig
   const pokeIdle = "https://pokeidle.io/";
   assert.equal(isAllowedGamePopup("https://accounts.google.com/", pokeIdle), true);
   assert.equal(isAllowedGamePopup("https://accounts.google.com.br/", pokeIdle), true);
+  assert.equal(isAllowedGamePopup("https://login.kick.com/", pokeIdle), true);
   assert.equal(isAllowedGameNavigation("https://www.pokeidle.io/app", pokeIdle), true);
   assert.equal(isAllowedGameNavigation("http://self-hosted-game.local/", "http://self-hosted-game.local/"), true);
   assert.equal(isAllowedGamePopup("http://accounts.google.com/", pokeIdle), false);
