@@ -5,7 +5,6 @@ import { connect } from "node:net";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
-import { huntAccountKey } from "../src/main/games/pokeidle-hunt-sync.js";
 import { startUbuntuPanel, type UbuntuPanelOptions } from "../src/main/remote/ubuntu-panel.js";
 
 const origin = "https://idle.example.ts.net";
@@ -207,15 +206,13 @@ test("host-control routes require the panel owner and expose polling, switching 
   } finally { await panel.close(); }
 });
 
-test("the Hunt endpoint requires an account key and changes only that account", async () => {
-  const first = huntAccountKey("Conta A");
-  const second = huntAccountKey("Conta B");
-  const modes: Record<string, "xp" | "outland" | "gold" | "manual"> = { [first]: "xp", [second]: "xp" };
+test("the Hunt endpoint accepts a global criterion without an account key", async () => {
+  let mode = "xp";
   const stub = hostControlStub();
-  const snapshot = () => ({ ...stub.snapshot(), pokeIdleHuntModes: { ...modes } });
+  const snapshot = () => ({ ...stub.snapshot(), pokeIdleAutoHuntMode: mode as "xp" | "outland" | "gold" | "manual" });
   const hostControl: UbuntuPanelOptions["hostControl"] = {
     ...stub, snapshot,
-    async setPokeIdleAutoHuntMode(key, value) { modes[key] = value; return snapshot(); },
+    async setPokeIdleAutoHuntMode(value) { mode = value; return snapshot(); },
   };
   const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: 6089,
     assets: new Map(), hostControl, snapshot: () => ({}), onViewingChanged() {},
@@ -224,11 +221,10 @@ test("the Hunt endpoint requires an account key and changes only that account", 
     const address = panel.address;
     assert.ok(address && typeof address !== "string");
     for (const criterion of ["outland", "gold", "manual", "xp"] as const) {
-      const response = await postJson(address.port, "/api/host-control/hunt", { key: first, mode: criterion }, ownerHeaders);
+      const response = await postJson(address.port, "/api/host-control/hunt", { mode: criterion }, ownerHeaders);
       assert.equal(response.status, 200);
-      assert.deepEqual(JSON.parse(response.body).pokeIdleHuntModes, { [first]: criterion, [second]: "xp" });
+      assert.equal(JSON.parse(response.body).pokeIdleAutoHuntMode, criterion);
     }
-    assert.equal((await postJson(address.port, "/api/host-control/hunt", { mode: "gold" }, ownerHeaders)).status, 400);
     assert.equal((await postJson(address.port, "/api/host-control/hunt", { mode: "invalid" }, ownerHeaders)).status, 400);
   } finally { await panel.close(); }
 });
