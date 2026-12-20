@@ -4,8 +4,6 @@ import { createServer, request } from "node:http";
 import { connect } from "node:net";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { runInNewContext } from "node:vm";
-import { huntAccountKey } from "../src/main/games/pokeidle-hunt-sync.js";
 import { startUbuntuPanel, type UbuntuPanelOptions } from "../src/main/remote/ubuntu-panel.js";
 
 const origin = "https://idle.example.ts.net";
@@ -29,49 +27,35 @@ function hostControlStub(): UbuntuPanelOptions["hostControl"] {
   };
 }
 
-test("the mobile panel opens the account menu without a remote game viewer", async () => {
-  const html = await readFile("src/panel/index.html", "utf8");
-  assert.match(html, /id="home-screen"/);
-  assert.match(html, /id="group-list"/);
-  assert.match(html, /id="settings-screen"/);
-  assert.match(html, /id="open-settings"/);
-  assert.match(html, /data-host-target="ubuntu"/);
-  assert.match(html, /data-host-target="windows"/);
-  assert.doesNotMatch(html, /<iframe|\/desktop\//i);
-  assert.doesNotMatch(html, /Abrir aplicativo|Para conferir|Visão das sessões/i);
-});
+function reloadAllAccountsStub(): UbuntuPanelOptions["reloadAllAccounts"] {
+  const hostControl = hostControlStub();
+  return async () => ({ mode: "complete", hostControl: hostControl.snapshot(), started: 0, reloaded: 0, failed: [] });
+}
 
-test("mobile account titles omit status text and keep it once in the summary", async () => {
-  const source = await readFile("src/panel/panel.js", "utf8");
-  const render = runInNewContext(`${source.slice(0, source.indexOf("function renderGroups("))}; renderAccount`) as
-    (account: object, group: object, sessions: Map<string, object>) => string;
-  const cases = [
-    { integrationId: "pokeidle", session: { status: "running", pokeIdleSummary: { huntState: "hunting" } }, label: "Hunt ativa" },
-    { integrationId: "grand-line-idleverse", session: { status: "running", grandLineSummary: { huntState: "hunting", accountLevel: 12 } }, label: "Caçando" },
-    { integrationId: "valor-idle", session: { status: "running", valorIdleSummary: { heroes: [], chests: [] } }, label: "Página aberta" },
-    { integrationId: "other", session: { status: "running" }, label: "Página aberta" },
-    { integrationId: "pokeidle", session: { status: "failed" }, label: "Jogo sem conexão" },
-  ];
-  for (const { integrationId, session, label } of cases) {
-    const html = render({ id: "a", name: "Conta" }, { integrationId }, new Map([["a", session]]));
-    const title = html.match(/<div class="account-title">([\s\S]*?)<\/div>/)?.[1];
-    assert.ok(title, integrationId);
-    assert.ok(!title.includes(label), integrationId);
-    assert.equal(html.split(label).length - 1, 1, integrationId);
-  }
+test("the panel loads the remote application directly at the authorized WebSocket path", async () => {
+  const html = await readFile("src/panel/index.html", "utf8");
+  const source = html.match(/<iframe id="desktop" src="([^"]+)"/);
+  const viewerPath = source?.[1];
+  assert.ok(viewerPath, "the remote viewer iframe should load with the panel document");
+  assert.doesNotMatch(html, /Abrir aplicativo|Para conferir|Em transição|Páginas abertas|Visão das sessões|Nenhum grupo de jogo cadastrado/i);
+  assert.match(html, /id="host-control"/);
+  const viewer = new URL(viewerPath.replaceAll("&amp;", "&"), `${origin}:8443`);
+  // noVNC resolves its path option relative to vnc.html when host is unset.
+  const socket = new URL(viewer.searchParams.get("path")!, viewer);
+  assert.equal(socket.pathname, "/desktop/websockify");
+  assert.equal(socket.host, viewer.host);
 });
 
 test("the mobile panel includes a Chrome-installable manifest and correctly sized PNG icons", async () => {
   const html = await readFile("src/panel/index.html", "utf8");
   const manifest = JSON.parse(await readFile("src/panel/manifest.webmanifest", "utf8"));
   assert.match(html, /<link rel="manifest" href="\/manifest\.webmanifest"/);
-  assert.equal(manifest.name, "Idle Francis · Painel móvel");
+  assert.equal(manifest.name, "Idle Francis · Painel Ubuntu");
+  assert.equal(manifest.description, "Acesso remoto ao aplicativo Idle Francis no Ubuntu.");
   assert.equal(manifest.short_name, "Idle Francis");
   assert.equal(manifest.id, "/");
   assert.equal(manifest.start_url, "/");
   assert.equal(manifest.display, "standalone");
-  assert.equal(manifest.theme_color, "#130A14");
-  assert.equal(manifest.background_color, "#130A14");
   assert.equal(manifest.prefer_related_applications, false);
   for (const size of [192, 512]) {
     const icon = await readFile(`src/panel/icon-${size}.png`);
@@ -122,7 +106,7 @@ test("the Ubuntu panel only exposes local account status to the configured Tails
   const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: 6089,
     assets,
     hostControl: hostControlStub(),
-    snapshot: () => ({ host: "ubuntu", groups: [], sessions: [] }), onViewingChanged() {},
+    snapshot: () => ({ host: "ubuntu", groups: [], sessions: [] }), reloadAllAccounts: reloadAllAccountsStub(), onViewingChanged() {},
   });
   try {
     const address = panel.address;
@@ -169,7 +153,7 @@ test("host-control routes require the panel owner and expose polling, switching 
     async acknowledgeStarted(host, transitionId) { calls.push(`started:${host}:${transitionId}`); return stub.snapshot(); },
   };
   const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: 6089,
-    assets: new Map(), hostControl, snapshot: () => ({}), onViewingChanged() {},
+    assets: new Map(), hostControl, snapshot: () => ({}), reloadAllAccounts: reloadAllAccountsStub(), onViewingChanged() {},
   });
   try {
     const address = panel.address;
@@ -207,32 +191,6 @@ test("host-control routes require the panel owner and expose polling, switching 
   } finally { await panel.close(); }
 });
 
-test("the Hunt endpoint requires an account key and changes only that account", async () => {
-  const first = huntAccountKey("Conta A");
-  const second = huntAccountKey("Conta B");
-  const modes: Record<string, "xp" | "outland" | "gold" | "manual"> = { [first]: "xp", [second]: "xp" };
-  const stub = hostControlStub();
-  const snapshot = () => ({ ...stub.snapshot(), pokeIdleHuntModes: { ...modes } });
-  const hostControl: UbuntuPanelOptions["hostControl"] = {
-    ...stub, snapshot,
-    async setPokeIdleAutoHuntMode(key, value) { modes[key] = value; return snapshot(); },
-  };
-  const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: 6089,
-    assets: new Map(), hostControl, snapshot: () => ({}), onViewingChanged() {},
-  });
-  try {
-    const address = panel.address;
-    assert.ok(address && typeof address !== "string");
-    for (const criterion of ["outland", "gold", "manual", "xp"] as const) {
-      const response = await postJson(address.port, "/api/host-control/hunt", { key: first, mode: criterion }, ownerHeaders);
-      assert.equal(response.status, 200);
-      assert.deepEqual(JSON.parse(response.body).pokeIdleHuntModes, { [first]: criterion, [second]: "xp" });
-    }
-    assert.equal((await postJson(address.port, "/api/host-control/hunt", { mode: "gold" }, ownerHeaders)).status, 400);
-    assert.equal((await postJson(address.port, "/api/host-control/hunt", { mode: "invalid" }, ownerHeaders)).status, 400);
-  } finally { await panel.close(); }
-});
-
 test("desktop assets stay behind panel authorization and do not receive identity or cookies", async () => {
   let forwarded = 0;
   const desktop = createServer((req, res) => {
@@ -244,7 +202,7 @@ test("desktop assets stay behind panel authorization and do not receive identity
   const desktopAddress = desktop.address();
   assert.ok(desktopAddress && typeof desktopAddress !== "string");
   const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: desktopAddress.port,
-    assets: new Map(), hostControl: hostControlStub(), snapshot: () => ({}), onViewingChanged() {},
+    assets: new Map(), hostControl: hostControlStub(), snapshot: () => ({}), reloadAllAccounts: reloadAllAccountsStub(), onViewingChanged() {},
   });
   try {
     const address = panel.address;
@@ -274,7 +232,7 @@ test("an authorized desktop connection activates viewing and disconnect returns 
   const desktopAddress = desktop.address();
   assert.ok(desktopAddress && typeof desktopAddress !== "string");
   const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: desktopAddress.port,
-    assets: new Map(), hostControl: hostControlStub(), snapshot: () => ({}), onViewingChanged(value) { changes.push(value); if (!value) disconnected(); },
+    assets: new Map(), hostControl: hostControlStub(), snapshot: () => ({}), reloadAllAccounts: reloadAllAccountsStub(), onViewingChanged(value) { changes.push(value); if (!value) disconnected(); },
   });
   const address = panel.address;
   assert.ok(address && typeof address !== "string");
