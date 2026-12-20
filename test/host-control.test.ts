@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { huntAccountKey } from "../src/main/games/pokeidle-hunt-sync.js";
 import { join } from "node:path";
 import test from "node:test";
 import {
@@ -31,66 +30,6 @@ function actions(calls: string[]): HostControlActions {
     async startAllGameSessions() { calls.push("start"); },
   };
 }
-
-test("upgrading removes the obsolete global Hunt setting and preserves individual criteria", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "idle-francis-hunt-upgrade-"));
-  const path = join(directory, "host-control.json");
-  try {
-    const record = await new HostControlFileStore(path).load();
-    const first = huntAccountKey("Conta A");
-    const second = huntAccountKey("Conta B");
-    await writeFile(path, JSON.stringify({ ...record, pokeIdleAutoHuntMode: "manual", pokeIdleHuntModes: {
-      [first]: "outland",
-      [second]: "xp",
-    } }));
-    const coordinator = new UbuntuHostControlCoordinator(new HostControlFileStore(path), actions([]));
-    try {
-      assert.deepEqual((await coordinator.initialize(false)).pokeIdleHuntModes, { [first]: "outland", [second]: "xp" });
-      assert.deepEqual((await coordinator.setPokeIdleAutoHuntMode(first, "gold")).pokeIdleHuntModes, { [first]: "gold", [second]: "xp" });
-      const stored = await new HostControlFileStore(path).load();
-      assert.deepEqual(stored.pokeIdleHuntModes, { [first]: "gold", [second]: "xp" });
-      assert.equal("pokeIdleAutoHuntMode" in stored, false);
-    } finally { coordinator.stop(); }
-  } finally { await rm(directory, { recursive: true, force: true }); }
-});
-
-test("each Hunt criterion is persisted on Ubuntu and propagated to Windows on polling", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "idle-francis-global-hunt-"));
-  const path = join(directory, "host-control.json");
-  const first = huntAccountKey("Conta A");
-  const second = huntAccountKey("Conta B");
-  const accounts = () => [{ key: first, mode: "outland" as const }, { key: second, mode: "xp" as const }];
-  let applied = {};
-  const coordinator = new UbuntuHostControlCoordinator(
-    new HostControlFileStore(path), actions([]), Date.now, () => [], (modes) => { applied = modes; }, accounts,
-  );
-  let windowsModes = {};
-  const transport: HostControlTransport = {
-    async poll() { return coordinator.pollWindows([], accounts()); },
-    async setPokeIdleAutoHuntMode(key, mode) { return coordinator.setPokeIdleAutoHuntMode(key, mode); },
-    async requestSwitch(target) { return coordinator.requestSwitch(target); },
-    async acknowledgeStopped(id) { return coordinator.acknowledgeStopped("windows", id); },
-    async acknowledgeStarted(id) { return coordinator.acknowledgeStarted("windows", id); },
-  };
-  const windows = new WindowsHostControlAgent(transport, actions([]), false, 2_000, Date.now,
-    () => [], (modes) => { windowsModes = modes; }, accounts);
-  try {
-    await coordinator.initialize(false);
-    await windows.synchronize();
-    assert.deepEqual(windowsModes, { [first]: "outland", [second]: "xp" });
-    await windows.setPokeIdleAutoHuntMode(first, "gold");
-    assert.deepEqual(applied, { [first]: "gold", [second]: "xp" });
-    assert.deepEqual(windowsModes, applied);
-    await coordinator.setPokeIdleAutoHuntMode(second, "manual");
-    await windows.synchronize();
-    assert.deepEqual(windowsModes, { [first]: "gold", [second]: "manual" });
-    assert.deepEqual((await new HostControlFileStore(path).load()).pokeIdleHuntModes, windowsModes);
-  } finally {
-    windows.stop();
-    coordinator.stop();
-    await rm(directory, { recursive: true, force: true });
-  }
-});
 
 test("host control persists a two-step handoff and rejects stale acknowledgements", async () => {
   const directory = await mkdtemp(join(tmpdir(), "idle-francis-host-control-"));
@@ -124,6 +63,101 @@ test("host control persists a two-step handoff and rejects stale acknowledgement
     const reloaded = new HostControlFileStore(filePath);
     assert.deepEqual(await reloaded.load(), active);
     assert.deepEqual(JSON.parse(await readFile(filePath, "utf8")), active);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("legacy host-control files migrate without changing the default computer", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "idle-francis-host-control-"));
+  try {
+    const filePath = join(directory, "host-control.json");
+    await writeFile(filePath, JSON.stringify({
+      version: 1, revision: 8, phase: "active", activeHost: "windows", transition: null, lastTransitionId: "old-transition",
+    }));
+    const store = new HostControlFileStore(filePath);
+    const migrated = await store.load();
+    assert.equal(migrated.version, 2);
+    assert.equal(migrated.activeHost, "windows");
+    assert.deepEqual(migrated.gameHosts, {});
+    assert.equal(migrated.lastTransitionHost, "windows");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("moving one game keeps the other on its computer and confirms stop before start", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "idle-francis-host-control-"));
+  const firstGame = `g:${"a".repeat(64)}`;
+  const secondGame = `g:${"b".repeat(64)}`;
+  let now = 10_000;
+  const ubuntuCalls: string[] = [];
+  const windowsCalls: string[] = [];
+  const groupActions = (calls: string[]): HostControlActions => ({
+    async stopAllGameSessions() { calls.push("stop-all"); },
+    async startAllGameSessions() { calls.push("start-all"); },
+    async stopGameGroupSessions(gameKey) { calls.push(`stop:${gameKey}`); },
+    async startGameGroupSessions(gameKey) { calls.push(`start:${gameKey}`); },
+  });
+  const coordinator = new UbuntuHostControlCoordinator(
+    new HostControlFileStore(join(directory, "host-control.json")), groupActions(ubuntuCalls), () => now,
+    () => [firstGame, secondGame],
+  );
+  try {
+    await coordinator.initialize(false);
+    await coordinator.reportWindowsGameKeys([firstGame, secondGame]);
+    const pending = await coordinator.requestGameSwitch(firstGame, "windows");
+    assert.equal(pending.phase, "starting");
+    assert.equal(pending.activeHost, "ubuntu");
+    assert.equal(pending.transition?.gameKey, firstGame);
+    assert.equal(pending.gameHosts?.[firstGame], "windows");
+    assert.equal(pending.gameHosts?.[secondGame], "ubuntu");
+    assert.deepEqual(ubuntuCalls, [`stop:${firstGame}`]);
+
+    const transport: HostControlTransport = {
+      async poll(gameKeys) { return coordinator.pollWindows(gameKeys); },
+      async requestSwitch(target) { return coordinator.requestSwitch(target); },
+      async requestGameSwitch(gameKey, target) { return coordinator.requestGameSwitch(gameKey, target); },
+      async acknowledgeStopped(id) { return coordinator.acknowledgeStopped("windows", id); },
+      async acknowledgeStarted(id) { return coordinator.acknowledgeStarted("windows", id); },
+    };
+    const windows = new WindowsHostControlAgent(transport, groupActions(windowsCalls), false, 2_000, () => now,
+      () => [firstGame, secondGame]);
+    await windows.start();
+    windows.stop();
+    assert.deepEqual(windowsCalls, [`start:${firstGame}`]);
+    assert.equal(coordinator.snapshot().phase, "active");
+    assert.equal(coordinator.snapshot().activeHost, "ubuntu");
+    assert.equal(windows.canStartSessions(firstGame), true);
+    assert.equal(windows.canStartSessions(secondGame), false);
+    assert.equal(coordinator.canStartSessions("ubuntu", secondGame), true);
+  } finally {
+    coordinator.stop();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("global host change moves registered games one at a time after each stop confirmation", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "idle-francis-host-control-"));
+  const gameKeys = [`g:${"a".repeat(64)}`, `g:${"b".repeat(64)}`];
+  const store = new HostControlFileStore(join(directory, "host-control.json"));
+  try {
+    await store.load();
+    await store.reportGameKeys("ubuntu", gameKeys);
+    await store.reportGameKeys("windows", gameKeys);
+    let state = await store.requestSwitch("windows");
+    assert.equal(state.phase, "stopping");
+    for (const gameKey of gameKeys) {
+      assert.equal(state.transition?.gameKey, gameKey);
+      state = await store.acknowledgeStopped("ubuntu", state.transition!.id);
+      assert.equal(state.phase, "starting");
+      assert.equal(state.gameHosts[gameKey], "windows");
+      state = await store.acknowledgeStarted("windows", state.transition!.id);
+    }
+    assert.equal(state.phase, "active");
+    assert.equal(state.activeHost, "windows");
+    assert.deepEqual(state.gameHosts, {});
+    assert.equal(state.batch, null);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

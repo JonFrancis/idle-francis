@@ -4,7 +4,6 @@ export interface PokeIdleRareDrop {
   field: string;
   name: string;
   count: number;
-  icon: string | null;
 }
 
 export interface PokeIdleBestPokemon {
@@ -28,6 +27,7 @@ export interface PokeIdleSummaryPayload {
   shiniesCaught: number;
   rareDrops: PokeIdleRareDrop[];
   bestPokemon: PokeIdleBestPokemon | null;
+  voteAvailable?: boolean | null;
 }
 
 const HUNT_STATES = new Set<PokeIdleHuntState>(["hunting", "idle", "outside", "disconnected", "unknown"]);
@@ -51,21 +51,7 @@ export function sanitizePokeIdleSummary(value: unknown): PokeIdleSummaryPayload 
       const drop = entry as Record<string, unknown>;
       const count = integer(drop.count);
       if (!count || typeof drop.name !== "string" || typeof drop.field !== "string") return [];
-      let icon: string | null = null;
-      if (typeof drop.icon === "string") {
-        if (drop.icon.length <= 8_000 && /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(drop.icon)) {
-          icon = drop.icon;
-        } else if (drop.icon.length <= 2_048) {
-          try {
-            const iconUrl = new URL(drop.icon);
-            const host = iconUrl.hostname.toLowerCase();
-            if (iconUrl.protocol === "https:"
-              && (host === "pokeidle.io" || host.endsWith(".pokeidle.io"))
-              && iconUrl.pathname.startsWith("/assets/")) icon = iconUrl.href;
-          } catch { /* O ícone permanece opcional se a origem não for válida. */ }
-        }
-      }
-      return [{ field: drop.field.slice(0, 40), name: drop.name.slice(0, 80), count, icon }];
+      return [{ field: drop.field.slice(0, 40), name: drop.name.slice(0, 80), count }];
     })
     : [];
   let bestPokemon: PokeIdleBestPokemon | null = null;
@@ -105,20 +91,23 @@ export function sanitizePokeIdleSummary(value: unknown): PokeIdleSummaryPayload 
     shiniesCaught: integer(input.shiniesCaught) ?? 0,
     rareDrops,
     bestPokemon,
+    ...(typeof input.voteAvailable === "boolean" ? { voteAvailable: input.voteAvailable } : {}),
   };
 }
 
 /** Reads the live session counters already kept by PokéIdle for its session scoreboard. */
-export function pokeIdleSummaryScript(): string {
+export function pokeIdleSummaryScript(includeVoteStatus = false): string {
   return `(() => {
+    const includeVoteStatus = ${JSON.stringify(includeVoteStatus)};
     const key = "__idleFrancisPokeIdleSummary";
     const previous = window[key];
     if (previous?.timer) window.clearInterval(previous.timer);
     previous?.unsubscribeWelcome?.();
     const state = {
-      busy: false, noteCatalog: null, noteByCapture: new Map(), lastPayload: "",
+      busy: false, noteCatalog: null, noteByCapture: new Map(),
       welcome: null, unsubscribeWelcome: null, gameCatalog: null, gameCatalogPromise: null, gameCatalogAttempted: false,
-      sprites: new Map(), spriteRequests: new Set(), dropIcons: new Map(),
+      sprites: new Map(), spriteRequests: new Set(), voteActive: null, voteAvailableAt: null,
+      voteRetryAt: 0, votePromise: null,
     };
     window[key] = state;
 
@@ -162,6 +151,36 @@ export function pokeIdleSummaryScript(): string {
         const response = await fetch(new URL(path, location.origin), { cache: "force-cache", credentials: "same-origin" });
         return response.ok ? await response.json() : null;
       } catch { return null; }
+    };
+    const refreshVoteAvailability = () => {
+      const now = Date.now();
+      if (state.votePromise || now < state.voteRetryAt) return;
+      state.voteRetryAt = now + 5 * 60_000;
+      let session;
+      try { session = JSON.parse(window.localStorage.getItem("sessao") ?? "null"); } catch { session = null; }
+      if (!session?.nick || !session?.token) {
+        state.voteActive = null;
+        state.voteAvailableAt = null;
+        return;
+      }
+      state.votePromise = fetch(new URL("/idlehub/me", location.origin), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token: session.token }),
+        cache: "no-store", credentials: "same-origin",
+      }).then((response) => {
+        if (!response.ok) throw new Error("Vote status unavailable");
+        return response.json();
+      }).then((vote) => {
+        if (!vote || typeof vote.ativo !== "boolean") throw new Error("Vote status invalid");
+        state.voteActive = vote.ativo;
+        const waitMs = Number(vote.esperaMs);
+        state.voteAvailableAt = vote.ativo && Number.isFinite(waitMs) && waitMs >= 0 && waitMs <= 7 * 24 * 60 * 60_000
+          ? Date.now() + waitMs
+          : null;
+      }).catch(() => {
+        state.voteRetryAt = Date.now() + 30_000;
+      }).finally(() => { state.votePromise = null; });
     };
     const loadNoteCatalog = () => {
       if (state.noteCatalog) return state.noteCatalog;
@@ -250,7 +269,6 @@ export function pokeIdleSummaryScript(): string {
       state.unsubscribeWelcome = api.on("welcome", (message) => {
         state.welcome = message;
         if (!state.gameCatalog) state.gameCatalogAttempted = false;
-        state.lastPayload = "";
       });
     };
     const loadGameCatalog = (api) => {
@@ -260,7 +278,6 @@ export function pokeIdleSummaryScript(): string {
         state.gameCatalogPromise = Promise.resolve(api.carregarJogo())
           .then((catalog) => {
             state.gameCatalog = catalog;
-            state.lastPayload = "";
             void publish();
           })
           .catch(() => { state.gameCatalogPromise = null; });
@@ -335,35 +352,15 @@ export function pokeIdleSummaryScript(): string {
         state.spriteRequests.delete(looktype);
         if (!sprite) return;
         state.sprites.set(looktype, sprite);
-        state.lastPayload = "";
         void publish();
       });
-    };
-    const rememberRareDropIcon = (field, source) => {
-      if (!source || state.dropIcons.has(field)) return;
-      try {
-        const iconUrl = new URL(source, location.origin);
-        const host = iconUrl.hostname.toLowerCase();
-        if (iconUrl.protocol === "https:"
-          && (host === "pokeidle.io" || host.endsWith(".pokeidle.io"))
-          && iconUrl.pathname.startsWith("/assets/")) state.dropIcons.set(field, iconUrl.href);
-      } catch { /* O ícone permanece opcional se a origem não for válida. */ }
-    };
-    const rareDropIconSource = (slot) => {
-      if (!slot) return "";
-      const image = slot.querySelector(".eco-slot-ico img, [data-eco-item] img, img");
-      if (image?.currentSrc || image?.src) return image.currentSrc || image.src;
-      for (const element of [slot, ...slot.querySelectorAll("*")]) {
-        const match = getComputedStyle(element).backgroundImage.match(/url\(["']?(.*?)["']?\)/i);
-        if (match?.[1]) return match[1];
-      }
-      return "";
     };
 
     const publish = async () => {
       if (state.busy || window[key] !== state) return;
       state.busy = true;
       try {
+        if (includeVoteStatus) refreshVoteAvailability();
         const api = window.__pokeidleHunt;
         let eu = null;
         try { eu = api?.calculo?.eu?.() ?? null; } catch { /* API da extensão pode ainda estar carregando. */ }
@@ -423,12 +420,14 @@ export function pokeIdleSummaryScript(): string {
             ?? document.querySelector('#eco-achados [data-campo="' + field + '"] b')?.textContent);
           if (amount < 1) return [];
           const slot = document.querySelector('#eco-achados [data-campo="' + field + '"]');
-          rememberRareDropIcon(field, rareDropIconSource(slot));
           const localizedName = slot?.getAttribute("title") || slot?.querySelector("small")?.textContent?.trim();
-          return [{ field, name: localizedName || fallbackName, count: amount, icon: state.dropIcons.get(field) ?? null }];
+          return [{ field, name: localizedName || fallbackName, count: amount }];
         });
+        const voteAvailable = includeVoteStatus && state.voteActive === true && state.voteAvailableAt !== null
+          && Date.now() >= state.voteAvailableAt;
         const bestPokemon = await chooseBestCapture(history, sessionStartedAt);
         const payload = {
+          observedAt: Date.now(),
           trainerLevel,
           huntState,
           statusText,
@@ -438,11 +437,10 @@ export function pokeIdleSummaryScript(): string {
           shiniesCaught: readSessionCount("shinies"),
           rareDrops,
           bestPokemon,
+          voteAvailable,
         };
         const bridge = window.idleFrancisPokeIdleAutomation;
-        const serialized = JSON.stringify(payload);
-        if (bridge?.reportSummary && serialized !== state.lastPayload) {
-          state.lastPayload = serialized;
+        if (bridge?.reportSummary) {
           bridge.reportSummary(payload);
         }
       } catch { /* Não interrompe a sessão do jogo se a leitura do resumo falhar. */ }

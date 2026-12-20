@@ -1,19 +1,5 @@
 # Roadmap do Idle Francis
 
-## Ultra Economia do PokéIdle — #40
-
-A correção da recarga após troca rápida de foco foi implantada no Windows e no Ubuntu. Os testes passaram e o proprietário confirmou o resultado em uso. A tarefa está concluída.
-
-## Correção da regressão de Twitch/Kick — #37
-
-A integração removida voltou na integração da `main` usada na atualização da Hunt. A correção remove os controles, o processo de canais e os módulos incorporados, com teste de regressão. A validação de implantação está registrada em [MVP_VALIDATION.md](MVP_VALIDATION.md). As seções históricas abaixo sobre canais registram o escopo anterior à remoção.
-
-## Hunt por conta e verificação diária — #19
-
-Cada conta PokéIdle tem seu próprio critério, compartilhado entre Windows e Ubuntu pelo nome de sincronização. Às 18h de São Paulo, cada computador abre os jogos atribuídos a ele e mantém as sessões por cinco minutos para permitir a reavaliação. Sessões abertas pela verificação são encerradas ao final; sessões já abertas continuam. Jogos desligados explicitamente permanecem desligados.
-
-Implementação e validação técnica concluídas. Falta confirmar em uso real uma troca após a mudança diária do tipo mais forte. A abertura depende de o app estar em execução e conectado ao controle compartilhado.
-
 - **#34 — painel móvel:** status exibido uma vez no resumo de cada conta, com indicador colorido junto ao nome. A revisão visual no Chrome Android continua pendente.
 
 ## Energia por jogo — #39
@@ -148,11 +134,3 @@ O proprietário aprovou mostrar o estado da Hunt e seu tempo parado, nível do t
 ### #32 — Resumo por conta do Grand Line
 
 O proprietário aprovou mostrar somente o nível da conta e se ela está caçando. O estado vem do HUD interno do jogo; XP, dinheiro, abates e o simples fato de a página estar aberta não entram no resumo. A implementação está implantada no Ubuntu, com 56 testes, typecheck, cenários de carga/encerramento e verificação HTTPS/WebSocket/VNC aprovados. O serviço voltou com 6/6 sessões. Falta a confirmação visual do proprietário na home Ubuntu. Evidências em [MVP_VALIDATION.md](MVP_VALIDATION.md).
-
-## Versionamento
-
-A versão de referência é 1.0.0. Atualizações de manutenção incrementam o último número (1.0.1, 1.0.2 e assim por diante). A versão 2.0.0 fica reservada para uma nova versão principal. O cabeçalho consulta a versão do aplicativo Electron.
-
-## Estado da versão em execução
-
-Em 2026-12-20, a main foi sincronizada com o código ativo no Ubuntu. A validação automatizada está registrada em MVP_VALIDATION.md. A validação visual no Windows continua pendente.

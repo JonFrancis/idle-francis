@@ -1,50 +1,10 @@
 # Validação do MVP de jogos
 
-## Hunt por conta e foco do Windows — #19 e #40
-
-O critério permanece individual por conta e sincronizado entre computadores pelo nome de sincronização. A migração remove o campo global obsoleto e preserva os critérios individuais.
-
-A perda de foco da janela Windows aplica a economia às sessões visíveis, mantendo a visualização. O teste de regressão reproduziu a ausência de Ultra antes da correção. A atualização foi instalada no Windows e publicada no Ubuntu em 20 de dezembro de 2026. O serviço e o painel privado passaram na verificação. A confirmação do modo e do progresso com contas reais no Windows permanece pendente.
-
-## Ultra Economia após troca de foco — #40 — 18 de dezembro de 2026
-
-**Implementação:** a view conserva a necessidade de recarga quando a conta ganha foco durante a gravação das flags. Ao voltar ao segundo plano, a recarga pendente aplica o modo no jogo.
-
-**Validação técnica:** a reprodução com a fábrica real e uma view simulada falhou antes da correção e passou depois. Os 74 testes e o typecheck passaram no Windows, e os 78 testes, typecheck e cenários Electron passaram no Ubuntu. Os testes de foco e segundo plano passaram no app.asar instalado no Windows. A release Ubuntu `pokeidle-ultra-20261218-01` está ativa, habilitada e com health `ready`.
-
-**Uso real:** o proprietário confirmou que o resultado está correto após a atualização.
-
-## Remoção da regressão Twitch/Kick — 17 de dezembro de 2026
-
-A integração antiga voltou na atualização da Hunt porque ainda estava presente na `main` integrada. Foram removidos os botões, os handlers IPC, o adaptador e os módulos incorporados. O teste de regressão falhou antes da correção e passou depois. Typecheck, 78 testes e empacotamento Windows passaram.
-
-A release `main-2a31a45` foi implantada no Ubuntu. O serviço está ativo e habilitado, `/health` retornou `ready`, os diretórios de canais estão ausentes e a checagem do painel passou. Os 78 testes e os seis cenários de carga e encerramento passaram no servidor. No Windows, o pacote instalado foi comparado por SHA256, reaberto pelo atalho existente e seus processos usam o executável esperado. O arquivo `app.asar` não contém os módulos de canais. Os dados locais foram preservados. A conferência visual pelo proprietário permanece pendente.
-
-## Correção da sincronização por conta — 17 de dezembro de 2026
-
-A primeira versão aplicava um único critério a todas as contas. A correção usa um critério por nome de sincronização e preserva os valores locais antigos na inicialização de cada vínculo. O proprietário confirmou um par de nomes locais diferentes como a mesma conta.
-
-O vínculo confirmado foi configurado no Ubuntu. O controle recebeu quatro contas do Windows e preservou dois critérios XP e dois Outland. A release `main-f00c346` está ativa e habilitada, com health `ready` e painel aprovado. O Windows foi reaberto pelo atalho e o controle confirmou os dois computadores conectados.
-
-Passaram 77 testes em ambos os ambientes, typecheck e build. O primeiro pacote Windows falhou ao iniciar por faltar `web-push`. O empacotamento foi corrigido para incluir as dependências de produção do lockfile e o pacote instalado passou a conectar. A troca efetiva de Hunt no jogo ainda precisa de confirmação de uso real.
-
-## Hunt global e verificação diária — 17 de dezembro de 2026
-
-**Implementação:** um único critério é persistido no controle Ubuntu e sincronizado com Windows. O agendador abre as sessões atribuídas às 18h de São Paulo, usa modo cena no PokéIdle durante cinco minutos e restaura a economia. Sessões abertas temporariamente são encerradas ao final, salvo abertura manual. Jogos desligados permanecem desligados.
-
-**Validação técnica:** 73 testes passaram no Windows e Ubuntu, incluindo sincronização do critério, horário, persistência diária e modo cena. Typecheck e build aprovados. Os seis cenários Electron e o teste do painel privado passaram no Ubuntu. A release `hunt-global-20261217-01` está ativa e habilitada, com health `ready`. O pacote Windows foi instalado no destino existente do atalho e reaberto. Os dados locais foram preservados.
-
-**Uso real pendente:** confirmar uma mudança efetiva de Hunt após as 18h com uma conta autenticada. A janela de cinco minutos pode terminar antes de um cooldown do jogo.
-
-Na integração com a versão atual da `main`, passaram 76 testes, typecheck, build e verificações de sintaxe dos scripts de interface.
-
-A revisão `629f56f` foi implantada no Ubuntu em `main-629f56f`. Passaram 74 testes no Linux, typecheck, os seis cenários Electron e `check-panel.py`. O serviço está ativo e habilitado e o health retornou `ready`.
-
 ## Energia por jogo — issue #39 — 17 de dezembro de 2026
 
 **Implementação:** o botão de energia ao lado de Executar em desliga todas as contas do jogo no computador atribuído. O estado desligado é persistido no Ubuntu e impede a abertura automática. Ligar solicita a abertura das contas locais do jogo. A operação aguarda a confirmação do computador responsável.
 
-**Validação técnica:** 73 testes passaram no Windows e no Ubuntu na revisão 4f9aa9a, incluindo parada seletiva, persistência, retomada e reversão de comandos pendentes. Typecheck, build, verificações de sintaxe e testes de carregamento e encerramento do Electron passaram. A release Ubuntu game-power-main-4f9aa9a está ativa e habilitada, com health ready e check-panel aprovado. O primeiro pacote Windows foi instalado no destino dos atalhos e os botões foram confirmados pela árvore de acessibilidade. A revisão 4f9aa9a ainda não foi instalada no Windows.
+**Validação técnica:** na versão integrada à main, 73 testes passaram no Windows, incluindo parada seletiva, persistência, retomada e reversão de comandos pendentes. Typecheck, build e verificações de sintaxe passaram. Uma versão anterior passou pelos testes no Ubuntu e teve o painel verificado. O primeiro pacote Windows foi instalado no destino dos atalhos e os botões foram confirmados pela árvore de acessibilidade.
 
 **Uso real:** falta o proprietário confirmar desligamento e retomada de um jogo com contas reais. A validação técnica não comprova autenticação ou progresso dentro do jogo.
 
@@ -784,11 +744,3 @@ O estado persistido foi restaurado ao snapshot da primeira rodada, anterior à s
 **Estado real observado:** a coordenação terminou em `active`, sem transição pendente, computador padrão Ubuntu, Grand Line atribuído ao Windows e os demais jogos no Ubuntu. Os dois computadores registraram três jogos correspondentes. Esse estado comprova a transferência técnica, mas não autenticação nem progresso do Grand Line.
 
 **Falta e próximo passo:** conferir a conta e o progresso do Grand Line no Windows. A issue #38 permanece aberta até essa revisão de uso real.
-
-## Versão 1.0.0 e cabeçalho dinâmico
-
-Na base atual da main, os 80 testes, o typecheck e o build passaram no Windows. A versão 1.0.0 foi validada visualmente no aplicativo Windows e a release do Ubuntu ficou ativa com health ready. Os testes da implantação anterior usaram a base local de 77 testes.
-
-## Sincronização do servidor — 2026-12-20
-
-Código da versão Ubuntu `ultra-focus-20261220-02` incorporado à main. TypeScript verificado, build concluído e 77 testes automatizados aprovados no Ubuntu. A interface Windows e o uso com contas reais exigem validação própria.

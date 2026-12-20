@@ -6,9 +6,9 @@ O executável fica em `release/Idle Francis-win32-x64/IdleFrancis.exe`. Abra ess
 
 Configurações e cookies ficam no diretório local `userData` do Electron, fora do pacote. Atualizar o executável não deve apagar esses dados. Para testes técnicos separados, `IDLE_FRANCIS_DATA_DIR` permite definir um diretório de dados próprio antes de abrir o app. Não habilitar inicialização automática em um perfil temporário.
 
-## Ausência de Twitch e Kick
+## Twitch e Kick
 
-Na tela inicial, confirme que não aparecem botões de Twitch, Kick ou canais. A integração foi removida do aplicativo e do pacote Windows.
+No pacote `release/channels-preview/Idle Francis-win32-x64/`, abra o aplicativo pelo atalho **Idle Francis** e clique em **Twitch e Kick** na barra lateral. A janela de canais pode ser fechada sem interromper as sessões. Faça login na página da própria plataforma, sem informar senha no chat. Cada plataforma permite até quatro contas locais com canais e preferências separados. Confira ao vivo o saldo antes e depois de assistir, o estado das lives, bônus, rodízio e quantas lives realmente creditam pontos; um player aberto não comprova crédito. A checagem técnica com dados fictícios é `npx electron scripts/check-channels-ui.cjs`.
 
 ## Teste com contas reais
 

@@ -18,10 +18,6 @@ Ao concluir cada tarefa do projeto, atualize o progresso do roadmap junto com a 
 
 O site em `site-roadmap/` busca as issues e os documentos do branch `main` ao abrir ou atualizar a página. Depois de sincronizar essas fontes com o GitHub, o conteúdo do site acompanha o estado novo automaticamente. Atualize e publique a fonte do Site quando mudar a ordem das prioridades, a apresentação ou as regras de status.
 
-## Validação de interface neste projeto
-
-Para verificar posição de botões, funcionamento da interface e fluxos do Idle Francis, priorize o Ubuntu Server via SSH e o painel privado. Evite assumir o controle da tela do Windows, pois o proprietário pode estar usando o computador. Validações locais de código, tipos e empacotamento continuam disponíveis sem interação com a tela. Registre separadamente o que foi validado no Ubuntu e o que ainda exige confirmação no Windows.
-
 ## Visual direction for app interfaces
 
 For the Idle Francis home and other app-wide visual refreshes, start from a game-selection menu with an asymmetric composition. Keep the user's content as the focus; omit a large app-name heading and generic product-description text. Leave room for a small symbol only if the owner asks for one.
