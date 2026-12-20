@@ -1053,9 +1053,5 @@ byId("account-form").addEventListener("submit", (event) => {
   });
 });
 
-void window.idleFrancis.getAppVersion().then((version) => {
-  byId("app-version").textContent = `v${version}`;
-}).catch(() => {});
-
 void refresh().catch(showError);
 setInterval(() => { void refresh().catch(() => {}); }, 3000);
