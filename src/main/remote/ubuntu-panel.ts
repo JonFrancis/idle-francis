@@ -1,8 +1,7 @@
-import { isPokeIdleAutoHuntMode } from "../games/game-library.js";
-import { isHuntAccountKey, type HuntAccountPreference } from "../games/pokeidle-hunt-sync.js";
 import { createServer, request as proxyRequest, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
-import { isGameControlKey, isHostKind, normalizeGameKeys, validHuntAccounts, type HostControlStatus, type UbuntuHostControlCoordinator } from "../runtime/host-control.js";
+import { isHostKind, type HostControlStatus, type UbuntuHostControlCoordinator } from "../runtime/host-control.js";
+import type { MobilePushService } from "./mobile-push.js";
 
 export interface UbuntuPanelOptions {
   port: number;
@@ -10,10 +9,20 @@ export interface UbuntuPanelOptions {
   ownerLogin: string;
   desktopPort: number;
   assets: ReadonlyMap<string, { contentType: string; body: string | Uint8Array }>;
-  hostControl: Pick<UbuntuHostControlCoordinator, "snapshot" | "requestSwitch" | "pollWindows" | "acknowledgeStopped" | "acknowledgeStarted">
-    & Partial<Pick<UbuntuHostControlCoordinator, "requestGameSwitch" | "setPokeIdleAutoHuntMode" | "setGamePower" | "acknowledgeGamePower">>;
+  hostControl: Pick<UbuntuHostControlCoordinator, "snapshot" | "requestSwitch" | "pollWindows" | "acknowledgeStopped" | "acknowledgeStarted">;
   snapshot(): unknown;
+  reloadAllAccounts(): Promise<MobileAccountReloadResult>;
+  pushNotifications?: Pick<MobilePushService, "publicKey" | "subscriptionCount" | "addSubscription" | "removeSubscription">;
+  onPushSubscriptionAdded?(): void;
   onViewingChanged(viewing: boolean): void;
+}
+
+export interface MobileAccountReloadResult {
+  mode: "switching" | "complete";
+  hostControl: HostControlStatus;
+  started: number;
+  reloaded: number;
+  failed: string[];
 }
 
 export async function startUbuntuPanel(options: UbuntuPanelOptions) {
@@ -50,6 +59,21 @@ export async function startUbuntuPanel(options: UbuntuPanelOptions) {
     }
     if (path.startsWith("/api/host-control/") && request.method === "POST") {
       void handleHostControlPost(request, response, path, options.hostControl);
+      return;
+    }
+    if (path === "/api/accounts/reload-all" && request.method === "POST") {
+      void handleReloadAllAccounts(request, response, options.reloadAllAccounts);
+      return;
+    }
+    if (path === "/api/notifications/config" && request.method === "GET") {
+      sendJson(response, 200, {
+        available: Boolean(options.pushNotifications),
+        publicKey: options.pushNotifications?.publicKey ?? null,
+      });
+      return;
+    }
+    if (path === "/api/notifications/subscription" && (request.method === "POST" || request.method === "DELETE")) {
+      void handlePushSubscription(request, response, options.pushNotifications, options.onPushSubscriptionAdded);
       return;
     }
     if (request.method !== "GET" && request.method !== "HEAD") { sendJson(response, 405, { error: "Método não permitido." }); return; }
@@ -164,6 +188,33 @@ export async function startUbuntuPanel(options: UbuntuPanelOptions) {
   };
 }
 
+async function handlePushSubscription(
+  request: IncomingMessage,
+  response: ServerResponse,
+  pushNotifications: UbuntuPanelOptions["pushNotifications"],
+  onPushSubscriptionAdded: UbuntuPanelOptions["onPushSubscriptionAdded"],
+): Promise<void> {
+  if (!pushNotifications) { sendJson(response, 503, { error: "Notificações móveis indisponíveis neste servidor." }); return; }
+  if (!request.headers["content-type"]?.toLowerCase().startsWith("application/json")) {
+    sendJson(response, 415, { error: "Envie uma solicitação JSON." }); return;
+  }
+  try {
+    const body = await readJsonBody(request);
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Solicitação inválida.");
+    const values = body as Record<string, unknown>;
+    if (request.method === "POST") {
+      await pushNotifications.addSubscription(values.subscription);
+      onPushSubscriptionAdded?.();
+      sendJson(response, 200, { subscribed: true });
+      return;
+    }
+    await pushNotifications.removeSubscription(values.endpoint);
+    sendJson(response, 200, { subscribed: false });
+  } catch (error) {
+    sendJson(response, 400, { error: error instanceof Error ? error.message : "Não foi possível atualizar as notificações." });
+  }
+}
+
 async function handleHostControlPost(
   request: IncomingMessage,
   response: ServerResponse,
@@ -178,43 +229,7 @@ async function handleHostControlPost(
     if (typeof body !== "object" || body === null) throw new Error("Corpo inválido.");
     const values = body as Record<string, unknown>;
     let status: HostControlStatus;
-    if (path === "/api/host-control/poll") {
-      if (values.host !== "windows" || !Array.isArray(values.gameKeys)) {
-        sendJson(response, 400, { error: "Estado do computador inválido." }); return;
-      }
-      let gameKeys: string[];
-      try { gameKeys = normalizeGameKeys(values.gameKeys as string[]); }
-      catch (error) { sendJson(response, 400, { error: error instanceof Error ? error.message : "Lista de jogos inválida." }); return; }
-      if (values.huntAccounts !== undefined && !validHuntAccounts(values.huntAccounts)) {
-        sendJson(response, 400, { error: "Contas de Hunt inválidas." }); return;
-      }
-      status = await hostControl.pollWindows(gameKeys, values.huntAccounts as HuntAccountPreference[] | undefined);
-    } else if (path === "/api/host-control/hunt") {
-      if (!isHuntAccountKey(values.key) || !isPokeIdleAutoHuntMode(values.mode)) { sendJson(response, 400, { error: "Critério de Hunt inválido." }); return; }
-      if (!hostControl.setPokeIdleAutoHuntMode) { sendJson(response, 503, { error: "Controle de Hunt indisponível." }); return; }
-      status = await hostControl.setPokeIdleAutoHuntMode(values.key, values.mode);
-    } else if (path === "/api/host-control/power" || path === "/api/host-control/power-ack") {
-      if (!isGameControlKey(values.gameKey)) { sendJson(response, 400, { error: "Jogo inválido." }); return; }
-      if (path.endsWith("/power")) {
-        if (typeof values.enabled !== "boolean" || !hostControl.setGamePower) {
-          sendJson(response, 400, { error: "Controle de energia inválido ou indisponível." }); return;
-        }
-        status = await hostControl.setGamePower(values.gameKey, values.enabled);
-      } else {
-        if (values.host !== "windows" || typeof values.id !== "string" || values.id.length > 80 || !hostControl.acknowledgeGamePower) {
-          sendJson(response, 400, { error: "Confirmação inválida." }); return;
-        }
-        status = await hostControl.acknowledgeGamePower("windows", values.gameKey, values.id);
-      }
-    } else if (path === "/api/host-control/game") {
-      if (!isGameControlKey(values.gameKey) || !isHostKind(values.target)) {
-        sendJson(response, 400, { error: "Jogo ou computador inválido." }); return;
-      }
-      if (!hostControl.requestGameSwitch) {
-        sendJson(response, 503, { error: "O controle por jogo não está disponível." }); return;
-      }
-      status = await hostControl.requestGameSwitch(values.gameKey, values.target);
-    } else if (path === "/api/host-control/switch") {
+    if (path === "/api/host-control/switch") {
       if (!isHostKind(values.target)) { sendJson(response, 400, { error: "Computador inválido." }); return; }
       status = await hostControl.requestSwitch(values.target);
     } else if (path === "/api/host-control/stopped" || path === "/api/host-control/started") {
@@ -233,6 +248,26 @@ async function handleHostControlPost(
   }
 }
 
+async function handleReloadAllAccounts(
+  request: IncomingMessage,
+  response: ServerResponse,
+  reloadAllAccounts: UbuntuPanelOptions["reloadAllAccounts"],
+): Promise<void> {
+  if (!request.headers["content-type"]?.toLowerCase().startsWith("application/json")) {
+    sendJson(response, 415, { error: "Envie uma solicitação JSON." }); return;
+  }
+  try {
+    const body = await readJsonBody(request);
+    if (typeof body !== "object" || body === null || (body as Record<string, unknown>).confirmed !== true) {
+      sendJson(response, 400, { error: "Confirme a recarga de todas as contas." }); return;
+    }
+    const result = await reloadAllAccounts();
+    sendJson(response, result.mode === "switching" ? 202 : 200, result);
+  } catch (error) {
+    sendJson(response, 409, { error: error instanceof Error ? error.message : "Não foi possível recarregar as contas." });
+  }
+}
+
 function readJsonBody(request: IncomingMessage): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -240,7 +275,7 @@ function readJsonBody(request: IncomingMessage): Promise<unknown> {
     let tooLarge = false;
     request.on("data", (chunk: Buffer) => {
       size += chunk.length;
-      if (size > 32_768) {
+      if (size > 4_096) {
         tooLarge = true;
         chunks.length = 0;
         return;

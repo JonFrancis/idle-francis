@@ -36,6 +36,15 @@
           <div class="overview-stat"><span>RAM NO UBUNTU</span><strong id="home-memory">—</strong></div>
         </div>
       </section>
+      <section class="setting-section reload-section" aria-labelledby="reload-heading">
+        <div class="setting-copy">
+          <p class="eyebrow">RECUPERAÇÃO</p>
+          <h3 id="reload-heading">Retomar contas no Ubuntu</h3>
+          <p>Muda o computador ativo para Ubuntu e reabre todas as contas.</p>
+          <p id="reload-note" class="setting-note">O login feito em outra aba do celular não é transferido.</p>
+        </div>
+        <button id="reload-all-accounts" class="reload-button" type="button">Retomar no Ubuntu</button>
+      </section>
       <div class="section-heading">
         <div><p class="eyebrow">MENU</p><h2>Suas contas</h2></div>
         <span id="active-computer" class="active-computer"></span>
@@ -49,11 +58,11 @@
       <section class="setting-section" aria-labelledby="host-heading">
         <div class="setting-copy">
           <p class="eyebrow">EXECUÇÃO DOS JOGOS</p>
-          <h3 id="host-heading">Computador de todos os jogos</h3>
+          <h3 id="host-heading">Computador ativo</h3>
           <p id="host-summary">Consultando o estado compartilhado…</p>
           <p id="host-note" class="setting-note"></p>
         </div>
-        <div class="host-buttons" role="group" aria-label="Escolher computador para todos os jogos">
+        <div class="host-buttons" role="group" aria-label="Escolher computador ativo">
           <button type="button" data-host-target="ubuntu">Ubuntu</button>
           <button type="button" data-host-target="windows">Windows</button>
         </div>
@@ -69,6 +78,14 @@
           <strong id="settings-memory">—</strong>
           <p id="memory-note" class="setting-note">Medição dos renderizadores de jogo no Ubuntu.</p>
         </div>
+      </section>
+      <section class="setting-section notification-setting" aria-labelledby="notification-heading">
+        <div class="setting-copy">
+          <p class="eyebrow">LEMBRETES</p>
+          <h3 id="notification-heading">Avisos no celular</h3>
+          <p id="notification-status">Verificando suporte a notificações…</p>
+        </div>
+        <button id="notification-toggle" class="notification-button" type="button" disabled>Carregando…</button>
       </section>
     </main>
     <p id="error" class="error" role="alert"></p>
