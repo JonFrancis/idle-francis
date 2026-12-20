@@ -51,19 +51,12 @@ function statusPresentation(session, integrationId) {
   return { label: statusLabels[sessionStatus(session)], tone: session?.status === "running" ? "good" : session?.status === "failed" ? "error" : session?.status === "starting" || session?.status === "stopping" ? "warning" : "" };
 }
 
-function formatPokeIdleHuntDuration(summary, state, now = Date.now()) {
-  if (state !== "hunting" || !Number.isSafeInteger(summary?.sessionStartedAt) || summary.sessionStartedAt < 0) return "";
-  const minutes = Math.floor(Math.max(0, now - summary.sessionStartedAt) / 60_000);
-  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}min`;
-}
-
 function renderPokeIdleSummary(summary, session) {
   if (!summary) return `<span>${escapeHtml(statusPresentation(session, "pokeidle").label)}</span>`;
   const state = pokeIdleState(session);
   const status = statusPresentation(session, "pokeidle");
   const level = Number.isSafeInteger(summary.trainerLevel) ? summary.trainerLevel : "—";
   const activePokemon = summary.activePokemon?.name ? ` · ${escapeHtml(summary.activePokemon.name)}` : "";
-  const huntDuration = formatPokeIdleHuntDuration(summary, state);
   const best = summary.bestPokemon
     ? `Destaque: ${summary.bestPokemon.shiny ? "✦ " : ""}${escapeHtml(summary.bestPokemon.name)}${summary.bestPokemon.note == null ? "" : ` · nota ${summary.bestPokemon.note.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}`}`
     : "Destaque: nenhuma captura nesta sessão";
@@ -71,7 +64,7 @@ function renderPokeIdleSummary(summary, session) {
     ? summary.rareDrops.map((drop) => `${drop.count}× ${escapeHtml(drop.name)}`).join(" · ")
     : "nenhum drop raro";
   const safeStatus = state === "hunting" ? "good" : state === "idle" || state === "outside" || state === "disconnected" ? status.tone : "warning";
-  return `<span class="${safeStatus}">${escapeHtml(status.label)}${activePokemon}${huntDuration ? ` · ${huntDuration}` : ""}</span>
+  return `<span class="${safeStatus}">${escapeHtml(status.label)}${activePokemon}</span>
     <span>Nv. ${level} · Shiny: ${Number(summary.shiniesSeen) || 0} vistos / ${Number(summary.shiniesCaught) || 0} capturados</span>
     <span>${best}</span>
     <span>Drops raros: ${rareDrops}</span>`;
@@ -94,8 +87,7 @@ function renderValorIdleSummary(summary, session) {
   const chests = Array.isArray(summary.chests)
     ? summary.chests.map((chest) => `${chestNames[chest.type] || "Baú"} ${Number.isSafeInteger(chest.count) && chest.count >= 0 ? chest.count : "—"}`).join(" · ")
     : "—";
-  const status = statusPresentation(session, "valor-idle");
-  return `<span class="${status.tone}">${escapeHtml(status.label)}</span><span>Equipe: ${heroes}</span><span>Baús: ${chests}</span>`;
+  return `<span>Equipe: ${heroes}</span><span>Baús: ${chests}</span>`;
 }
 
 function renderAccount(account, group, sessionsById) {
@@ -109,11 +101,10 @@ function renderAccount(account, group, sessionsById) {
   if (integrationId === "pokeidle") summary = renderPokeIdleSummary(session?.pokeIdleSummary, session);
   else if (integrationId === "grand-line-idleverse") summary = renderGrandLineSummary(session?.grandLineSummary, session);
   else if (integrationId === "valor-idle") summary = renderValorIdleSummary(session?.valorIdleSummary, session);
-  else summary = `<span class="${status.tone}">${escapeHtml(status.label)}</span>`;
   const memory = session && session.status !== "stopped" ? formatMemory(session.memoryMiB) : "0 MiB";
   return `<article class="account-row">
     <div class="account-main">
-      <div class="account-title"><span class="account-dot ${stateClass}" aria-hidden="true"></span><span class="account-name">${escapeHtml(account.name)}</span></div>
+      <div class="account-title"><span class="account-dot ${stateClass}" aria-hidden="true"></span><span class="account-name">${escapeHtml(account.name)}</span><span class="account-status ${status.tone}">${escapeHtml(status.label)}</span></div>
       ${summary ? `<div class="account-summary">${summary}</div>` : ""}
     </div>
     <span class="account-memory" title="RAM do renderizador desta conta">${escapeHtml(memory)}</span>
@@ -147,22 +138,8 @@ function renderGroups(runtime, hostControl) {
     const accountsMarkup = groupAccounts.length
       ? groupAccounts.map((account) => renderAccount(account, group, sessionsById)).join("")
       : `<p class="empty-state">Adicione uma conta para este jogo.</p>`;
-    const gameKey = group.controlKey || "";
-    const executionHost = group.executionHost || hostControl?.gameHosts?.[gameKey] || hostControl?.activeHost || "ubuntu";
-    const power = hostControl?.gamePower?.[gameKey];
-    const powerOn = power?.enabled !== false;
-    const powerDisabled = !hostControl?.connected || !hostControl.gamePower || hostControl.phase !== "active";
-    const powerLabel = powerOn ? "Desligar" : "Ligar";
-    const powerButton = `<button type="button" class="game-power-button" data-game-power="${escapeHtml(gameKey)}" data-enabled="${!powerOn}" aria-label="${powerLabel} ${escapeHtml(group.name)}" title="${powerLabel} ${escapeHtml(group.name)}" aria-pressed="${powerOn}"${powerDisabled ? " disabled" : ""}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v10M6.3 5.8a9 9 0 1 0 11.4 0"/></svg></button>`;
-    const hostButtons = ["ubuntu", "windows"].map((target) => {
-      const selected = target === executionHost;
-      const available = Boolean(gameKey && hostControl?.gameKeys?.ubuntu?.includes(gameKey)
-        && hostControl?.gameKeys?.windows?.includes(gameKey));
-      const disabled = !available || !hostControl?.connected || hostControl.phase !== "active" || selected;
-      return `<button type="button" data-game-host-target="${escapeHtml(gameKey)}" data-target-host="${target}" aria-pressed="${selected}" title="Executar ${escapeHtml(group.name)} no ${hostLabel(target)}"${disabled ? " disabled" : ""}>${hostLabel(target)}</button>`;
-    }).join("");
     return `<section class="game-group">
-      <div class="game-heading"><h3>${escapeHtml(group.name)}</h3><div class="game-heading-controls"><span>${running}/${groupAccounts.length} · ${escapeHtml(formatMemory(group.memoryMiB))}</span><div class="game-host-buttons" role="group" aria-label="Computador do jogo ${escapeHtml(group.name)}">${hostButtons}${powerButton}</div></div></div>
+      <div class="game-heading"><h3>${escapeHtml(group.name)}</h3><span>${running}/${groupAccounts.length} · ${escapeHtml(formatMemory(group.memoryMiB))}</span></div>
       <div class="account-list">${accountsMarkup}</div>
     </section>`;
   }).join("");
@@ -175,30 +152,25 @@ function renderHostControl(control) {
     summary.textContent = "Sem conexão com o estado compartilhado.";
     note.textContent = control?.error || "Nenhum computador pode iniciar contas sem confirmar o estado.";
   } else if (control.phase === "stopping" && control.transition) {
-    summary.textContent = control.transition.gameKey
-      ? `Parando este jogo no ${hostLabel(control.transition.fromHost)}…`
-      : `Parando os jogos no ${hostLabel(control.transition.fromHost)}…`;
+    summary.textContent = `Parando as sessões no ${hostLabel(control.transition.fromHost)}…`;
     note.textContent = control.hosts[control.transition.fromHost]
-      ? "O destino só abrirá este jogo depois da confirmação de parada."
-      : `Aguardando o ${hostLabel(control.transition.fromHost)} confirmar a parada; nenhum jogo será iniciado no destino.`;
+      ? "O destino só abrirá contas após a confirmação de parada."
+      : `Aguardando o ${hostLabel(control.transition.fromHost)} confirmar a parada; nenhuma troca automática será feita.`;
   } else if (control.phase === "starting" && control.transition) {
-    summary.textContent = `Abrindo o jogo no ${hostLabel(control.transition.toHost)}…`;
-    note.textContent = control.hosts[control.transition.toHost]
-      ? "Este jogo está sendo aberto depois da parada na origem."
-      : `Aguardando o Idle Francis no ${hostLabel(control.transition.toHost)} conectar; o jogo permanece parado.`;
+    summary.textContent = `Computador selecionado: ${hostLabel(control.activeHost)}.`;
+    note.textContent = control.hosts[control.activeHost]
+      ? "As contas locais estão sendo abertas no computador selecionado."
+      : `Aguardando o Idle Francis no ${hostLabel(control.activeHost)} iniciar; nenhuma sessão está rodando.`;
   } else {
-    const allUbuntu = control.allGamesOnHost?.ubuntu ?? control.activeHost === "ubuntu";
-    const allWindows = control.allGamesOnHost?.windows ?? control.activeHost === "windows";
-    summary.textContent = allUbuntu || allWindows
-      ? `Todos os jogos estão no ${hostLabel(allWindows ? "windows" : "ubuntu")}.`
-      : "Os jogos estão distribuídos entre Windows e Ubuntu.";
-    note.textContent = "Escolha o computador em cada jogo para movê-lo sozinho. Os botões em Configurações movem todos.";
+    summary.textContent = `Ativo: ${hostLabel(control.activeHost)}.`;
+    note.textContent = control.hosts[control.activeHost]
+      ? "O computador ativo está conectado ao controle privado."
+      : `O ${hostLabel(control.activeHost)} não está conectado; nenhuma troca será forçada.`;
   }
   for (const button of document.querySelectorAll("[data-host-target]")) {
     const target = button.dataset.hostTarget;
-    const selected = control?.allGamesOnHost?.[target] ?? target === control?.activeHost;
-    button.disabled = !control?.connected || control.phase !== "active" || selected;
-    button.setAttribute("aria-pressed", String(selected));
+    button.disabled = !control?.connected || control.phase !== "active" || target === control.activeHost;
+    button.setAttribute("aria-pressed", String(target === control?.activeHost));
   }
 }
 
@@ -235,6 +207,20 @@ function showSettings(show) {
 let latestRuntime = null;
 let latestHostControl = null;
 let refreshTimer;
+let reloadPending = false;
+
+function renderReloadState(control) {
+  const button = byId("reload-all-accounts");
+  if (reloadPending && control?.error) {
+    reloadPending = false;
+    byId("reload-note").textContent = "A troca não terminou: " + control.error;
+  } else if (reloadPending && control?.phase === "active" && control.activeHost === "ubuntu") {
+    reloadPending = false;
+    byId("reload-note").textContent = "Ubuntu ativo; as contas foram reabertas. Confira se alguma página pede login.";
+  }
+  button.disabled = reloadPending || !control?.connected || control.phase !== "active" || !control.activeHost;
+  button.textContent = reloadPending ? "Aguardando Ubuntu…" : "Retomar no Ubuntu";
+}
 
 function renderSnapshot(snapshot) {
   latestRuntime = snapshot.runtime;
@@ -242,6 +228,7 @@ function renderSnapshot(snapshot) {
   renderGroups(latestRuntime, latestHostControl);
   renderHostControl(latestHostControl);
   renderSettings(latestRuntime, latestHostControl);
+  renderReloadState(latestHostControl);
 }
 
 async function refresh() {
@@ -265,6 +252,58 @@ async function refresh() {
 
 byId("open-settings").addEventListener("click", () => showSettings(byId("settings-screen").hidden));
 
+byId("reload-all-accounts").addEventListener("click", async () => {
+  const button = byId("reload-all-accounts");
+  try {
+    const currentResponse = await fetch("/api/status", { cache: "no-store", credentials: "same-origin" });
+    if (!currentResponse.ok) throw new Error("Não foi possível confirmar o computador ativo.");
+    const current = await currentResponse.json();
+    const control = current.hostControl;
+    latestHostControl = control;
+    if (!control?.connected || control.phase !== "active" || !control.activeHost) {
+      renderReloadState(control);
+      return;
+    }
+    const message = control.activeHost === "ubuntu"
+      ? "Recarregar todas as contas do Ubuntu? As páginas abertas serão atualizadas e as paradas serão abertas. Isso pode interromper ações não salvas. O login feito em outra aba do celular não é transferido."
+      : "Trocar o computador ativo para Ubuntu? As sessões abertas no Windows serão fechadas; o Ubuntu abrirá todas as contas depois da parada confirmada. Isso pode interromper ações não salvas. O login feito em outra aba do celular não é transferido.";
+    if (!window.confirm(message)) return;
+
+    button.disabled = true;
+    button.textContent = "Enviando comando…";
+    byId("reload-note").textContent = "Solicitando que o Ubuntu retome as contas…";
+    const response = await fetch("/api/accounts/reload-all", {
+      method: "POST",
+      cache: "no-store",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ confirmed: true }),
+    });
+    const result = await response.json();
+    if (!response.ok && response.status !== 202) throw new Error(result.error || "Não foi possível retomar as contas no Ubuntu.");
+    latestHostControl = result.hostControl || latestHostControl;
+    if (result.mode === "switching") {
+      reloadPending = true;
+      byId("reload-note").textContent = "Aguardando o computador atual confirmar a parada. O Ubuntu abrirá todas as contas depois.";
+    } else {
+      const failures = Array.isArray(result.failed) ? result.failed : [];
+      const reloaded = Number(result.reloaded) || 0;
+      const started = Number(result.started) || 0;
+      byId("reload-note").textContent = failures.length
+        ? reloaded + " páginas recarregadas, " + started + " contas abertas. Verifique: " + failures.join(", ") + "."
+        : reloaded + " páginas recarregadas e " + started + " contas abertas no Ubuntu.";
+    }
+    renderHostControl(latestHostControl);
+    renderSettings(latestRuntime, latestHostControl);
+    renderReloadState(latestHostControl);
+    byId("error").textContent = "";
+    void refresh();
+  } catch (error) {
+    byId("reload-note").textContent = "O comando não foi concluído.";
+    byId("error").textContent = error instanceof Error ? error.message : String(error);
+    renderReloadState(latestHostControl);
+  }
+});
 
 for (const button of document.querySelectorAll("[data-host-target]")) {
   button.addEventListener("click", async () => {
@@ -296,60 +335,5 @@ for (const button of document.querySelectorAll("[data-host-target]")) {
     }
   });
 }
-
-byId("group-list").addEventListener("click", (event) => {
-  const powerButton = event.target instanceof Element ? event.target.closest("[data-game-power]") : null;
-  if (powerButton) {
-    event.preventDefault();
-    event.stopPropagation();
-    void (async () => {
-      try {
-        const response = await fetch("/api/host-control/power", {
-          method: "POST", cache: "no-store", credentials: "same-origin",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ gameKey: powerButton.dataset.gamePower, enabled: powerButton.dataset.enabled === "true" }),
-        });
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.error || "Não foi possível alterar a energia deste jogo.");
-        latestHostControl = payload;
-        byId("error").textContent = "";
-        await refresh();
-      } catch (error) {
-        byId("error").textContent = error instanceof Error ? error.message : String(error);
-      }
-    })();
-    return;
-  }
-  const button = event.target instanceof Element ? event.target.closest("[data-game-host-target]") : null;
-  if (!button) return;
-  event.preventDefault();
-  event.stopPropagation();
-  const gameKey = button.dataset.gameHostTarget;
-  const target = button.dataset.targetHost;
-  if (!gameKey || (target !== "windows" && target !== "ubuntu")) return;
-  const group = latestRuntime?.groups?.find((item) => item.controlKey === gameKey);
-  const source = group?.executionHost || latestHostControl?.gameHosts?.[gameKey] || latestHostControl?.activeHost;
-  if (!group || !source || source === target) return;
-  if (!window.confirm(`Mover ${group.name} de ${hostLabel(source)} para ${hostLabel(target)}? As contas desse jogo param na origem antes de abrir no destino. Os outros jogos continuam onde estão.`)) return;
-  void (async () => {
-    try {
-      const response = await fetch("/api/host-control/game", {
-        method: "POST",
-        cache: "no-store",
-        credentials: "same-origin",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ gameKey, target }),
-      });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || "Não foi possível mover este jogo.");
-      latestHostControl = payload;
-      renderHostControl(payload);
-      byId("error").textContent = "";
-      void refresh();
-    } catch (error) {
-      byId("error").textContent = error instanceof Error ? error.message : String(error);
-    }
-  })();
-});
 
 void refresh();

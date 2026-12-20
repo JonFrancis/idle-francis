@@ -72,16 +72,7 @@ h1 { color: #F6EEF5; font-size: 23px; letter-spacing: -.03em; }
 .game-group:first-child { border-top-color: #6D214F; }
 .game-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 7px; }
 .game-heading h3 { overflow: hidden; color: #F6EEF5; font-family: PanelPixel, monospace; font-size: 12px; font-weight: 400; line-height: 1.5; text-overflow: ellipsis; }
-.game-heading-controls { display: flex; align-items: center; gap: 8px; }
-.game-heading-controls > span { flex: 0 0 auto; color: #B69DB3; font-size: 10px; white-space: nowrap; }
-.game-host-buttons { display: flex; gap: 4px; }
-.game-host-buttons button { min-height: 30px; padding: 0 7px; border: 1px solid #47223F; border-radius: 4px; color: #D8B4D4; background: #1D1020; font-size: 9px; font-weight: 650; }
-.game-host-buttons button[aria-pressed="true"] { border-color: #9E4276; color: #F6EEF5; background: #6D214F; }
-.game-host-buttons button:disabled { cursor: default; opacity: .56; }
-.game-host-buttons button:not(:disabled):hover { border-color: #F0C05A; }
-.game-host-buttons button:focus-visible { outline: 2px solid #F0C05A; outline-offset: 2px; }
-.game-host-buttons .game-power-button { display: grid; place-items: center; min-width: 30px; color: #F0C05A; }
-.game-host-buttons .game-power-button[aria-pressed="false"] { color: #D8B4D4; background: #1D1020; }
+.game-heading span { flex: 0 0 auto; color: #B69DB3; font-size: 10px; white-space: nowrap; }
 .account-list { display: grid; }
 .account-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: 10px; padding: 9px 0; border-top: 1px solid rgba(71,34,63,.4); }
 .account-main { display: grid; gap: 4px; min-width: 0; }
@@ -91,6 +82,10 @@ h1 { color: #F6EEF5; font-size: 23px; letter-spacing: -.03em; }
 .account-dot.warning { color: #FBBF24; background: #FBBF24; }
 .account-dot.error { color: #F87171; background: #F87171; }
 .account-name { overflow: hidden; color: #F6EEF5; font-size: 12px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.account-status { flex: 0 0 auto; color: #B69DB3; font-size: 10px; }
+.account-status.good { color: #4ADE80; }
+.account-status.warning { color: #FBBF24; }
+.account-status.error { color: #FCA5A5; }
 .account-summary { display: grid; gap: 2px; padding-left: 14px; color: #B69DB3; font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
 .account-summary .good { color: #4ADE80; }
 .account-summary .warning { color: #F0C05A; }
@@ -111,6 +106,9 @@ h1 { color: #F6EEF5; font-size: 23px; letter-spacing: -.03em; }
 .host-buttons button[aria-pressed="true"] { border-color: #9E4276; color: #F6EEF5; background: #6D214F; }
 .host-buttons button:disabled { cursor: default; opacity: .52; }
 .host-buttons button:not(:disabled):hover { border-color: #9E4276; }
+.reload-button { min-height: 42px; padding: 0 14px; border: 1px solid #9E4276; border-radius: 5px; color: #F6EEF5; background: #6D214F; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.reload-button:not(:disabled):hover { border-color: #D47CA8; background: #7D2A5D; }
+.reload-button:disabled { cursor: default; opacity: .55; }
 .setting-readouts { grid-template-columns: 1fr 1fr; align-items: stretch; gap: 22px; }
 .readout { display: grid; align-content: start; gap: 7px; min-width: 0; }
 .readout strong { color: #F0C05A; font-family: PanelPixel, monospace; font-size: 14px; font-weight: 400; }
@@ -131,12 +129,12 @@ h1 { color: #F6EEF5; font-size: 23px; letter-spacing: -.03em; }
   .overview-stat > span { font-size: 7px; }
   .overview-stat > strong { font-size: 12px; }
   .section-heading { padding-top: 21px; }
-  .game-heading { align-items: flex-start; }
-  .game-heading-controls { flex-direction: column; align-items: flex-end; gap: 5px; }
   .account-row { gap: 6px; }
+  .account-status { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .account-memory { font-size: 7px; }
   .setting-section { grid-template-columns: 1fr; gap: 13px; }
   .host-buttons button { flex: 1; }
+  .reload-button { width: 100%; }
   .setting-readouts { grid-template-columns: 1fr 1fr; gap: 14px; }
   .readout strong { font-size: 12px; }
 }
@@ -147,6 +145,7 @@ h1 { color: #F6EEF5; font-size: 23px; letter-spacing: -.03em; }
   .overview { grid-template-columns: 1fr; gap: 15px; }
   .overview-secondary { grid-template-columns: 1fr 1fr; }
   .game-heading h3 { font-size: 10px; }
+  .account-status { max-width: 78px; }
   .setting-readouts { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
