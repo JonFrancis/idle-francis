@@ -176,6 +176,12 @@ function grandLineSummaryStatus(session) {
   return state === "hunting" || state === "idle" ? state : "unknown";
 }
 
+function formatPokeIdleHuntDuration(summary, state, now = Date.now()) {
+  if (state !== "hunting" || !Number.isSafeInteger(summary?.sessionStartedAt) || summary.sessionStartedAt < 0) return "";
+  const minutes = Math.floor(Math.max(0, now - summary.sessionStartedAt) / 60_000);
+  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}min`;
+}
+
 function renderPokeIdleAccountSummary(summary, state) {
   if (!summary) {
     const placeholder = state === "stopped" ? "Sessão parada"
@@ -195,6 +201,7 @@ function renderPokeIdleAccountSummary(summary, state) {
         <span>${escapeHtml(summary.activePokemon.name)}</span>
       </span>`
     : "";
+  const huntDuration = formatPokeIdleHuntDuration(summary, state);
   const best = summary.bestPokemon
     ? `Destaque: ${summary.bestPokemon.shiny ? "✦ " : ""}${escapeHtml(summary.bestPokemon.name)}${summary.bestPokemon.note == null ? "" : ` · nota ${summary.bestPokemon.note.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}`}`
     : "Destaque: nenhuma captura nesta sessão";
@@ -206,7 +213,7 @@ function renderPokeIdleAccountSummary(summary, state) {
     : "<span>nenhum drop raro</span>";
   return `<div class="pokeidle-summary" title="${escapeHtml(statusText)}">
     <div class="pokeidle-summary-line pokeidle-summary-statusline">
-      <span class="pokeidle-summary-status">${escapeHtml(statusText)}</span>${activePokemon}
+      <span class="pokeidle-summary-status">${escapeHtml(statusText)}</span>${activePokemon}${huntDuration ? `<span> · ${huntDuration}</span>` : ""}
     </div>
     <span class="pokeidle-summary-line">Nv. ${level} · Shiny: ${summary.shiniesSeen} vistos / ${summary.shiniesCaught} capturados</span>
     <span class="pokeidle-summary-line">${best}</span>
