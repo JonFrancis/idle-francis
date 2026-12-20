@@ -21,6 +21,7 @@ test("allows only secure game and PokéIdle login destinations in embedded navig
   const pokeIdle = "https://pokeidle.io/";
   assert.equal(isAllowedGamePopup("https://accounts.google.com/", pokeIdle), true);
   assert.equal(isAllowedGamePopup("https://accounts.google.com.br/", pokeIdle), true);
+  assert.equal(isAllowedGamePopup("https://login.kick.com/", pokeIdle), true);
   assert.equal(isAllowedGameNavigation("https://www.pokeidle.io/app", pokeIdle), true);
   assert.equal(isAllowedGameNavigation("http://self-hosted-game.local/", "http://self-hosted-game.local/"), true);
   assert.equal(isAllowedGamePopup("http://accounts.google.com/", pokeIdle), false);
