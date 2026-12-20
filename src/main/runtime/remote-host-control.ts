@@ -88,7 +88,6 @@ function isHostControlStatus(value: unknown): value is HostControlStatus {
       if (typeof command.enabled !== "boolean" || typeof command.pending !== "boolean" || typeof command.id !== "string" || !command.id) return false;
     }
   }
-  if (candidate.pokeIdleAutoHuntMode !== undefined && !isPokeIdleAutoHuntMode(candidate.pokeIdleAutoHuntMode)) return false;
   if (typeof candidate.connected !== "boolean"
     || (candidate.activeHost !== null && candidate.activeHost !== "windows" && candidate.activeHost !== "ubuntu")
     || !["active", "stopping", "starting", "unknown"].includes(String(candidate.phase))

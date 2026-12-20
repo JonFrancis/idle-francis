@@ -53,6 +53,7 @@ export class GameSessionManager {
   readonly #pokeIdleHuntModes = new Map<string, PokeIdleAutoHuntMode>();
   #globalEconomy = true;
   #backgrounded = false;
+  #windowFocused = true;
   #occluded = false;
   #disposed = false;
 
@@ -265,6 +266,11 @@ export class GameSessionManager {
     this.#applyVisibility();
   }
 
+  setWindowFocused(focused: boolean): void {
+    this.#windowFocused = focused;
+    this.#applyVisibility();
+  }
+
   setOccluded(occluded: boolean): void {
     this.#occluded = occluded;
     this.#applyVisibility();
@@ -322,12 +328,13 @@ export class GameSessionManager {
     const focusedAccount = this.#selectedGroupId ? this.#focusedByGroup.get(this.#selectedGroupId) : undefined;
     for (const [accountId, entry] of this.#windows) {
       const visible = !this.#backgrounded && !this.#occluded && accountId === focusedAccount;
+      const foreground = visible && this.#windowFocused;
       const checking = this.#huntCheckAccounts.has(accountId);
-      entry.handle.setBackgroundThrottling(this.#globalEconomy && !visible && !checking);
+      entry.handle.setBackgroundThrottling(this.#globalEconomy && !foreground && !checking);
       // Scene mode lets the game update while the daily check is running.
       if (checking && entry.isPokeIdle) entry.handle.setGameMode("scene");
       // Game modes are applied only while a session is outside the foreground.
-      if (this.#globalEconomy && !visible && !checking) {
+      if (this.#globalEconomy && !foreground && !checking) {
         entry.handle.setGameMode(this.#backgroundModes.get(accountId) ?? "ultra");
       }
       if (visible) entry.handle.show();

@@ -1,5 +1,11 @@
 # Validação do MVP de jogos
 
+## Hunt por conta e foco do Windows — #19 e #40
+
+O critério permanece individual por conta e sincronizado entre computadores pelo nome de sincronização. A migração remove o campo global obsoleto e preserva os critérios individuais.
+
+A perda de foco da janela Windows aplica a economia às sessões visíveis, mantendo a visualização. O teste de regressão reproduziu a ausência de Ultra antes da correção. A atualização foi instalada no Windows e publicada no Ubuntu em 20 de dezembro de 2026. O serviço e o painel privado passaram na verificação. A confirmação do modo e do progresso com contas reais no Windows permanece pendente.
+
 ## Ultra Economia após troca de foco — #40 — 18 de dezembro de 2026
 
 **Implementação:** a view conserva a necessidade de recarga quando a conta ganha foco durante a gravação das flags. Ao voltar ao segundo plano, a recarga pendente aplica o modo no jogo.

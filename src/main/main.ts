@@ -429,9 +429,12 @@ function createWindow(): BrowserWindow {
     bindWindowsBackgroundBehavior({
       minimize: (listener) => window.on("minimize", listener),
       restore: (listener) => window.on("restore", listener),
+      focus: (listener) => window.on("focus", listener),
+      blur: (listener) => window.on("blur", listener),
       close: (listener) => window.on("close", listener),
       hide: () => window.hide(),
-    }, (backgrounded) => gameSessions?.setBackgrounded(backgrounded), () => isQuitting);
+    }, (backgrounded) => gameSessions?.setBackgrounded(backgrounded), () => isQuitting,
+    (focused) => gameSessions?.setWindowFocused(focused));
   }
   window.once("closed", () => {
     if (mainWindow === window) mainWindow = undefined;
@@ -841,6 +844,7 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
   bindGameViewLifetime(mainWindow, gameSessions);
   gameSessions.setGlobalEconomy(backgroundLaunch || appPreferences.globalEconomy);
   gameSessions.setBackgrounded(backgroundLaunch || (host === "windows" && (!mainWindow.isVisible() || mainWindow.isMinimized())));
+  if (host === "windows") gameSessions.setWindowFocused(mainWindow.isFocused());
   runtime = new RuntimeCoordinator(host, {
     async start(session) {
       const { group, account } = findGameAccount(session.id);
