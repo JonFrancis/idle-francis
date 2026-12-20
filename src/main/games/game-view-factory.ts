@@ -3,17 +3,8 @@ import { BrowserWindow, WebContentsView, type WebContents } from "electron";
 import type { GameSessionManager, GameViewBounds, GameWindowFactory } from "./game-session-manager.js";
 import { getGameIntegration, isAllowedGameNavigation, isAllowedGamePopup, isPokeIdleMode } from "./integrations.js";
 import type { GrandLineSessionVault } from "./grand-line-session-vault.js";
-import type { GameGroup, PokeIdleAutoHuntMode } from "./game-library.js";
-import { GameExtensionManager, type ExtensionSessionLike } from "./game-extension-manager.js";
-import { POKEIDLE_HUNT_EXTENSION_ID } from "./extension-catalog.js";
 import { loadGamePage } from "./load-game-page.js";
 import { valorIdleAutoEnterScript } from "./valor-idle-auto-enter.js";
-import { grandLineAutoEnterScript } from "./grand-line-auto-enter.js";
-import { pokeIdlePassClaimScript } from "./pokeidle-pass-automation.js";
-import { pokeIdleHuntAutomationScript } from "./pokeidle-hunt-automation.js";
-import { pokeIdleSummaryScript } from "./pokeidle-summary.js";
-import { grandLineSummaryScript } from "./grand-line-summary.js";
-import { valorIdleSummaryScript } from "./valor-idle-summary.js";
 
 function isPokeIdleUrl(url: string): boolean {
   return getGameIntegration(url)?.id === "pokeidle";
@@ -124,15 +115,11 @@ export function createGameViewFactory(
   owner: BrowserWindow,
   getBounds: (window: BrowserWindow) => GameViewBounds,
   grandLineSessionVault?: GrandLineSessionVault,
-  extensionManager?: GameExtensionManager,
-  findGroup?: (groupId: string) => GameGroup | undefined,
 ): GameWindowFactory {
   return {
-    create({ accountId, groupId, partition, url, onClosed }) {
+    create({ accountId, partition, url, onClosed }) {
       if (owner.isDestroyed()) throw new Error("A janela do aplicativo já foi encerrada.");
       const isGrandLine = getGameIntegration(url)?.id === "grand-line-idleverse";
-      const isPokeIdle = getGameIntegration(url)?.id === "pokeidle";
-      const isValorIdle = isValorIdleUrl(url);
       const view = new WebContentsView({
         webPreferences: {
           partition,
@@ -140,16 +127,8 @@ export function createGameViewFactory(
           nodeIntegration: false,
           sandbox: true,
           backgroundThrottling: true,
-          ...(isPokeIdle ? {
-            preload: join(__dirname, "pokeidle-automation-preload.js"),
-            additionalArguments: [`--idle-francis-group-id=${groupId}`, `--idle-francis-account-id=${accountId}`],
-          } : {}),
           ...(isGrandLine && grandLineSessionVault ? {
             preload: join(__dirname, "grand-line-session-preload.js"),
-            additionalArguments: [`--idle-francis-account-id=${accountId}`],
-          } : {}),
-          ...(isValorIdle ? {
-            preload: join(__dirname, "valor-idle-session-preload.js"),
             additionalArguments: [`--idle-francis-account-id=${accountId}`],
           } : {}),
         },
@@ -164,112 +143,43 @@ export function createGameViewFactory(
       });
       contents.session.setPermissionCheckHandler((_contents, permission) => ["fullscreen", "clipboard-sanitized-write"].includes(permission));
       contents.session.setDevicePermissionHandler(() => false);
-      let gameMode: string | undefined;
-      let backgroundThrottlingEnabled = true;
-      let pokeIdleBackgroundModeEnabled = false;
-      let pokeIdleModeReloadPending = false;
-      let pokeIdleModeNeedsReload = false;
-      let pokeIdleModeApplying = false;
-      let pokeIdleModeRequested = false;
+      let gameMode = "scene";
       let grandLineLightModeEnabled = false;
-      let grandLineAutoEnterEnabled = false;
-      let pokeIdleAutoHuntMode: PokeIdleAutoHuntMode = "xp";
-      let pokeIdleHuntAutomationInjected = false;
       const applyPokeIdleMode = () => {
-        pokeIdleModeRequested = true;
-        if (pokeIdleModeApplying || pokeIdleModeReloadPending) return;
-        pokeIdleModeApplying = true;
-        void (async () => {
-          while (pokeIdleModeRequested && !pokeIdleModeReloadPending) {
-            pokeIdleModeRequested = false;
-            if (!isAlive() || (!pokeIdleBackgroundModeEnabled && gameMode !== "scene") || !isPokeIdleUrl(contents.getURL()) || !isPokeIdleMode(gameMode)) return;
-            const flags = POKEIDLE_MODE_FLAGS[gameMode];
-            const changed = await contents.executeJavaScript(`(() => {
-              const wanted = ${JSON.stringify(flags)};
-              let changed = false;
-              for (const [key, value] of Object.entries(wanted)) {
-                if (localStorage.getItem(key) !== value) { localStorage.setItem(key, value); changed = true; }
-              }
-              return changed;
-            })()`);
-            if (changed) pokeIdleModeNeedsReload = true;
-            if (pokeIdleModeRequested) continue;
-            if (!pokeIdleModeNeedsReload || (!pokeIdleBackgroundModeEnabled && gameMode !== "scene") || !isAlive()) return;
-            pokeIdleModeReloadPending = true;
-            pokeIdleModeNeedsReload = false;
-            contents.reload();
+        if (!isAlive() || !isPokeIdleUrl(contents.getURL()) || !isPokeIdleMode(gameMode)) return;
+        const flags = POKEIDLE_MODE_FLAGS[gameMode as keyof typeof POKEIDLE_MODE_FLAGS];
+        void contents.executeJavaScript(`(() => {
+          const wanted = ${JSON.stringify(flags)};
+          let changed = false;
+          for (const [key, value] of Object.entries(wanted)) {
+            if (localStorage.getItem(key) !== value) { localStorage.setItem(key, value); changed = true; }
           }
-        })().catch(() => {}).finally(() => {
-          pokeIdleModeApplying = false;
-          if (pokeIdleModeRequested && !pokeIdleModeReloadPending) applyPokeIdleMode();
-        });
+          if (changed) location.reload();
+        })()`).catch(() => {});
       };
       const applyGrandLineLightMode = (enabled: boolean) => {
         grandLineLightModeEnabled = enabled;
         if (!isAlive() || !isGrandLine) return;
         void contents.executeJavaScript(grandLineLightModeScript(enabled)).catch(() => {});
       };
-      const applyGrandLineAutoEnter = (enabled: boolean) => {
-        grandLineAutoEnterEnabled = enabled;
-        if (!isAlive() || !isGrandLine) return;
-        void contents.executeJavaScript(grandLineAutoEnterScript(enabled)).catch(() => {});
-      };
       const resumeValorIdle = () => {
         if (!isAlive() || !isValorIdleUrl(contents.getURL())) return;
         void contents.executeJavaScript(valorIdleAutoEnterScript()).catch(() => {});
       };
-      const applyPokeIdleAutoHuntMode = (mode: PokeIdleAutoHuntMode) => {
-        pokeIdleAutoHuntMode = mode;
-        if (!isAlive() || !isPokeIdleUrl(contents.getURL())) return;
-        const group = findGroup?.(groupId);
-        const extensionEnabled = group?.extensionIds?.includes(POKEIDLE_HUNT_EXTENSION_ID) ?? false;
-        if (!extensionEnabled && !pokeIdleHuntAutomationInjected) return;
-        pokeIdleHuntAutomationInjected = extensionEnabled;
-        void contents.executeJavaScript(pokeIdleHuntAutomationScript(extensionEnabled ? mode : "manual")).catch(() => {});
-      };
       view.setBackgroundColor("#101319");
       configureGamePopups(contents, owner, url, partition, popups);
       contents.once("destroyed", onClosed);
-      contents.on("did-finish-load", () => {
-        if (pokeIdleModeReloadPending) {
-          pokeIdleModeReloadPending = false;
-          if (pokeIdleModeRequested) applyPokeIdleMode();
-          return;
-        }
-        applyPokeIdleMode();
-      });
+      contents.on("did-finish-load", applyPokeIdleMode);
       contents.on("did-finish-load", () => {
         if (grandLineLightModeEnabled) applyGrandLineLightMode(true);
       });
-      contents.on("did-finish-load", () => applyGrandLineAutoEnter(grandLineAutoEnterEnabled));
       contents.on("did-finish-load", resumeValorIdle);
-      contents.on("did-finish-load", () => applyPokeIdleAutoHuntMode(pokeIdleAutoHuntMode));
-      contents.on("did-finish-load", () => {
-        if (!isAlive() || !isPokeIdleUrl(contents.getURL())) return;
-        void contents.executeJavaScript(pokeIdleSummaryScript()).catch(() => {});
-      });
-      contents.on("did-finish-load", () => {
-        if (!isAlive() || !isGrandLine || getGameIntegration(contents.getURL())?.id !== "grand-line-idleverse") return;
-        void contents.executeJavaScript(grandLineSummaryScript()).catch(() => {});
-      });
-      contents.on("did-finish-load", () => {
-        if (!isAlive() || !isValorIdle || getGameIntegration(contents.getURL())?.id !== "valor-idle") return;
-        void contents.executeJavaScript(valorIdleSummaryScript()).catch(() => {});
-      });
-      const group = findGroup?.(groupId);
-      const extensionSetup = group && extensionManager
-        ? extensionManager.applyToSession(group, accountId, contents.session as unknown as ExtensionSessionLike)
-        : Promise.resolve();
-      const ready = extensionSetup
-        .catch((error) => { console.warn(`Extensões de ${group?.name ?? "grupo"}:`, error); })
-        .then(() => loadGamePage(contents, url));
+      const ready = loadGamePage(contents, url);
       void ready.catch(() => {});
       let closePromise: Promise<void> | undefined;
 
       return {
         ready,
-        getProcessId: () => isAlive() ? contents.getOSProcessId() : null,
-        getWebContentsId: () => isAlive() ? contents.id : null,
         show: () => {
           if (!isAlive()) return;
           if (!attached) {
@@ -285,17 +195,6 @@ export function createGameViewFactory(
           attached = false;
         },
         focus: () => { if (isAlive()) contents.focus(); },
-        claimPokeIdlePass: async (keepPassOpen) => {
-          if (!isAlive() || !isPokeIdleUrl(contents.getURL())) return "not-ready";
-          contents.setBackgroundThrottling(false);
-          try {
-            return await contents.executeJavaScript(pokeIdlePassClaimScript(keepPassOpen));
-          } finally {
-            if (isAlive()) contents.setBackgroundThrottling(backgroundThrottlingEnabled);
-          }
-        },
-        setPokeIdleAutoHuntMode: (mode) => applyPokeIdleAutoHuntMode(mode),
-        setGrandLineAutoEnter: (enabled) => applyGrandLineAutoEnter(enabled),
         close: () => {
           if (closePromise) return closePromise;
           for (const popup of popups) if (!popup.isDestroyed()) popup.destroy();
@@ -314,25 +213,17 @@ export function createGameViewFactory(
         },
         setBackgroundThrottling: (enabled) => {
           if (!isAlive()) return;
-          const enteredBackground = enabled && !pokeIdleBackgroundModeEnabled;
-          backgroundThrottlingEnabled = enabled;
           contents.setBackgroundThrottling(enabled);
-          if (isPokeIdleUrl(url)) pokeIdleBackgroundModeEnabled = enabled;
-          // The game may have changed its own settings since the last background visit.
-          if (isPokeIdleUrl(url) && enteredBackground) applyPokeIdleMode();
           if (isGrandLine && !enabled) applyGrandLineLightMode(false);
         },
         setBounds: (bounds) => { if (isAlive()) view.setBounds(bounds); },
         setGameMode: (mode) => {
           if (!isAlive()) return;
           if (isPokeIdleUrl(url) && isPokeIdleMode(mode)) {
-            if (gameMode === mode) {
-              if (pokeIdleModeNeedsReload && pokeIdleBackgroundModeEnabled) applyPokeIdleMode();
-              return;
-            }
-            // The manager sends a mode only after this session leaves the foreground.
+            // The game can change its own flags while this view is active. Reassert
+            // the per-account mode whenever the manager reselects this account.
             gameMode = mode;
-            if (pokeIdleBackgroundModeEnabled || mode === "scene") applyPokeIdleMode();
+            applyPokeIdleMode();
             return;
           }
           if (isGrandLine && mode === "light") applyGrandLineLightMode(true);

@@ -21,14 +21,14 @@ const integrations: Array<{ integration: GameIntegration; hosts: string[]; authH
       supportsBackgroundModes: true,
     },
     hosts: ["pokeidle.io"],
-    authHosts: ["google.com", "gstatic.com", "googleusercontent.com", "youtube.com", "discord.com", "challenges.cloudflare.com"],
+    authHosts: ["google.com", "gstatic.com", "googleusercontent.com", "youtube.com", "discord.com", "twitch.tv", "kick.com", "challenges.cloudflare.com"],
   },
   {
     integration: {
       id: "grand-line-idleverse",
       name: "Grand Line IdleVerse",
       accountLimit: 2,
-      accountRuleNote: "Os termos limitam a duas contas por pessoa e por IP e proíbem automação externa não autorizada. Com a economia global ligada, o Idle Francis seleciona Modo Light quando esta sessão perde o foco. A entrada automática em Jogar fica ativa em todas as contas e só age quando uma sessão já está autenticada.",
+      accountRuleNote: "Os termos limitam a duas contas por pessoa e por IP. Com a economia global ligada, o Idle Francis seleciona Modo Light quando esta sessão perde o foco; não automatiza ações de jogo.",
       supportsBackgroundModes: false,
     },
     hosts: ["grandline.idleverse.online"],
