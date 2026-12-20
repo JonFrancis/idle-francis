@@ -9,8 +9,6 @@ import { bindGameViewLifetime, createGameViewFactory } from "./games/game-view-f
 import { gameControlKey } from "./games/game-control-key.js";
 import { GRAND_LINE_TOKEN_CHANNEL, GrandLineSessionVault } from "./games/grand-line-session-vault.js";
 import { GameLibrary, isPokeIdleAutoHuntMode, type PokeIdleAutoHuntMode } from "./games/game-library.js";
-import { huntAccounts } from "./games/pokeidle-hunt-sync.js";
-import type { HuntModes } from "./runtime/host-control.js";
 import { GameExtensionManager, type ExtensionSessionLike } from "./games/game-extension-manager.js";
 import { POKEIDLE_EXTENSIONS, ROTOM_SNIPER_EXTENSION_ID } from "./games/extension-catalog.js";
 import { GameSessionManager, partitionForAccount, type GameViewBounds } from "./games/game-session-manager.js";
@@ -85,20 +83,13 @@ function canStartGameSessions(gameKey?: string): boolean {
     : windowsHostControl?.canStartSessions(gameKey) === true;
 }
 
-function localHuntAccounts() {
-  return huntAccounts(library.snapshot()).map(({ key, mode }) => ({ key, mode }));
-}
-
-function applySharedHuntModes(modes: HuntModes): void {
-  const byAccount = new Map<string, PokeIdleAutoHuntMode>();
-  for (const group of library.snapshot()) {
-    if (getGameIntegration(group.url)?.id !== "pokeidle") continue;
-    for (const account of group.accounts) byAccount.set(account.id, account.autoHuntMode ?? "xp");
-  }
-  for (const { account, key, mode } of huntAccounts(library.snapshot())) {
-    byAccount.set(account.id, modes[key] ?? mode);
-  }
-  gameSessions.setPokeIdleAutoHuntModes(byAccount);
+async function setGlobalPokeIdleHuntMode(mode: PokeIdleAutoHuntMode): Promise<PokeIdleAutoHuntMode> {
+  const control = host === "ubuntu" ? ubuntuHostControl : windowsHostControl;
+  if (!control) throw new Error("O controle compartilhado de Hunt está indisponível.");
+  const status = await control.setPokeIdleAutoHuntMode(mode);
+  if (!status.pokeIdleAutoHuntMode) throw new Error("O Ubuntu ainda não oferece o controle global de Hunt.");
+  gameSessions.setPokeIdleAutoHuntMode(status.pokeIdleAutoHuntMode);
+  return status.pokeIdleAutoHuntMode;
 }
 
 function mobilePanelSnapshot() {
@@ -364,12 +355,9 @@ function createWindow(): BrowserWindow {
     bindWindowsBackgroundBehavior({
       minimize: (listener) => window.on("minimize", listener),
       restore: (listener) => window.on("restore", listener),
-      focus: (listener) => window.on("focus", listener),
-      blur: (listener) => window.on("blur", listener),
       close: (listener) => window.on("close", listener),
       hide: () => window.hide(),
-    }, (backgrounded) => gameSessions?.setBackgrounded(backgrounded), () => isQuitting,
-    (focused) => gameSessions?.setWindowFocused(focused));
+    }, (backgrounded) => gameSessions?.setBackgrounded(backgrounded), () => isQuitting);
   }
   window.once("closed", () => {
     if (mainWindow === window) mainWindow = undefined;
@@ -377,7 +365,6 @@ function createWindow(): BrowserWindow {
   return window;
 }
 
-ipcMain.handle("app:version", () => app.getVersion());
 ipcMain.handle("runtime:snapshot", () => ({
   ...runtime.snapshot(),
   hostLabel: hostLabel(host),
@@ -660,21 +647,11 @@ ipcMain.handle("account:set-pokeidle-hunt-mode", async (_event, groupId: unknown
   if (group.id !== groupId || getGameIntegration(group.url)?.id !== "pokeidle") {
     throw new Error("A troca automática de Hunt só está disponível em contas PokéIdle.");
   }
-  const match = huntAccounts(library.snapshot()).find((item) => item.account.id === accountId);
-  if (!match) throw new Error("O nome de sincronização desta conta está duplicado.");
-  const control = host === "ubuntu" ? ubuntuHostControl : windowsHostControl;
-  if (!control) throw new Error("O controle compartilhado de Hunt está indisponível.");
-  if (!control.snapshot().pokeIdleHuntModes?.[match.key]) await control.synchronize();
-  const status = await control.setPokeIdleAutoHuntMode(match.key, mode);
-  applySharedHuntModes(status.pokeIdleHuntModes ?? {});
-  await library.setPokeIdleAutoHuntMode(groupId, accountId, mode);
-  return mode;
+  return setGlobalPokeIdleHuntMode(mode);
 });
-ipcMain.handle("account:set-hunt-sync-name", async (_event, groupId: string, accountId: string, name: string) => {
-  const account = await library.setHuntSyncName(groupId, accountId, name);
-  const control = host === "ubuntu" ? ubuntuHostControl : windowsHostControl;
-  await control?.synchronize();
-  return account;
+ipcMain.handle("hunt:set-global", (_event, mode: unknown) => {
+  if (!isPokeIdleAutoHuntMode(mode)) throw new Error("Critério de Hunt inválido.");
+  return setGlobalPokeIdleHuntMode(mode);
 });
 ipcMain.handle("account:delete", async (_event, groupId: string, accountId: string) => {
   const { group } = findGameAccount(accountId);
@@ -769,7 +746,6 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
   bindGameViewLifetime(mainWindow, gameSessions);
   gameSessions.setGlobalEconomy(backgroundLaunch || appPreferences.globalEconomy);
   gameSessions.setBackgrounded(backgroundLaunch || (host === "windows" && (!mainWindow.isVisible() || mainWindow.isMinimized())));
-  if (host === "windows") gameSessions.setWindowFocused(mainWindow.isFocused());
   runtime = new RuntimeCoordinator(host, {
     async start(session) {
       const { group, account } = findGameAccount(session.id);
@@ -799,13 +775,18 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
       hostActions,
       Date.now,
       () => library.snapshot().map(gameControlKey),
-      applySharedHuntModes,
-      localHuntAccounts,
+      (mode) => gameSessions.setPokeIdleAutoHuntMode(mode),
+      () => {
+        const modes = new Set(library.snapshot()
+          .filter((group) => getGameIntegration(group.url)?.id === "pokeidle")
+          .flatMap((group) => group.accounts.map((account) => account.autoHuntMode ?? "xp")));
+        return modes.size === 1 ? [...modes][0]! : "xp";
+      },
     );
   } else {
     windowsHostControl = new WindowsHostControlAgent(new HttpHostControlClient(), hostActions, appPreferences.restoreGameSessions,
       2_000, Date.now, () => library.snapshot().map(gameControlKey),
-      applySharedHuntModes, localHuntAccounts);
+      (mode) => gameSessions.setPokeIdleAutoHuntMode(mode));
   }
   await mainWindow.loadFile(join(app.getAppPath(), "src", "renderer", "index.html"));
   if (showWindowWhenReady) {
@@ -850,7 +831,7 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
     join(userData, "daily-game-check.txt"),
     () => {
       const status = currentHostControlStatus();
-      return status.connected && status.phase === "active" && status.pokeIdleHuntModes !== undefined;
+      return status.connected && status.phase === "active" && status.pokeIdleAutoHuntMode !== undefined;
     },
     runDailyGameCheck,
   );

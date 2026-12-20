@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { huntAccountKey } from "../src/main/games/pokeidle-hunt-sync.js";
 import { join } from "node:path";
 import test from "node:test";
 import {
@@ -32,59 +31,34 @@ function actions(calls: string[]): HostControlActions {
   };
 }
 
-test("upgrading removes the obsolete global Hunt setting and preserves individual criteria", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "idle-francis-hunt-upgrade-"));
-  const path = join(directory, "host-control.json");
-  try {
-    const record = await new HostControlFileStore(path).load();
-    const first = huntAccountKey("Conta A");
-    const second = huntAccountKey("Conta B");
-    await writeFile(path, JSON.stringify({ ...record, pokeIdleAutoHuntMode: "manual", pokeIdleHuntModes: {
-      [first]: "outland",
-      [second]: "xp",
-    } }));
-    const coordinator = new UbuntuHostControlCoordinator(new HostControlFileStore(path), actions([]));
-    try {
-      assert.deepEqual((await coordinator.initialize(false)).pokeIdleHuntModes, { [first]: "outland", [second]: "xp" });
-      assert.deepEqual((await coordinator.setPokeIdleAutoHuntMode(first, "gold")).pokeIdleHuntModes, { [first]: "gold", [second]: "xp" });
-      const stored = await new HostControlFileStore(path).load();
-      assert.deepEqual(stored.pokeIdleHuntModes, { [first]: "gold", [second]: "xp" });
-      assert.equal("pokeIdleAutoHuntMode" in stored, false);
-    } finally { coordinator.stop(); }
-  } finally { await rm(directory, { recursive: true, force: true }); }
-});
-
-test("each Hunt criterion is persisted on Ubuntu and propagated to Windows on polling", async () => {
+test("the Hunt criterion is persisted on Ubuntu and propagated to Windows on polling", async () => {
   const directory = await mkdtemp(join(tmpdir(), "idle-francis-global-hunt-"));
   const path = join(directory, "host-control.json");
-  const first = huntAccountKey("Conta A");
-  const second = huntAccountKey("Conta B");
-  const accounts = () => [{ key: first, mode: "outland" as const }, { key: second, mode: "xp" as const }];
-  let applied = {};
+  const applied: string[] = [];
   const coordinator = new UbuntuHostControlCoordinator(
-    new HostControlFileStore(path), actions([]), Date.now, () => [], (modes) => { applied = modes; }, accounts,
+    new HostControlFileStore(path), actions([]), Date.now, () => [], (mode) => applied.push(mode), () => "outland",
   );
-  let windowsModes = {};
+  let windowsMode = "";
   const transport: HostControlTransport = {
-    async poll() { return coordinator.pollWindows([], accounts()); },
-    async setPokeIdleAutoHuntMode(key, mode) { return coordinator.setPokeIdleAutoHuntMode(key, mode); },
+    async poll() { return coordinator.pollWindows([]); },
+    async setPokeIdleAutoHuntMode(mode) { return coordinator.setPokeIdleAutoHuntMode(mode); },
     async requestSwitch(target) { return coordinator.requestSwitch(target); },
     async acknowledgeStopped(id) { return coordinator.acknowledgeStopped("windows", id); },
     async acknowledgeStarted(id) { return coordinator.acknowledgeStarted("windows", id); },
   };
   const windows = new WindowsHostControlAgent(transport, actions([]), false, 2_000, Date.now,
-    () => [], (modes) => { windowsModes = modes; }, accounts);
+    () => [], (mode) => { windowsMode = mode; });
   try {
     await coordinator.initialize(false);
     await windows.synchronize();
-    assert.deepEqual(windowsModes, { [first]: "outland", [second]: "xp" });
-    await windows.setPokeIdleAutoHuntMode(first, "gold");
-    assert.deepEqual(applied, { [first]: "gold", [second]: "xp" });
-    assert.deepEqual(windowsModes, applied);
-    await coordinator.setPokeIdleAutoHuntMode(second, "manual");
+    assert.equal(windowsMode, "outland");
+    await windows.setPokeIdleAutoHuntMode("gold");
+    assert.equal(applied.at(-1), "gold");
+    assert.equal(windowsMode, "gold");
+    await coordinator.setPokeIdleAutoHuntMode("manual");
     await windows.synchronize();
-    assert.deepEqual(windowsModes, { [first]: "gold", [second]: "manual" });
-    assert.deepEqual((await new HostControlFileStore(path).load()).pokeIdleHuntModes, windowsModes);
+    assert.equal(windowsMode, "manual");
+    assert.equal((await new HostControlFileStore(path).load()).pokeIdleAutoHuntMode, "manual");
   } finally {
     windows.stop();
     coordinator.stop();
