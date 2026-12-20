@@ -1,14 +1,9 @@
 import { contextBridge, ipcRenderer } from "electron";
 
 contextBridge.exposeInMainWorld("idleFrancis", {
-  getAppVersion: () => ipcRenderer.invoke("app:version"),
   getRuntimeSnapshot: () => ipcRenderer.invoke("runtime:snapshot"),
   getHostControlSnapshot: () => ipcRenderer.invoke("host-control:snapshot"),
-  setHuntSyncName: (groupId: string, accountId: string, name: string) =>
-    ipcRenderer.invoke("account:set-hunt-sync-name", groupId, accountId, name),
   requestHostSwitch: (target: "windows" | "ubuntu") => ipcRenderer.invoke("host-control:switch", target),
-  setGamePower: (groupId: string, enabled: boolean) => ipcRenderer.invoke("host-control:game-power", groupId, enabled),
-  requestGameHostSwitch: (groupId: string, target: "windows" | "ubuntu") => ipcRenderer.invoke("host-control:game-switch", groupId, target),
   getLibrarySnapshot: () => ipcRenderer.invoke("library:snapshot"),
   getExtensionsSnapshot: () => ipcRenderer.invoke("extensions:snapshot"),
   setGroupExtensions: (groupId: string, extensionIds: string[]) =>
@@ -33,6 +28,9 @@ contextBridge.exposeInMainWorld("idleFrancis", {
     ipcRenderer.invoke("account:rename", groupId, accountId, name),
   setAccountBackgroundMode: (groupId: string, accountId: string, mode: string) =>
     ipcRenderer.invoke("account:set-background-mode", groupId, accountId, mode),
+  setGrandLineAutoEnter: (groupId: string, accountId: string, enabled: boolean) =>
+    ipcRenderer.invoke("account:set-grand-line-auto-enter", groupId, accountId, enabled),
   deleteAccount: (groupId: string, accountId: string) => ipcRenderer.invoke("account:delete", groupId, accountId),
   startAccount: (groupId: string, accountId: string) => ipcRenderer.invoke("account:start", groupId, accountId),
+  openChannels: () => ipcRenderer.invoke("channels:open"),
 });
