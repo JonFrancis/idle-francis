@@ -22,7 +22,10 @@ import { HttpHostControlClient } from "./runtime/remote-host-control.js";
 import { buildUbuntuUserService } from "./runtime/startup-manager.js";
 import { bindWindowsBackgroundBehavior } from "./runtime/windows-background.js";
 import { restoreGameSessions } from "./runtime/restore-game-sessions.js";
-import { startUbuntuPanel } from "./remote/ubuntu-panel.js";
+import { startUbuntuPanel, type MobileAccountReloadResult } from "./remote/ubuntu-panel.js";
+import { MobilePushService } from "./remote/mobile-push.js";
+import { MobileGameNotificationMonitor, type MobileNotificationAccount } from "./remote/mobile-game-notifications.js";
+import { IdleterinoChannels } from "./channels/idleterino-adapter.js";
 import { sumWorkingSetMiB } from "./process-memory.js";
 import { nextPokeIdlePassRun } from "./games/pokeidle-pass-schedule.js";
 import { DailyGameCheck } from "./runtime/daily-game-check.js";
@@ -37,7 +40,11 @@ let mainWindow: BrowserWindow | undefined;
 let tray: Tray | undefined;
 let reportedGameBounds: GameViewBounds | undefined;
 let ubuntuPanel: Awaited<ReturnType<typeof startUbuntuPanel>> | undefined;
+let mobilePush: MobilePushService | undefined;
+let mobileGameNotificationMonitor: MobileGameNotificationMonitor | undefined;
+let mobileNotificationTimer: ReturnType<typeof setInterval> | undefined;
 let grandLineSessionVault: GrandLineSessionVault | undefined;
+let channels: IdleterinoChannels | undefined;
 let ubuntuHostControl: UbuntuHostControlCoordinator | undefined;
 let windowsHostControl: WindowsHostControlAgent | undefined;
 const rotomCockpitWindows = new Map<string, BrowserWindow>();
@@ -48,6 +55,10 @@ let dailyGameCheck: DailyGameCheck | undefined;
 const checkedAccounts = new Map<string, { opened: boolean; timer: ReturnType<typeof setTimeout> | undefined }>();
 const backgroundLaunch = process.env.IDLE_FRANCIS_BACKGROUND === "1" || process.argv.includes("--background");
 const execFileAsync = promisify(execFile);
+const originalUserAgent = app.userAgentFallback;
+app.userAgentFallback = originalUserAgent.replace(/ (Electron|idle-francis|IdleFrancis)\/\S+/g, "");
+app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
+app.commandLine.appendSwitch("disable-background-media-suspend");
 if (process.platform === "linux") app.commandLine.appendSwitch("password-store", "gnome-libsecret");
 app.setName("Idle Francis");
 if (process.env.IDLE_FRANCIS_DATA_DIR) app.setPath("userData", resolve(process.env.IDLE_FRANCIS_DATA_DIR));
@@ -148,6 +159,24 @@ function mobilePanelSnapshot() {
   };
 }
 
+function mobileNotificationAccounts(): MobileNotificationAccount[] {
+  const sessionById = new Map(runtime.snapshot().sessions.map((item) => [item.id, item]));
+  return library.snapshot().flatMap((group) => {
+    const integrationId = getGameIntegration(group.url)?.id;
+    if (integrationId !== "pokeidle" && integrationId !== "grand-line-idleverse") return [];
+    return group.accounts.map((account) => ({
+      id: account.id,
+      groupName: group.name,
+      accountName: account.name,
+      integrationId,
+      status: sessionById.get(account.id)?.status ?? "stopped",
+      summaryObservedAt: gameSessions.summaryObservedAt(account.id),
+      pokeIdleSummary: integrationId === "pokeidle" ? gameSessions.pokeIdleSummary(account.id) : null,
+      grandLineSummary: integrationId === "grand-line-idleverse" ? gameSessions.grandLineSummary(account.id) : null,
+    }));
+  });
+}
+
 function schedulePokeIdlePassAutomation(): void {
   if (isQuitting) return;
   if (pokeIdlePassTimer) clearTimeout(pokeIdlePassTimer);
@@ -167,6 +196,7 @@ async function runPokeIdlePassAutomation(): Promise<void> {
     .filter((group) => getGameIntegration(group.url)?.id === "pokeidle")
     .filter((group) => canStartGameSessions(gameControlKey(group)))
     .flatMap((group) => group.accounts.map((account) => ({ group: group.name, ...account })));
+  if (accounts.length === 0) return;
 
   for (const account of accounts) {
     let result: string;
@@ -262,6 +292,47 @@ function gameHostActions(): HostControlActions {
       await restoreGameSessions(true, assigned, (id) => runtime.startSession(id));
     },
   };
+}
+
+async function reloadUbuntuAccounts(): Promise<MobileAccountReloadResult> {
+  if (host !== "ubuntu" || !ubuntuHostControl) throw new Error("O painel não está conectado à instalação Ubuntu.");
+  const control = ubuntuHostControl.snapshot();
+  if (!control.connected || !control.activeHost) throw new Error("O computador ativo ainda não foi confirmado.");
+  const allGamesOnUbuntu = control.allGamesOnHost?.ubuntu ?? control.activeHost === "ubuntu";
+  if (control.phase !== "active" || !allGamesOnUbuntu) {
+    const hostControl = await ubuntuHostControl.requestSwitch("ubuntu");
+    return { mode: "switching", hostControl, started: 0, reloaded: 0, failed: [] };
+  }
+  if (!ubuntuHostControl.canStartSessions("ubuntu")) throw new Error("O Ubuntu ainda não pode iniciar contas.");
+
+  const runningIds = new Set(runtime.snapshot().sessions
+    .filter((session) => session.kind === "game" && session.status === "running")
+    .map((session) => session.id));
+  let started = 0;
+  let reloaded = 0;
+  const failed: string[] = [];
+  for (const group of library.snapshot()) {
+    if (control.gamePower?.[gameControlKey(group)]?.enabled === false) continue;
+    for (const account of group.accounts) {
+      if (runningIds.has(account.id)) {
+        try {
+          if (!gameSessions.reload(account.id)) throw new Error("A página não está disponível para recarga.");
+          reloaded++;
+        } catch {
+          failed.push(`${group.name} · ${account.name}`);
+        }
+        continue;
+      }
+      try {
+        const session = await runtime.startSession(account.id);
+        if (session.status === "running") started++;
+        else failed.push(`${group.name} · ${account.name}`);
+      } catch {
+        failed.push(`${group.name} · ${account.name}`);
+      }
+    }
+  }
+  return { mode: "complete", hostControl: ubuntuHostControl.snapshot(), started, reloaded, failed };
 }
 
 async function restartRunningGroupSessions(groupId: string): Promise<void> {
@@ -364,12 +435,9 @@ function createWindow(): BrowserWindow {
     bindWindowsBackgroundBehavior({
       minimize: (listener) => window.on("minimize", listener),
       restore: (listener) => window.on("restore", listener),
-      focus: (listener) => window.on("focus", listener),
-      blur: (listener) => window.on("blur", listener),
       close: (listener) => window.on("close", listener),
       hide: () => window.hide(),
-    }, (backgrounded) => gameSessions?.setBackgrounded(backgrounded), () => isQuitting,
-    (focused) => gameSessions?.setWindowFocused(focused));
+    }, (backgrounded) => gameSessions?.setBackgrounded(backgrounded), () => isQuitting);
   }
   window.once("closed", () => {
     if (mainWindow === window) mainWindow = undefined;
@@ -377,7 +445,6 @@ function createWindow(): BrowserWindow {
   return window;
 }
 
-ipcMain.handle("app:version", () => app.getVersion());
 ipcMain.handle("runtime:snapshot", () => ({
   ...runtime.snapshot(),
   hostLabel: hostLabel(host),
@@ -461,6 +528,7 @@ ipcMain.handle("library:snapshot", () => {
       valorIdleStatus: gameSessions.valorIdleStatus(session.id),
     };
   });
+  const hostControl = currentHostControlStatus();
   const groups = library.snapshot().map((group) => {
     const running = bindings.filter((binding) => binding.groupId === group.id);
     const processIds = running.map((binding) => binding.processId);
@@ -468,7 +536,7 @@ ipcMain.handle("library:snapshot", () => {
     return {
       ...group,
       controlKey: gameControlKey(group),
-      executionHost: currentHostControlStatus().gameHosts?.[gameControlKey(group)] ?? currentHostControlStatus().activeHost,
+      executionHost: hostControl.gameHosts?.[gameControlKey(group)] ?? hostControl.activeHost,
       integration: getGameIntegration(group.url) ?? null,
       memoryMiB: allMetricsAvailable ? sumWorkingSetMiB(metrics, processIds as number[]) : null,
     };
@@ -572,6 +640,7 @@ ipcMain.handle("extensions:open-rotom-cockpit", async (_event, groupId: unknown)
   }
 });
 ipcMain.handle("preferences:snapshot", () => preferences.snapshot());
+ipcMain.handle("channels:open", () => channels?.open());
 ipcMain.handle("integration:for-url", (_event, url: string) => getGameIntegration(url) ?? null);
 ipcMain.handle("preferences:update", async (_event, changes: { launchAtSystemStartup?: boolean; restoreGameSessions?: boolean }) => {
   if (!changes || typeof changes !== "object"
@@ -733,6 +802,16 @@ async function setLaunchAtSystemStartup(enabled: boolean): Promise<void> {
 if (ownsSingleInstance) app.whenReady().then(async () => {
   const userData = app.getPath("userData");
   await mkdir(userData, { recursive: true });
+  if (host === "ubuntu" && process.env.IDLE_FRANCIS_PANEL_ORIGIN) {
+    try {
+      mobilePush = await MobilePushService.open(
+        join(userData, "mobile-notifications"),
+        process.env.IDLE_FRANCIS_PANEL_ORIGIN,
+      );
+    } catch (error) {
+      console.warn("Notificações móveis indisponíveis:", error instanceof Error ? error.message : String(error));
+    }
+  }
   preferences = new AppPreferencesStore(join(userData, "settings.json"), process.platform, host === "windows" && app.isPackaged);
   const appPreferences = await preferences.load();
   if (host === "windows" && app.isPackaged) await setLaunchAtSystemStartup(appPreferences.launchAtSystemStartup);
@@ -760,16 +839,21 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
     } else console.warn("Grand Line session restoration is unavailable because secure storage is not ready.");
   }
   createWindowsTray();
+  channels = new IdleterinoChannels(originalUserAgent, () => preferences.snapshot().launchAtSystemStartup, () => {
+    const states = channels?.summary().states ?? {};
+    const active = Object.entries(states).filter(([, state]) => (state as { farming?: boolean }).farming).length;
+    tray?.setToolTip(`Idle Francis — ${active} conta(s) de canal acompanhadas`);
+  });
+  await channels.initialize();
   mainWindow = createWindow();
   gameSessions = new GameSessionManager(
     createGameViewFactory(mainWindow, gameViewBounds, grandLineSessionVault, gameExtensions,
-      (groupId) => library.snapshot().find((group) => group.id === groupId)),
+      (groupId) => library.snapshot().find((group) => group.id === groupId), host === "ubuntu"),
     (accountId) => runtime?.markStoppedExternally(accountId),
   );
   bindGameViewLifetime(mainWindow, gameSessions);
   gameSessions.setGlobalEconomy(backgroundLaunch || appPreferences.globalEconomy);
   gameSessions.setBackgrounded(backgroundLaunch || (host === "windows" && (!mainWindow.isVisible() || mainWindow.isMinimized())));
-  if (host === "windows") gameSessions.setWindowFocused(mainWindow.isFocused());
   runtime = new RuntimeCoordinator(host, {
     async start(session) {
       const { group, account } = findGameAccount(session.id);
@@ -791,6 +875,16 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
     for (const account of group.accounts) {
       runtime.registerSession(definitionFor(group.name, account.name, account.id));
     }
+  }
+  if (host === "ubuntu" && mobilePush) {
+    mobileGameNotificationMonitor = new MobileGameNotificationMonitor((message) => mobilePush!.send(message));
+    const refreshMobileNotifications = () => {
+      mobileGameNotificationMonitor?.update(mobileNotificationAccounts());
+      mobileGameNotificationMonitor?.retryPendingNotifications();
+    };
+    mobileNotificationTimer = setInterval(refreshMobileNotifications, 5_000);
+    mobileNotificationTimer.unref?.();
+    refreshMobileNotifications();
   }
   const hostActions = gameHostActions();
   if (host === "ubuntu") {
@@ -819,6 +913,10 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
     for (const [path, file, contentType] of [["/", "index.html", "text/html; charset=utf-8"], ["/panel.js", "panel.js", "text/javascript; charset=utf-8"], ["/panel.css", "panel.css", "text/css; charset=utf-8"], ["/manifest.webmanifest", "manifest.webmanifest", "application/manifest+json; charset=utf-8"]]) {
       assets.set(path!, { contentType: contentType!, body: await readFile(join(app.getAppPath(), "src", "panel", file!), "utf8") });
     }
+    assets.set("/service-worker.js", {
+      contentType: "text/javascript; charset=utf-8",
+      body: await readFile(join(app.getAppPath(), "src", "panel", "service-worker.js"), "utf8"),
+    });
     for (const file of ["inter-latin.woff2", "silkscreen-regular-latin.woff2"]) {
       assets.set(`/fonts/${file}`, { contentType: "font/woff2", body: await readFile(join(app.getAppPath(), "src", "renderer", "fonts", file)) });
     }
@@ -833,6 +931,9 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
       assets,
       hostControl: ubuntuHostControl!,
       snapshot: mobilePanelSnapshot,
+      reloadAllAccounts: reloadUbuntuAccounts,
+      ...(mobilePush ? { pushNotifications: mobilePush } : {}),
+      onPushSubscriptionAdded: () => mobileGameNotificationMonitor?.subscriptionAdded(),
       onViewingChanged(viewing) {
         if (!mainWindow || mainWindow.isDestroyed()) return;
         gameSessions.setBackgrounded(!viewing);
@@ -882,11 +983,14 @@ app.on("before-quit", () => {
   checkedAccounts.clear();
   if (pokeIdlePassTimer) clearTimeout(pokeIdlePassTimer);
   pokeIdlePassTimer = undefined;
+  if (mobileNotificationTimer) clearInterval(mobileNotificationTimer);
+  mobileNotificationTimer = undefined;
   tray?.destroy();
   tray = undefined;
   gameSessions?.dispose();
   ubuntuHostControl?.stop();
   windowsHostControl?.stop();
+  channels?.dispose();
   void ubuntuPanel?.close().catch(() => {});
 });
 

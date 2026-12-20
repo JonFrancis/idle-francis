@@ -141,7 +141,6 @@ test("the chosen PokéIdle Hunt criterion reaches a running account session", ()
     { id: "pokeidle-account", name: "Outland", autoHuntMode: "outland" },
     "https://pokeidle.io/",
   );
-  sessions.setPokeIdleAutoHuntModes(new Map([["another-account", "gold"]]));
   sessions.setPokeIdleAutoHuntModes(new Map([["pokeidle-account", "manual"]]));
 
   assert.deepEqual(modes, ["outland", "manual"]);

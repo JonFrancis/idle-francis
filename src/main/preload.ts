@@ -1,7 +1,6 @@
 import { contextBridge, ipcRenderer } from "electron";
 
 contextBridge.exposeInMainWorld("idleFrancis", {
-  getAppVersion: () => ipcRenderer.invoke("app:version"),
   getRuntimeSnapshot: () => ipcRenderer.invoke("runtime:snapshot"),
   getHostControlSnapshot: () => ipcRenderer.invoke("host-control:snapshot"),
   setHuntSyncName: (groupId: string, accountId: string, name: string) =>
@@ -35,4 +34,5 @@ contextBridge.exposeInMainWorld("idleFrancis", {
     ipcRenderer.invoke("account:set-background-mode", groupId, accountId, mode),
   deleteAccount: (groupId: string, accountId: string) => ipcRenderer.invoke("account:delete", groupId, accountId),
   startAccount: (groupId: string, accountId: string) => ipcRenderer.invoke("account:start", groupId, accountId),
+  openChannels: () => ipcRenderer.invoke("channels:open"),
 });
