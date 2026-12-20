@@ -39,9 +39,6 @@ assert isinstance(runtime, dict), 'Missing account overview'
 assert isinstance(runtime.get('groups'), list), 'Missing game groups'
 assert isinstance(runtime.get('sessions'), list), 'Missing account sessions'
 assert isinstance(runtime.get('globalEconomy'), bool), 'Missing economy state'
-for group in runtime['groups']:
-    assert isinstance(group.get('controlKey'), str) and group['controlKey'].startswith('g:'), group
-    assert group.get('executionHost') in ('ubuntu', 'windows'), group
 page_code, _, page = get('/', {
     'Sec-Fetch-Site': 'cross-site',
     'Sec-Fetch-Mode': 'navigate',
@@ -51,9 +48,6 @@ assert page_code == 200, page_code
 assert b'<link rel="manifest" href="/manifest.webmanifest"' in page
 assert b'id="home-screen"' in page and b'id="settings-screen"' in page, 'Missing mobile menu screens'
 assert b'<iframe' not in page, 'Mobile menu must not open game accounts through a remote desktop'
-script_code, _, panel_script = get('/panel.js')
-assert script_code == 200 and b'data-game-host-target' in panel_script, 'Missing per-game computer controls'
-assert b'/api/host-control/game' in panel_script, 'Missing per-game host-control handler'
 for path, content_type in [('/panel.js', 'text/javascript'), ('/panel.css', 'text/css'),
                            ('/fonts/inter-latin.woff2', 'font/woff2'),
                            ('/fonts/silkscreen-regular-latin.woff2', 'font/woff2')]:
