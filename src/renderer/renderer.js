@@ -15,6 +15,7 @@ let editingGroupId = null;
 let editingAccountId = null;
 let accountDialogGroupId = null;
 let globalEconomy = true;
+let localHost = null;
 let hostControlStatus = null;
 let extensions = [];
 let extensionSessions = [];
@@ -59,6 +60,11 @@ function hostLabel(host) {
   return host === "windows" ? "Windows" : "Ubuntu";
 }
 
+function canOpenGameSessions() {
+  return Boolean(hostControlStatus?.connected && hostControlStatus.phase === "active"
+    && hostControlStatus.activeHost === localHost);
+}
+
 function renderHostControl() {
   const summary = byId("host-control-summary");
   const note = byId("host-control-note");
@@ -67,17 +73,23 @@ function renderHostControl() {
     summary.textContent = "Sem conexão com o controle privado do Ubuntu.";
     note.textContent = status?.error || "Os jogos não serão abertos até o controle responder.";
   } else if (status.phase === "stopping" && status.transition) {
-    summary.textContent = status.transition.gameKey
+    summary.textContent = status.transition.gameKey && !status.transition.batchId
       ? `Parando este jogo no ${hostLabel(status.transition.fromHost)}…`
       : `Parando os jogos no ${hostLabel(status.transition.fromHost)}…`;
     note.textContent = status.hosts[status.transition.fromHost]
-      ? "O destino só abre este jogo depois da confirmação de parada."
-      : `Aguardando o ${hostLabel(status.transition.fromHost)} confirmar a parada; nenhum jogo será iniciado no destino.`;
+      ? status.transition.batchId
+        ? "Os jogos serão abertos um por vez depois da confirmação de cada parada."
+        : "O destino só abre este jogo depois da confirmação de parada."
+      : `Aguardando o ${hostLabel(status.transition.fromHost)} confirmar a parada; nenhum jogo novo iniciará.`;
   } else if (status.phase === "starting" && status.transition) {
-    summary.textContent = `Abrindo este jogo no ${hostLabel(status.transition.toHost)}…`;
+    summary.textContent = status.transition.gameKey && !status.transition.batchId
+      ? `Abrindo este jogo no ${hostLabel(status.transition.toHost)}…`
+      : `Abrindo os jogos no ${hostLabel(status.transition.toHost)}…`;
     note.textContent = status.hosts[status.transition.toHost]
-      ? "O jogo selecionado está sendo aberto depois da parada na origem."
-      : `Aguardando o Idle Francis no ${hostLabel(status.transition.toHost)} conectar; este jogo permanece parado.`;
+      ? status.transition.batchId
+        ? "A lista continua após a confirmação desta abertura."
+        : "O jogo selecionado está sendo aberto depois da parada na origem."
+      : `Aguardando o Idle Francis no ${hostLabel(status.transition.toHost)} conectar; nenhum jogo será iniciado antes disso.`;
   } else {
     const allUbuntu = status.allGamesOnHost?.ubuntu ?? status.activeHost === "ubuntu";
     const allWindows = status.allGamesOnHost?.windows ?? status.activeHost === "windows";
@@ -201,23 +213,20 @@ function renderPokeIdleAccountSummary(summary, state) {
         <span>${escapeHtml(summary.activePokemon.name)}</span>
       </span>`
     : "";
-  const huntDuration = formatPokeIdleHuntDuration(summary, state);
-  const best = summary.bestPokemon
+    const huntDuration = formatPokeIdleHuntDuration(summary, state);
+    const best = summary.bestPokemon
     ? `Destaque: ${summary.bestPokemon.shiny ? "✦ " : ""}${escapeHtml(summary.bestPokemon.name)}${summary.bestPokemon.note == null ? "" : ` · nota ${summary.bestPokemon.note.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}`}`
     : "Destaque: nenhuma captura nesta sessão";
   const rareDrops = Array.isArray(summary.rareDrops) && summary.rareDrops.length > 0
-    ? summary.rareDrops.map((drop) => `<span class="pokeidle-rare-drop" title="${escapeHtml(drop.name)}">
-        ${drop.icon ? `<img src="${escapeHtml(drop.icon)}" alt="" />` : ""}
-        <span>${drop.count}× ${escapeHtml(drop.name)}</span>
-      </span>`).join("")
-    : "<span>nenhum drop raro</span>";
+    ? summary.rareDrops.map((drop) => `${drop.count}× ${escapeHtml(drop.name)}`).join(" · ")
+    : "nenhum drop raro";
   return `<div class="pokeidle-summary" title="${escapeHtml(statusText)}">
     <div class="pokeidle-summary-line pokeidle-summary-statusline">
-      <span class="pokeidle-summary-status">${escapeHtml(statusText)}</span>${activePokemon}${huntDuration ? `<span> · ${huntDuration}</span>` : ""}
+        <span class="pokeidle-summary-status">${escapeHtml(statusText)}</span>${activePokemon}${huntDuration ? `<span> · ${huntDuration}</span>` : ""}
     </div>
     <span class="pokeidle-summary-line">Nv. ${level} · Shiny: ${summary.shiniesSeen} vistos / ${summary.shiniesCaught} capturados</span>
     <span class="pokeidle-summary-line">${best}</span>
-    <div class="pokeidle-summary-line pokeidle-rare-drops"><span class="pokeidle-rare-drops-label">Drops raros:</span>${rareDrops}</div>
+    <span class="pokeidle-summary-line">Drops raros: ${rareDrops}</span>
   </div>`;
 }
 
@@ -330,7 +339,6 @@ function renderHome() {
     const mode = escapeHtml(homeGameMode(group));
     const groupName = escapeHtml(group.name);
     const groupId = escapeHtml(group.id);
-    const controlKey = escapeHtml(group.controlKey || "");
     const executionHost = group.executionHost || hostControlStatus?.gameHosts?.[group.controlKey] || hostControlStatus?.activeHost || "ubuntu";
     const power = hostControlStatus?.gamePower?.[group.controlKey];
     const powerOn = power?.enabled !== false;
@@ -342,7 +350,7 @@ function renderHome() {
         && hostControlStatus.gameKeys?.windows?.includes(group.controlKey));
       const selected = target === executionHost;
       const disabled = !available || !hostControlStatus?.connected || hostControlStatus.phase !== "active" || selected;
-      return `<button type="button" data-game-host="${groupId}" data-game-key="${controlKey}" data-target-host="${target}" aria-pressed="${selected}" title="Executar ${groupName} no ${hostLabel(target)}"${disabled ? " disabled" : ""}>${hostLabel(target)}</button>`;
+      return `<button type="button" data-game-host="${groupId}" data-target-host="${target}" aria-pressed="${selected}" title="Executar ${groupName} no ${hostLabel(target)}"${disabled ? " disabled" : ""}>${hostLabel(target)}</button>`;
     }).join("");
     const tag = group.integration?.id === "pokeidle"
       ? "Economia por conta"
@@ -383,8 +391,8 @@ function renderHome() {
               ? `<div class="pl-3">${renderPokeIdleAccountSummary(pokeIdleSummary, pokeIdleState)}</div>`
               : isGrandLine
                 ? `<div class="pl-3">${renderGrandLineAccountSummary(grandLineSummary, grandLineState)}</div>`
-                : isValorIdle
-                  ? `<div class="pl-3">${renderValorIdleAccountSummary(valorIdleSummary, session?.status, valorIdleStatus)}</div>`
+              : isValorIdle
+                ? `<div class="pl-3">${renderValorIdleAccountSummary(valorIdleSummary, session?.status, valorIdleStatus)}</div>`
               : `<div class="text-[11px] text-[#B69DB3] truncate pl-3">${statusLabel}</div>`}
           </div>
           ${session && session.status !== "stopped" ? `<span class="font-pixel text-[10px] text-[#D8B4D4] shrink-0">${escapeHtml(accountMemory)}</span>` : ""}
@@ -416,6 +424,7 @@ function renderHome() {
           <div class="home-game-host-switch" role="group" aria-label="Computador do jogo ${groupName}">
             <span>Executar em</span>${gameHostButtons}
             <button type="button" class="game-power-button" data-game-power="${groupId}" data-enabled="${!powerOn}" aria-label="${powerLabel} ${groupName}" title="${powerLabel} ${groupName}" aria-pressed="${powerOn}"${powerDisabled ? " disabled" : ""}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v10M6.3 5.8a9 9 0 1 0 11.4 0"/></svg></button>
+
           </div>
           <div class="w-36">
             <div class="flex items-center justify-between text-[11px] mb-1">
@@ -572,7 +581,7 @@ function renderRotomButton(group) {
 
 function render() {
   requestAnimationFrame(updateGameViewLayout);
-  const state = JSON.stringify([groups, sessions, selectedGroupId, selectedAccountId, globalEconomy, hostControlStatus, extensions, extensionSessions, settingsOpen, settingsTab, extensionGroupId, gameSearchQuery, Math.floor(Date.now() / 60_000)]);
+  const state = JSON.stringify([groups, sessions, selectedGroupId, selectedAccountId, globalEconomy, localHost, hostControlStatus, extensions, extensionSessions, settingsOpen, settingsTab, extensionGroupId, gameSearchQuery, Math.floor(Date.now() / 60_000)]);
   if (state === lastRenderedState) return;
   lastRenderedState = state;
   const economyButton = byId("economy-toggle");
@@ -633,6 +642,7 @@ async function refresh() {
     ? "No Ubuntu Server, requer Xvfb e serviço do usuário com execução após o boot."
     : "No Windows, fechar oculta o app e mantém as sessões. Reabra pelo ícone da bandeja; use Sair ali para encerrar.";
   byId("host-name").textContent = runtime.hostLabel;
+  localHost = runtime.host;
   hostControlStatus = runtime.hostControl ?? await window.idleFrancis.getHostControlSnapshot();
   renderHostControl();
   groups = library.groups;
@@ -996,7 +1006,6 @@ for (const [id, key] of [["launch-at-startup", "launchAtSystemStartup"], ["resto
     }
   }));
 }
-
 byId("economy-toggle").addEventListener("click", () => runAction(async () => {
   const enabled = !globalEconomy;
   await window.idleFrancis.setGlobalEconomy(enabled);
@@ -1052,10 +1061,6 @@ byId("account-form").addEventListener("submit", (event) => {
     }
   });
 });
-
-void window.idleFrancis.getAppVersion().then((version) => {
-  byId("app-version").textContent = `v${version}`;
-}).catch(() => {});
 
 void refresh().catch(showError);
 setInterval(() => { void refresh().catch(() => {}); }, 3000);

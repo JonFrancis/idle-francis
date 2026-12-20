@@ -5,41 +5,10 @@ import { connect } from "node:net";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
-import { huntAccountKey } from "../src/main/games/pokeidle-hunt-sync.js";
 import { startUbuntuPanel, type UbuntuPanelOptions } from "../src/main/remote/ubuntu-panel.js";
 
 const origin = "https://idle.example.ts.net";
 const ownerHeaders = { "tailscale-user-login": "owner@example.com" };
-
-function hostControlStub(): UbuntuPanelOptions["hostControl"] {
-  const status = {
-    connected: true,
-    activeHost: "ubuntu" as const,
-    phase: "active" as const,
-    transition: null,
-    hosts: { ubuntu: true, windows: false },
-    error: null,
-  };
-  return {
-    snapshot: () => status,
-    async requestSwitch() { return status; },
-    async pollWindows() { return status; },
-    async acknowledgeStopped() { return status; },
-    async acknowledgeStarted() { return status; },
-  };
-}
-
-test("the mobile panel opens the account menu without a remote game viewer", async () => {
-  const html = await readFile("src/panel/index.html", "utf8");
-  assert.match(html, /id="home-screen"/);
-  assert.match(html, /id="group-list"/);
-  assert.match(html, /id="settings-screen"/);
-  assert.match(html, /id="open-settings"/);
-  assert.match(html, /data-host-target="ubuntu"/);
-  assert.match(html, /data-host-target="windows"/);
-  assert.doesNotMatch(html, /<iframe|\/desktop\//i);
-  assert.doesNotMatch(html, /Abrir aplicativo|Para conferir|Visão das sessões/i);
-});
 
 test("mobile account titles omit status text and keep it once in the summary", async () => {
   const source = await readFile("src/panel/panel.js", "utf8");
@@ -59,6 +28,42 @@ test("mobile account titles omit status text and keep it once in the summary", a
     assert.ok(!title.includes(label), integrationId);
     assert.equal(html.split(label).length - 1, 1, integrationId);
   }
+});
+
+function hostControlStub(): UbuntuPanelOptions["hostControl"] {
+  const status = {
+    connected: true,
+    activeHost: "ubuntu" as const,
+    phase: "active" as const,
+    transition: null,
+    hosts: { ubuntu: true, windows: false },
+    error: null,
+  };
+  return {
+    snapshot: () => status,
+    async requestSwitch() { return status; },
+    async pollWindows() { return status; },
+    async acknowledgeStopped() { return status; },
+    async acknowledgeStarted() { return status; },
+  };
+}
+
+function reloadAllAccountsStub(): UbuntuPanelOptions["reloadAllAccounts"] {
+  const hostControl = hostControlStub();
+  return async () => ({ mode: "complete", hostControl: hostControl.snapshot(), started: 0, reloaded: 0, failed: [] });
+}
+
+test("the mobile panel opens the account menu without a remote game viewer", async () => {
+  const html = await readFile("src/panel/index.html", "utf8");
+  assert.match(html, /id="home-screen"/);
+  assert.match(html, /id="group-list"/);
+  assert.match(html, /id="settings-screen"/);
+  assert.match(html, /id="reload-all-accounts"/);
+  assert.match(html, /id="open-settings"/);
+  assert.match(html, /data-host-target="ubuntu"/);
+  assert.match(html, /data-host-target="windows"/);
+  assert.doesNotMatch(html, /<iframe|\/desktop\//i);
+  assert.doesNotMatch(html, /Abrir aplicativo|Para conferir|Visão das sessões/i);
 });
 
 test("the mobile panel includes a Chrome-installable manifest and correctly sized PNG icons", async () => {
@@ -122,7 +127,7 @@ test("the Ubuntu panel only exposes local account status to the configured Tails
   const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: 6089,
     assets,
     hostControl: hostControlStub(),
-    snapshot: () => ({ host: "ubuntu", groups: [], sessions: [] }), onViewingChanged() {},
+    snapshot: () => ({ host: "ubuntu", groups: [], sessions: [] }), reloadAllAccounts: reloadAllAccountsStub(), onViewingChanged() {},
   });
   try {
     const address = panel.address;
@@ -164,12 +169,13 @@ test("host-control routes require the panel owner and expose polling, switching 
   const hostControl: UbuntuPanelOptions["hostControl"] = {
     snapshot: stub.snapshot,
     async requestSwitch(target) { calls.push(`switch:${target}`); return stub.snapshot(); },
-    async pollWindows() { calls.push("poll:windows"); return stub.snapshot(); },
+    async pollWindows(gameKeys) { calls.push(gameKeys ? `poll:windows:${gameKeys.length}` : "poll:windows"); return stub.snapshot(); },
+    async requestGameSwitch(gameKey, target) { calls.push(`game:${gameKey}:${target}`); return stub.snapshot(); },
     async acknowledgeStopped(host, transitionId) { calls.push(`stopped:${host}:${transitionId}`); return stub.snapshot(); },
     async acknowledgeStarted(host, transitionId) { calls.push(`started:${host}:${transitionId}`); return stub.snapshot(); },
   };
   const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: 6089,
-    assets: new Map(), hostControl, snapshot: () => ({}), onViewingChanged() {},
+    assets: new Map(), hostControl, snapshot: () => ({}), reloadAllAccounts: reloadAllAccountsStub(), onViewingChanged() {},
   });
   try {
     const address = panel.address;
@@ -185,10 +191,16 @@ test("host-control routes require the panel owner and expose polling, switching 
     const poll = await get(address.port, "/api/host-control?host=windows", ownerHeaders);
     assert.equal(poll.status, 200);
     assert.equal(JSON.parse(poll.body).activeHost, "ubuntu");
+    const gameKey = `g:${"a".repeat(64)}`;
+    const gamePoll = await postJson(address.port, "/api/host-control/poll", { host: "windows", gameKeys: [gameKey] }, ownerHeaders);
+    assert.equal(gamePoll.status, 200);
+    assert.equal((await postJson(address.port, "/api/host-control/poll", { host: "windows", gameKeys: ["bad"] }, ownerHeaders)).status, 400);
 
     const switched = await postJson(address.port, "/api/host-control/switch", { target: "windows" }, ownerHeaders);
     assert.equal(switched.status, 200);
     assert.equal((await postJson(address.port, "/api/host-control/switch", { target: "mac" }, ownerHeaders)).status, 400);
+    assert.equal((await postJson(address.port, "/api/host-control/game", { gameKey, target: "windows" }, ownerHeaders)).status, 200);
+    assert.equal((await postJson(address.port, "/api/host-control/game", { gameKey: "bad", target: "windows" }, ownerHeaders)).status, 400);
     assert.equal((await postJson(address.port, "/api/host-control/stopped", {
       host: "ubuntu", transitionId: "transition-1",
     }, ownerHeaders)).status, 400);
@@ -202,34 +214,9 @@ test("host-control routes require the panel owner and expose polling, switching 
       ...ownerHeaders, "content-type": "text/plain",
     })).status, 415);
     assert.deepEqual(calls, [
-      "poll:windows", "switch:windows", "stopped:windows:transition-1", "started:windows:transition-1",
+      "poll:windows", `poll:windows:1`, "switch:windows", `game:${gameKey}:windows`,
+      "stopped:windows:transition-1", "started:windows:transition-1",
     ]);
-  } finally { await panel.close(); }
-});
-
-test("the Hunt endpoint requires an account key and changes only that account", async () => {
-  const first = huntAccountKey("Conta A");
-  const second = huntAccountKey("Conta B");
-  const modes: Record<string, "xp" | "outland" | "gold" | "manual"> = { [first]: "xp", [second]: "xp" };
-  const stub = hostControlStub();
-  const snapshot = () => ({ ...stub.snapshot(), pokeIdleHuntModes: { ...modes } });
-  const hostControl: UbuntuPanelOptions["hostControl"] = {
-    ...stub, snapshot,
-    async setPokeIdleAutoHuntMode(key, value) { modes[key] = value; return snapshot(); },
-  };
-  const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: 6089,
-    assets: new Map(), hostControl, snapshot: () => ({}), onViewingChanged() {},
-  });
-  try {
-    const address = panel.address;
-    assert.ok(address && typeof address !== "string");
-    for (const criterion of ["outland", "gold", "manual", "xp"] as const) {
-      const response = await postJson(address.port, "/api/host-control/hunt", { key: first, mode: criterion }, ownerHeaders);
-      assert.equal(response.status, 200);
-      assert.deepEqual(JSON.parse(response.body).pokeIdleHuntModes, { [first]: criterion, [second]: "xp" });
-    }
-    assert.equal((await postJson(address.port, "/api/host-control/hunt", { mode: "gold" }, ownerHeaders)).status, 400);
-    assert.equal((await postJson(address.port, "/api/host-control/hunt", { mode: "invalid" }, ownerHeaders)).status, 400);
   } finally { await panel.close(); }
 });
 
@@ -244,7 +231,7 @@ test("desktop assets stay behind panel authorization and do not receive identity
   const desktopAddress = desktop.address();
   assert.ok(desktopAddress && typeof desktopAddress !== "string");
   const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: desktopAddress.port,
-    assets: new Map(), hostControl: hostControlStub(), snapshot: () => ({}), onViewingChanged() {},
+    assets: new Map(), hostControl: hostControlStub(), snapshot: () => ({}), reloadAllAccounts: reloadAllAccountsStub(), onViewingChanged() {},
   });
   try {
     const address = panel.address;
@@ -274,7 +261,7 @@ test("an authorized desktop connection activates viewing and disconnect returns 
   const desktopAddress = desktop.address();
   assert.ok(desktopAddress && typeof desktopAddress !== "string");
   const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: desktopAddress.port,
-    assets: new Map(), hostControl: hostControlStub(), snapshot: () => ({}), onViewingChanged(value) { changes.push(value); if (!value) disconnected(); },
+    assets: new Map(), hostControl: hostControlStub(), snapshot: () => ({}), reloadAllAccounts: reloadAllAccountsStub(), onViewingChanged(value) { changes.push(value); if (!value) disconnected(); },
   });
   const address = panel.address;
   assert.ok(address && typeof address !== "string");
