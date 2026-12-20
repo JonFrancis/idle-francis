@@ -1,17 +1,12 @@
-import { isPokeIdleAutoHuntMode } from "../games/game-library.js";
-import { isHuntAccountKey, type HuntAccountPreference } from "../games/pokeidle-hunt-sync.js";
 import { createServer, request as proxyRequest, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
-import { isGameControlKey, isHostKind, normalizeGameKeys, validHuntAccounts, type HostControlStatus, type UbuntuHostControlCoordinator } from "../runtime/host-control.js";
 
 export interface UbuntuPanelOptions {
   port: number;
   origin: string;
   ownerLogin: string;
   desktopPort: number;
-  assets: ReadonlyMap<string, { contentType: string; body: string | Uint8Array }>;
-  hostControl: Pick<UbuntuHostControlCoordinator, "snapshot" | "requestSwitch" | "pollWindows" | "acknowledgeStopped" | "acknowledgeStarted">
-    & Partial<Pick<UbuntuHostControlCoordinator, "requestGameSwitch" | "setPokeIdleAutoHuntMode" | "setGamePower" | "acknowledgeGamePower">>;
+  assets: ReadonlyMap<string, { contentType: string; body: string }>;
   snapshot(): unknown;
   onViewingChanged(viewing: boolean): void;
 }
@@ -36,25 +31,13 @@ export async function startUbuntuPanel(options: UbuntuPanelOptions) {
     }
     const authorizationFailure = authorizationFailureReason(request);
     if (authorizationFailure) {
+      logAuthorizationRejection(authorizationFailure);
       sendJson(response, 403, { error: "Acesso restrito ao proprietário pelo Tailscale." }); return;
     }
-    const parsedUrl = new URL(request.url ?? "/", publicOrigin);
-    const path = parsedUrl.pathname;
-    if (path === "/api/host-control" && request.method === "GET") {
-      if (parsedUrl.searchParams.get("host") !== "windows") {
-        sendJson(response, 400, { error: "Computador inválido." }); return;
-      }
-      void options.hostControl.pollWindows().then((status) => sendJson(response, 200, status))
-        .catch(() => sendJson(response, 503, { error: "Controle do computador indisponível." }));
-      return;
-    }
-    if (path.startsWith("/api/host-control/") && request.method === "POST") {
-      void handleHostControlPost(request, response, path, options.hostControl);
-      return;
-    }
     if (request.method !== "GET" && request.method !== "HEAD") { sendJson(response, 405, { error: "Método não permitido." }); return; }
+    const path = new URL(request.url ?? "/", publicOrigin).pathname;
     if (path === "/api/status") {
-      sendJson(response, 200, { runtime: options.snapshot(), hostControl: options.hostControl.snapshot(), viewing: activeViewers.size > 0 });
+      sendJson(response, 200, { runtime: options.snapshot(), viewing: activeViewers.size > 0 });
       return;
     }
     if (path.startsWith("/desktop/")) {
@@ -76,6 +59,7 @@ export async function startUbuntuPanel(options: UbuntuPanelOptions) {
     response.end(request.method === "HEAD" ? undefined : asset.body);
   });
 
+  // TEMPORARY: remove after diagnosing the mobile Tailscale authorization failure.
   function authorizationFailureReason(request: IncomingMessage): string | null {
     if (stopping) return "server-stopping";
     if (!isLoopback(request.socket.remoteAddress)) return "non-loopback";
@@ -86,24 +70,24 @@ export async function startUbuntuPanel(options: UbuntuPanelOptions) {
     if (typeof login !== "string") return "identity-missing";
     if (login.toLowerCase() !== options.ownerLogin.trim().toLowerCase()) return "identity-mismatch";
     if (request.headers.origin && request.headers.origin !== publicOrigin.origin) return "origin-mismatch";
+    if (request.headers["sec-fetch-site"] === "cross-site") return "cross-site-request";
     const url = request.url;
     if (!url || !url.startsWith("/") || url.startsWith("//")) return "invalid-path";
-    if (request.headers["sec-fetch-site"] === "cross-site") {
-      const topLevelPanelNavigation = request.method === "GET"
-        && request.headers["sec-fetch-mode"] === "navigate"
-        && request.headers["sec-fetch-dest"] === "document"
-        && new URL(url, publicOrigin).pathname === "/";
-      if (!topLevelPanelNavigation) return "cross-site-request";
-    }
     return null;
+  }
+
+  function logAuthorizationRejection(reason: string) {
+    console.warn(`[panel-auth-diagnostic] rejected reason=${reason}`);
   }
 
   server.on("upgrade", (request, socket, head) => {
     const authorizationFailure = authorizationFailureReason(request);
+    if (authorizationFailure) logAuthorizationRejection(authorizationFailure);
     const websocketFailure = authorizationFailure
       ?? (request.headers.origin !== publicOrigin.origin ? "websocket-origin-mismatch" : null)
       ?? (new URL(request.url ?? "/", publicOrigin).pathname !== "/desktop/websockify" ? "websocket-path-mismatch" : null);
     if (websocketFailure) {
+      if (!authorizationFailure) logAuthorizationRejection(websocketFailure);
       socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
       return;
     }
@@ -162,98 +146,6 @@ export async function startUbuntuPanel(options: UbuntuPanelOptions) {
       await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     },
   };
-}
-
-async function handleHostControlPost(
-  request: IncomingMessage,
-  response: ServerResponse,
-  path: string,
-  hostControl: UbuntuPanelOptions["hostControl"],
-): Promise<void> {
-  if (!request.headers["content-type"]?.toLowerCase().startsWith("application/json")) {
-    sendJson(response, 415, { error: "Envie uma solicitação JSON." }); return;
-  }
-  try {
-    const body = await readJsonBody(request);
-    if (typeof body !== "object" || body === null) throw new Error("Corpo inválido.");
-    const values = body as Record<string, unknown>;
-    let status: HostControlStatus;
-    if (path === "/api/host-control/poll") {
-      if (values.host !== "windows" || !Array.isArray(values.gameKeys)) {
-        sendJson(response, 400, { error: "Estado do computador inválido." }); return;
-      }
-      let gameKeys: string[];
-      try { gameKeys = normalizeGameKeys(values.gameKeys as string[]); }
-      catch (error) { sendJson(response, 400, { error: error instanceof Error ? error.message : "Lista de jogos inválida." }); return; }
-      if (values.huntAccounts !== undefined && !validHuntAccounts(values.huntAccounts)) {
-        sendJson(response, 400, { error: "Contas de Hunt inválidas." }); return;
-      }
-      status = await hostControl.pollWindows(gameKeys, values.huntAccounts as HuntAccountPreference[] | undefined);
-    } else if (path === "/api/host-control/hunt") {
-      if (!isHuntAccountKey(values.key) || !isPokeIdleAutoHuntMode(values.mode)) { sendJson(response, 400, { error: "Critério de Hunt inválido." }); return; }
-      if (!hostControl.setPokeIdleAutoHuntMode) { sendJson(response, 503, { error: "Controle de Hunt indisponível." }); return; }
-      status = await hostControl.setPokeIdleAutoHuntMode(values.key, values.mode);
-    } else if (path === "/api/host-control/power" || path === "/api/host-control/power-ack") {
-      if (!isGameControlKey(values.gameKey)) { sendJson(response, 400, { error: "Jogo inválido." }); return; }
-      if (path.endsWith("/power")) {
-        if (typeof values.enabled !== "boolean" || !hostControl.setGamePower) {
-          sendJson(response, 400, { error: "Controle de energia inválido ou indisponível." }); return;
-        }
-        status = await hostControl.setGamePower(values.gameKey, values.enabled);
-      } else {
-        if (values.host !== "windows" || typeof values.id !== "string" || values.id.length > 80 || !hostControl.acknowledgeGamePower) {
-          sendJson(response, 400, { error: "Confirmação inválida." }); return;
-        }
-        status = await hostControl.acknowledgeGamePower("windows", values.gameKey, values.id);
-      }
-    } else if (path === "/api/host-control/game") {
-      if (!isGameControlKey(values.gameKey) || !isHostKind(values.target)) {
-        sendJson(response, 400, { error: "Jogo ou computador inválido." }); return;
-      }
-      if (!hostControl.requestGameSwitch) {
-        sendJson(response, 503, { error: "O controle por jogo não está disponível." }); return;
-      }
-      status = await hostControl.requestGameSwitch(values.gameKey, values.target);
-    } else if (path === "/api/host-control/switch") {
-      if (!isHostKind(values.target)) { sendJson(response, 400, { error: "Computador inválido." }); return; }
-      status = await hostControl.requestSwitch(values.target);
-    } else if (path === "/api/host-control/stopped" || path === "/api/host-control/started") {
-      if (values.host !== "windows" || typeof values.transitionId !== "string" || values.transitionId.length > 80) {
-        sendJson(response, 400, { error: "Confirmação inválida." }); return;
-      }
-      status = path.endsWith("/stopped")
-        ? await hostControl.acknowledgeStopped("windows", values.transitionId)
-        : await hostControl.acknowledgeStarted("windows", values.transitionId);
-    } else {
-      sendJson(response, 404, { error: "Não encontrado." }); return;
-    }
-    sendJson(response, 200, status);
-  } catch (error) {
-    sendJson(response, 409, { error: error instanceof Error ? error.message : "A troca não foi concluída." });
-  }
-}
-
-function readJsonBody(request: IncomingMessage): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    let tooLarge = false;
-    request.on("data", (chunk: Buffer) => {
-      size += chunk.length;
-      if (size > 32_768) {
-        tooLarge = true;
-        chunks.length = 0;
-        return;
-      }
-      if (!tooLarge) chunks.push(chunk);
-    });
-    request.once("end", () => {
-      if (tooLarge) { reject(new Error("Solicitação grande demais.")); return; }
-      try { resolve(JSON.parse(Buffer.concat(chunks).toString("utf8"))); }
-      catch { reject(new Error("JSON inválido.")); }
-    });
-    request.once("error", reject);
-  });
 }
 
 function isLoopback(address: string | undefined): boolean {
