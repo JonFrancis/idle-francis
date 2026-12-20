@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data: https://valoridle.com.br https://*.valoridle.com.br" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data: https://valoridle.com.br https://*.valoridle.com.br https://pokeidle.io https://*.pokeidle.io" />
     <title>Idle Francis</title>
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./home-tailwind.css" />
@@ -148,7 +148,7 @@
           <div class="settings-heading"><p class="eyebrow">AJUSTES LOCAIS</p><h1>Configurações</h1><p>Preferências e extensões desta instalação do Idle Francis.</p></div>
           <nav class="settings-tabs" aria-label="Seções das configurações">
             <button type="button" data-settings-tab="general" aria-pressed="true">Geral</button>
-            <button type="button" data-settings-tab="computer" aria-pressed="false">Computadores</button>
+            <button type="button" data-settings-tab="computer" aria-pressed="false">Computador dos jogos</button>
             <button type="button" data-settings-tab="extensions" aria-pressed="false">Extensões</button>
           </nav>
           <section id="settings-panel-general" class="settings-panel">
@@ -161,7 +161,7 @@
           </section>
           <section id="settings-panel-computer" class="settings-panel" hidden>
             <div class="settings-card">
-              <p class="eyebrow">EXECUÇÃO DOS JOGOS</p>
+              <p class="eyebrow">COMPUTADOR DE TODOS OS JOGOS</p>
               <h2>Onde todos os jogos vão rodar</h2>
               <p id="host-control-summary" class="settings-note">Consultando o painel privado…</p>
               <div class="host-control-buttons" role="group" aria-label="Escolher computador para todos os jogos">
@@ -209,10 +209,10 @@
       <form id="account-form" method="dialog">
         <p class="eyebrow">SESSÃO ISOLADA</p><h2 id="account-dialog-title">Adicionar conta</h2>
         <label>Nome para identificar<input name="name" required maxlength="80" placeholder="Conta principal" /></label>
-        <label id="hunt-sync-name-field" hidden>Nome de sincronização da Hunt
-          <input name="huntSyncName" maxlength="80" />
-          <small>Use o mesmo nome nos dois computadores para esta conta.</small>
-        </label>
+          <label id="hunt-sync-name-field" hidden>Nome de sincronização da Hunt
+            <input name="huntSyncName" maxlength="80" />
+            <small>Use o mesmo nome nos dois computadores para esta conta.</small>
+          </label>
         <p id="account-rule-note" class="creation-note" hidden></p>
         <p class="form-error" id="account-error" role="alert"></p>
         <div class="dialog-actions"><button class="secondary-button" type="button" data-close-dialog="account-dialog">Cancelar</button><button class="primary-button" id="save-account" value="default">Adicionar conta</button></div>

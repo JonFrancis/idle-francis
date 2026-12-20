@@ -21,7 +21,7 @@ const integrations: Array<{ integration: GameIntegration; hosts: string[]; authH
       supportsBackgroundModes: true,
     },
     hosts: ["pokeidle.io"],
-    authHosts: ["google.com", "gstatic.com", "googleusercontent.com", "youtube.com", "discord.com", "twitch.tv", "kick.com", "challenges.cloudflare.com"],
+    authHosts: ["google.com", "gstatic.com", "googleusercontent.com", "youtube.com", "discord.com", "challenges.cloudflare.com"],
   },
   {
     integration: {

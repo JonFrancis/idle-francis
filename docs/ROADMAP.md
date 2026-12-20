@@ -152,3 +152,7 @@ O proprietário aprovou mostrar somente o nível da conta e se ela está caçand
 ## Versionamento
 
 A versão de referência é 1.0.0. Atualizações de manutenção incrementam o último número (1.0.1, 1.0.2 e assim por diante). A versão 2.0.0 fica reservada para uma nova versão principal. O cabeçalho consulta a versão do aplicativo Electron.
+
+## Estado da versão em execução
+
+Em 2026-12-20, a main foi sincronizada com o código ativo no Ubuntu. A validação automatizada está registrada em MVP_VALIDATION.md. A validação visual no Windows continua pendente.

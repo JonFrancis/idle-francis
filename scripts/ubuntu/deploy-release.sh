@@ -65,7 +65,7 @@ systemctl --user daemon-reload
 systemctl --user enable idle-francis.service
 systemctl --user restart idle-francis.service
 ready=false
-for attempt in {1..30}; do
+for attempt in {1..180}; do
   if curl --fail --silent http://127.0.0.1:43178/health >/dev/null; then ready=true; break; fi
   sleep 1
 done

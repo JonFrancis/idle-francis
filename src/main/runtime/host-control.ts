@@ -102,7 +102,7 @@ export class HostControlFileStore {
         migrated = parsed.lastTransitionHost === undefined;
       }
       else throw new Error("O controle dos computadores está inválido.");
-      // Remove the obsolete global setting while preserving per-account criteria.
+      // Discard the obsolete global preference while retaining per-account criteria.
       if ("pokeIdleAutoHuntMode" in this.#record!) {
         delete (this.#record as HostControlRecord & { pokeIdleAutoHuntMode?: unknown }).pokeIdleAutoHuntMode;
         migrated = true;

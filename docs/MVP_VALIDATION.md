@@ -788,3 +788,7 @@ O estado persistido foi restaurado ao snapshot da primeira rodada, anterior à s
 ## Versão 1.0.0 e cabeçalho dinâmico
 
 Na base atual da main, os 80 testes, o typecheck e o build passaram no Windows. A versão 1.0.0 foi validada visualmente no aplicativo Windows e a release do Ubuntu ficou ativa com health ready. Os testes da implantação anterior usaram a base local de 77 testes.
+
+## Sincronização do servidor — 2026-12-20
+
+Código da versão Ubuntu `ultra-focus-20261220-02` incorporado à main. TypeScript verificado, build concluído e 77 testes automatizados aprovados no Ubuntu. A interface Windows e o uso com contas reais exigem validação própria.
