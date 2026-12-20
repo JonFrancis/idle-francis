@@ -1,6 +1,6 @@
 # Módulos do Idleterino para Twitch e Kick
 
-**Status:** substituída pela remoção da integração Twitch/Kick em dezembro de 2026. Mantida como registro histórico.
+**Status:** aceita em 7 de dezembro de 2026.
 
 ## Contexto
 

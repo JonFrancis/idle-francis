@@ -1,6 +1,6 @@
 # Coordenação do computador ativo pelo serviço Ubuntu
 
-**Status:** substituída pela [ADR 0006](0006-controle-do-computador-por-jogo.md) em 14 de dezembro de 2026.
+**Status:** aceita em 7 de dezembro de 2026.
 
 ## Contexto
 

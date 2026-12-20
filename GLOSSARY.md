@@ -28,18 +28,11 @@ _Evitar_: suporte genérico (quando houver ajuste específico do jogo)
 Um complemento de navegador vinculado a um grupo de jogo e disponível nas sessões das contas desse grupo.
 _Evitar_: extensão global
 
-No Grand Line IdleVerse, a integração mantém grupos e sessões isoladas e, com a economia global ligada, seleciona **Modo Light** quando a sessão perde o foco. A entrada automática em **Jogar** fica ativa para todas as contas e só age quando a sessão já está autenticada.
+No Grand Line IdleVerse, a integração mantém grupos e sessões isoladas e, com a economia global ligada, seleciona **Modo Light** quando a sessão perde o foco. A entrada no jogo após restaurar a sessão é uma automação separada, configurada por conta.
 
 **Automação de jogo**:
 Uma ação dentro de um jogo executada pelo Idle Francis para uma conta de jogo. Cada automação precisa ser estudada para o jogo correspondente e define as contas, o gatilho e o controle próprios; uma integração não implica autorização para executar ações.
 _Evitar_: modo econômico (quando se trata de uma ação no jogo), integração (quando se trata de automação)
-
-**Critério compartilhado de Hunt por conta**:
-A preferência de uma conta PokéIdle, compartilhada entre Windows e Ubuntu, que define se ela fica manual ou troca para a Hunt liberada de maior XP, para a de maior XP em Outland ou para a de maior ouro por hora.
-_Evitar_: checkbox de Hunt (ao falar da escolha entre critérios)
-
-**Verificação diária de Hunt**:
-A abertura temporária das sessões dos jogos atribuídos a cada computador às 18h de São Paulo, para permitir que a automação reavalie a Hunt com os dados atualizados do jogo.
 
 ## Execução das sessões
 
@@ -47,21 +40,13 @@ A abertura temporária das sessões dos jogos atribuídos a cada computador às 
 O computador onde uma sessão está rodando: Windows ou Ubuntu.
 _Evitar_: servidor (ao falar do computador Windows)
 
-**Computador do jogo**:
-O computador de execução atribuído a um grupo de jogo. Jogos diferentes podem ficar em computadores diferentes; cada instalação mantém seus próprios grupos, contas, autenticação e armazenamento.
-_Evitar_: computador ativo (ao indicar onde um jogo específico roda)
+**Computador ativo**:
+O computador de execução escolhido para manter as sessões do Idle Francis em execução naquele momento. A escolha vale para a instalação inteira; desativar um computador não significa sair das contas nem remover a configuração local.
+_Evitar_: computador de execução (quando se refere ao host atualmente escolhido)
 
-**Computador padrão**:
-O computador definido pela ação global, usado como padrão para jogos sem uma atribuição individual. A ação global move os jogos correspondentes para esse computador.
-_Evitar_: computador do jogo (quando se refere à configuração global)
-
-**Troca de computador do jogo**:
-Operação confirmada que encerra e confirma as contas daquele jogo na origem antes de o destino abrir as contas locais correspondentes. Se um computador ou a autoridade Ubuntu estiver indisponível, a troca fica pendente e não inicia o jogo no destino.
+**Troca de computador**:
+Operação confirmada que primeiro encerra e confirma as sessões no computador atual e só então permite que o destino abra as contas locais. Se um computador ou a autoridade Ubuntu estiver indisponível, a troca fica pendente e não inicia sessões no destino.
 _Evitar_: transferência de sessão (cookies e autenticação continuam locais)
-
-**Troca global de computador**:
-Operação que transfere os jogos correspondentes um por vez para o mesmo computador, confirmando a parada de cada jogo antes de iniciar suas contas no destino.
-_Evitar_: computador ativo (ao falar de atribuições individuais)
 
 **Configuração local**:
 Os ajustes e grupos de jogo pertencentes a uma instalação do Idle Francis. As configurações do Windows e do Ubuntu são independentes.
@@ -74,10 +59,6 @@ _Evitar_: parada, congelada (quando a sessão continua conectada)
 **Economia global**:
 Ajuste que reduz o trabalho do navegador nas sessões sem foco e aciona os modos de segundo plano confirmados para cada jogo. Ao desligá-la, o app para de aplicar novos modos automaticamente; um modo já selecionado dentro do jogo permanece.
 _Evitar_: pausa geral dos jogos
-
-**Energia do jogo**:
-Controle que encerra as sessões de todas as contas de um jogo no computador atribuído e mantém o jogo desligado até que seja ligado novamente.
-_Evitar_: economia global (as sessões continuam abertas no modo econômico)
 
 **Painel do Ubuntu**:
 A tela remota que mostra e controla as sessões em execução no Ubuntu.

@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Aplicativo pessoal para Windows e Ubuntu que organiza jogos idle em grupos, mantém contas isoladas em execução e oferece um modo econômico para sessões em segundo plano. O MVP inclui jogos e controle remoto do Ubuntu. A integração Twitch/Kick foi removida conforme a issue #37.
+Aplicativo pessoal para Windows e Ubuntu que organiza jogos idle em grupos, mantém contas isoladas em execução e oferece um modo econômico para sessões em segundo plano. O MVP inclui jogos, controle remoto do Ubuntu e integrações de Twitch e Kick conforme a experiência atual do Idleterino aprovada pelo proprietário.
 
 ## MVP: jogos
 
@@ -29,9 +29,9 @@ Aplicativo pessoal para Windows e Ubuntu que organiza jogos idle em grupos, mant
 8. Consultar pelo celular se os jogos do Ubuntu estão rodando, sem depender de uma interface completa de controle.
 9. Deixar o Idle Francis do Windows ativo em segundo plano para preservar as sessões mesmo sem a janela visível.
 
-## Histórico: Twitch e Kick — integração removida
+## MVP: Twitch e Kick — mínimo aceito em 7 de dezembro de 2026
 
-As issues #7 e #8 registram o aceite histórico. A integração foi posteriormente removida conforme a issue #37.
+O proprietário aprovou o mínimo atual de Twitch e Kick para começar a usar o aplicativo, aceitou a experiência atual do Idleterino em suas contas pessoais e o risco de sanções das plataformas. A decisão define o escopo do produto, sem constituir autorização das plataformas. As issues #7 e #8 e [MVP_VALIDATION.md](MVP_VALIDATION.md) registram o aceite e as evidências. Não há observação semanal pendente para fechar o MVP.
 
 ## Configurações
 
@@ -43,26 +43,25 @@ O MVP foi concluído após o reboot completo registrado na #9 em 7 de dezembro d
 
 1. **Prioridade de amanhã — 10 de dezembro — login da Twitch no Ubuntu (#25):** a página de login mostra que o navegador não é compatível. O proprietário confirmou que o problema acontece somente no Ubuntu; reproduzir, diagnosticar, corrigir e validar o login real sem alterar o fluxo do Windows.
 2. **Concluída — extensões por grupo #12:** Configurações gerencia extensões por grupo, e um botão **Rotom Sniper** na barra de contas abre o Cockpit para a sessão PokéIdle em foco. A lista não rola horizontalmente, o seletor individual de modo foi removido e a economia global permanece. O proprietário confirmou o resultado em 8 de dezembro.
-3. **Concluída — modos econômicos #21:** PokéIdle e Grand Line foram atualizados; o proprietário confirmou visualmente o comportamento esperado. No Valor Idle, o modo continua sendo escolhido dentro do próprio jogo.
+3. **Concluída — modos econômicos #21:** PokéIdle e Grand Line foram atualizados; o proprietário confirmou visualmente o comportamento esperado. Valor Idle continua adiado enquanto o jogo estiver offline.
 4. **Interface — #22 e #23:** mostrar o nível da conta PokéIdle e estudar o visual das abas Twitch.
 5. **Exportar/importar — #13:** transferir grupos, URLs e nomes sem transferir autenticação.
 
 **Automações nativas (#19) ficam no backlog, sem prioridade atual.** O Passe diário foi confirmado nas quatro contas, a entrada automática do Grand Line foi confirmada em uso real e o proprietário confirmou em 9 de dezembro que já validou a troca de Hunt e está tudo certo. As demais ideias já registradas permanecem adiadas. Novas ideias serão incluídas quando o proprietário as trouxer.
 
-### Coordenação dos computadores de execução (#20, #38)
+### Coordenação do computador ativo (#20)
 
-- O serviço privado existente no Ubuntu mantém o computador padrão, as atribuições por jogo e a transição pendente. O painel móvel e o cliente Windows usam essa autoridade compartilhada.
-- Cada cartão de jogo no app e no painel mostra Ubuntu ou Windows e permite mover somente aquele jogo. A origem precisa encerrar e confirmar as contas correspondentes antes de o destino iniciar as contas locais; os outros jogos permanecem onde estão.
-- O pareamento entre computadores usa a integração do jogo ou sua URL normalizada, não os IDs locais de grupos ou contas. O destino precisa ter esse jogo cadastrado.
-- Inícios manuais e restauração normal seguem a atribuição do jogo. Uma troca explicitamente solicitada inicia as contas locais no destino mesmo se `restoreGameSessions` estiver desligada.
-- A ação global continua disponível e transfere os jogos correspondentes um por vez. Jogos sem cadastro correspondente no destino impedem a operação global.
-- Se a origem não confirmar a parada ou o destino estiver offline, a troca permanece pendente e não inicia o jogo no destino. Falhas de rede não autorizam tomada de controle automática.
+- O estado compartilhado fica no serviço privado existente do Ubuntu. O painel no celular e o cliente Windows usam o mesmo estado.
+- Toda troca exige confirmação e segue duas etapas: confirmar que o computador atual encerrou as sessões; depois permitir que o destino inicie.
+- Se o computador atual não confirmar a parada, a troca espera. Se o destino estiver offline depois da parada, ele fica selecionado como pendente e nenhuma sessão roda até conectar.
+- A disponibilidade do controle precisa ser recente para o Windows abrir novas sessões. Falhas de rede não autorizam tomada de controle automática.
+- Uma troca confirmada inicia todas as contas cadastradas no destino mesmo quando `restoreGameSessions` está desligada. Essa preferência continua valendo para uma inicialização normal sem troca pendente.
 - As configurações, grupos, logins, cookies e tokens continuam locais em cada computador. O Grand Line usa um cofre local cifrado também no Windows; nenhum token é enviado ao outro computador.
 - No Windows empacotado, iniciar com o login do usuário vem ativado por padrão e pode ser desligado na interface. O início ocorre oculto na bandeja.
 
 ### PokéIdle — automações previstas na #19
 
-- Resgatar o Passe diário grátis automaticamente às 14h00 de Brasília (`America/Sao_Paulo`) em todas as contas PokéIdle, sem botão ou ajuste de ativação; usar a interface normal e não tocar em VIP, compras ou gemas.
+- Resgatar o Passe diário grátis automaticamente às 16h30 de Brasília (`America/Sao_Paulo`) em todas as contas PokéIdle, sem botão ou ajuste de ativação; usar a interface normal e não tocar em VIP, compras ou gemas.
 - **Troca automática da Hunt:** começa ligada por conta PokéIdle e pode ser pausada individualmente por um checkbox compacto, sem rótulo, junto ao botão `/hunt` da Barra Hunt dentro do jogo. Usa o cálculo atual da extensão em modo XP, sem adotar o ranking de ouro ou shiny. Só age em sessões abertas quando a conta tem a Barra Hunt habilitada; espera o botão oficial de saída de combate ficar disponível e usa os controles normais do mapa. Deixa modais abertos pela pessoa intactos. Se a recomendação ou a confirmação da troca falhar, não repete cliques indefinidamente; aguarda uma mudança de estado antes de tentar de novo. Em 9 de dezembro, o proprietário confirmou que já validou a automação e que está tudo certo; não detalhou conta nem passos do teste.
 - Verificar atualizações oficiais no fim de cada dia e mostrar um resumo; horário e local ficam a definir. **A fazer, sem prioridade atual.**
 - Estudar abrir os baús que hoje exigem ação manual. **A fazer, sem prioridade atual.**
@@ -75,7 +74,7 @@ Também estão na #19, como backlog sem prioridade atual: abrir todos os bancos,
 
 ### Valor Idle
 
-Nenhuma automação nova definida; a entrada no jogo após restaurar uma sessão autenticada está coberta pela #18. Na home, o resumo mostra os cinco tipos de baú com quantidade e ícone em uma única faixa, e cada herói da equipe ativa em uma linha com retrato e nível. Usa a mesma tipografia dos outros resumos e não acrescenta outras estatísticas. Se uma imagem do jogo não estiver disponível, a faixa mantém uma abreviação do tipo de baú.
+Nenhuma automação nova definida; a entrada no jogo após restaurar uma sessão autenticada está coberta pela #18.
 
 ### Outros jogos
 
