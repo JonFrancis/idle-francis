@@ -1,23 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { assertAccountCapacity, assertGroupAccountCapacity, getGameIntegration, isPokeIdleMode, type PokeIdleMode } from "./integrations.js";
-import { defaultExtensionIdsForGame, isStoreExtensionForGame } from "./extension-catalog.js";
+import { assertAccountCapacity, assertGroupAccountCapacity, isPokeIdleMode, type PokeIdleMode } from "./integrations.js";
 
 export interface GameAccount {
   id: string;
   name: string;
   backgroundMode?: PokeIdleMode;
-  autoHuntMode?: PokeIdleAutoHuntMode;
-  huntSyncName?: string;
-  autoGrandLineEnter?: boolean;
-}
-
-export const POKEIDLE_AUTO_HUNT_MODES = ["manual", "xp", "outland", "gold"] as const;
-export type PokeIdleAutoHuntMode = (typeof POKEIDLE_AUTO_HUNT_MODES)[number];
-
-export function isPokeIdleAutoHuntMode(value: unknown): value is PokeIdleAutoHuntMode {
-  return POKEIDLE_AUTO_HUNT_MODES.some((mode) => mode === value);
 }
 
 export interface GameGroup {
@@ -25,7 +14,6 @@ export interface GameGroup {
   name: string;
   url: string;
   accounts: GameAccount[];
-  extensionIds?: string[];
 }
 
 export class GameLibrary {
@@ -41,51 +29,7 @@ export class GameLibrary {
       if (!isGameGroups(parsed)) {
         throw new Error("Stored game library has an invalid format");
       }
-      let migrated = false;
-      this.#groups = parsed.map((group) => {
-        const gameId = getGameIntegration(group.url)?.id;
-        const storedIds = Array.isArray(group.extensionIds)
-          ? group.extensionIds
-          : defaultExtensionIdsForGame(gameId);
-        const extensionIds = storedIds.filter((id) => !isStoreExtensionForGame(id, "pokeidle") || gameId === "pokeidle");
-        if (!Array.isArray(group.extensionIds) || extensionIds.length !== storedIds.length) migrated = true;
-        const accounts = group.accounts.map((account) => {
-          const cleanAccount = { ...account } as GameAccount & {
-            autoXpHunt?: boolean;
-            pokeBallsPromotionPurchasedAt?: unknown;
-          };
-          if ("pokeBallsPromotionPurchasedAt" in cleanAccount) {
-            delete cleanAccount.pokeBallsPromotionPurchasedAt;
-            migrated = true;
-          }
-          if (gameId === "pokeidle") {
-            if (!isPokeIdleAutoHuntMode(cleanAccount.autoHuntMode)) {
-              cleanAccount.autoHuntMode = cleanAccount.autoXpHunt === false ? "manual" : "xp";
-              migrated = true;
-            }
-            if ("autoXpHunt" in cleanAccount) {
-              delete cleanAccount.autoXpHunt;
-              migrated = true;
-            }
-          } else {
-            if ("autoHuntMode" in cleanAccount) {
-              delete cleanAccount.autoHuntMode;
-              migrated = true;
-            }
-            if ("autoXpHunt" in cleanAccount) {
-              delete cleanAccount.autoXpHunt;
-              migrated = true;
-            }
-          }
-          if (gameId === "grand-line-idleverse" && cleanAccount.autoGrandLineEnter !== true) {
-            cleanAccount.autoGrandLineEnter = true;
-            migrated = true;
-          }
-          return cleanAccount;
-        });
-        return { ...group, accounts, extensionIds };
-      });
-      if (migrated) await this.#persist(this.#groups);
+      this.#groups = parsed;
     } catch (error) {
       if (isMissingFile(error)) return;
       throw error;
@@ -96,7 +40,6 @@ export class GameLibrary {
     return this.#groups.map((group) => ({
       ...group,
       accounts: group.accounts.map((account) => ({ ...account })),
-      extensionIds: [...(group.extensionIds ?? [])],
     }));
   }
 
@@ -106,7 +49,6 @@ export class GameLibrary {
       name: requireName(name, "Game group name"),
       url: normalizeGameUrl(url),
       accounts: [],
-      extensionIds: defaultExtensionIdsForGame(getGameIntegration(url)?.id),
     };
     return this.#change((draft) => {
       draft.push(group);
@@ -120,18 +62,6 @@ export class GameLibrary {
     return this.#change((draft) => {
       assertGroupAccountCapacity(draft, id, validUrl);
       const group = this.#requireGroup(draft, id);
-      if (getGameIntegration(group.url)?.id === "pokeidle" && getGameIntegration(validUrl)?.id !== "pokeidle") {
-        group.extensionIds = (group.extensionIds ?? []).filter((extensionId) => !isStoreExtensionForGame(extensionId, "pokeidle"));
-        for (const account of group.accounts) delete account.autoHuntMode;
-      }
-      if (getGameIntegration(validUrl)?.id === "pokeidle") {
-        for (const account of group.accounts) account.autoHuntMode ??= "xp";
-      }
-      if (getGameIntegration(validUrl)?.id === "grand-line-idleverse") {
-        for (const account of group.accounts) account.autoGrandLineEnter = true;
-      } else {
-        for (const account of group.accounts) delete account.autoGrandLineEnter;
-      }
       group.name = validName;
       group.url = validUrl;
       return this.#copyGroup(group);
@@ -146,17 +76,10 @@ export class GameLibrary {
   }
 
   async createAccount(groupId: string, name: string): Promise<GameAccount> {
+    const account: GameAccount = { id: randomUUID(), name: requireName(name, "Account name"), backgroundMode: "ultra" };
     return this.#change((draft) => {
       assertAccountCapacity(draft, groupId);
-      const group = this.#requireGroup(draft, groupId);
-      const account: GameAccount = {
-        id: randomUUID(),
-        name: requireName(name, "Account name"),
-        backgroundMode: "ultra",
-        ...(getGameIntegration(group.url)?.id === "pokeidle" ? { autoHuntMode: "xp" as const } : {}),
-        ...(getGameIntegration(group.url)?.id === "grand-line-idleverse" ? { autoGrandLineEnter: true } : {}),
-      };
-      group.accounts.push(account);
+      this.#requireGroup(draft, groupId).accounts.push(account);
       return { ...account };
     });
   }
@@ -170,60 +93,11 @@ export class GameLibrary {
     });
   }
 
-  async setHuntSyncName(groupId: string, accountId: string, name: string): Promise<GameAccount> {
-    const validName = requireName(name, "Nome de sincronização");
-    return this.#change((draft) => {
-      const group = this.#requireGroup(draft, groupId);
-      if (getGameIntegration(group.url)?.id !== "pokeidle") throw new Error("A sincronização é exclusiva do PokéIdle.");
-      const account = this.#requireAccount(draft, groupId, accountId);
-      const key = validName.normalize("NFC").toLocaleLowerCase("pt-BR");
-      const duplicate = draft.filter((item) => getGameIntegration(item.url)?.id === "pokeidle")
-        .flatMap((item) => item.accounts).some((other) => other.id !== accountId
-          && (other.huntSyncName || other.name).trim().normalize("NFC").toLocaleLowerCase("pt-BR") === key);
-      if (duplicate) throw new Error("Outra conta já usa esse nome de sincronização.");
-      account.huntSyncName = validName;
-      return { ...account };
-    });
-  }
-
   async setBackgroundMode(groupId: string, accountId: string, backgroundMode: PokeIdleMode): Promise<GameAccount> {
     return this.#change((draft) => {
       const account = this.#requireAccount(draft, groupId, accountId);
       account.backgroundMode = backgroundMode;
       return { ...account };
-    });
-  }
-
-  async setPokeIdleAutoHuntMode(
-    groupId: string,
-    accountId: string,
-    mode: PokeIdleAutoHuntMode,
-  ): Promise<GameAccount> {
-    if (!isPokeIdleAutoHuntMode(mode)) throw new Error("Invalid PokéIdle automatic Hunt criterion");
-    return this.#change((draft) => {
-      const group = this.#requireGroup(draft, groupId);
-      if (getGameIntegration(group.url)?.id !== "pokeidle") {
-        throw new Error("Automatic Hunt criteria are only available for PokéIdle accounts");
-      }
-      const account = this.#requireAccount(draft, groupId, accountId);
-      account.autoHuntMode = mode;
-      return { ...account };
-    });
-  }
-
-  async setGroupExtensions(groupId: string, extensionIds: readonly string[]): Promise<GameGroup> {
-    if (!Array.isArray(extensionIds) || extensionIds.some((id) => typeof id !== "string" || !id.trim())) {
-      throw new Error("A lista de extensões do grupo é inválida.");
-    }
-    const uniqueIds = [...new Set(extensionIds)];
-    return this.#change((draft) => {
-      const group = this.#requireGroup(draft, groupId);
-      const gameId = getGameIntegration(group.url)?.id;
-      if (uniqueIds.some((id) => isStoreExtensionForGame(id, "pokeidle") && gameId !== "pokeidle")) {
-        throw new Error("Estas extensões só podem ser usadas em um grupo do PokéIdle.");
-      }
-      group.extensionIds = uniqueIds;
-      return this.#copyGroup(group);
     });
   }
 
@@ -248,26 +122,22 @@ export class GameLibrary {
   }
 
   #copyGroup(group: GameGroup): GameGroup {
-    return { ...group, accounts: group.accounts.map((account) => ({ ...account })), extensionIds: [...(group.extensionIds ?? [])] };
+    return { ...group, accounts: group.accounts.map((account) => ({ ...account })) };
   }
 
   #change<T>(mutate: (draft: GameGroup[]) => T): Promise<T> {
     const operation = this.#pending.then(async () => {
       const draft = this.snapshot();
       const result = mutate(draft);
-      await this.#persist(draft);
+      await mkdir(dirname(this.filePath), { recursive: true });
+      const temporaryPath = `${this.filePath}.${randomUUID()}.tmp`;
+      await writeFile(temporaryPath, `${JSON.stringify(draft, null, 2)}\n`, { mode: 0o600 });
+      await rename(temporaryPath, this.filePath);
       this.#groups = draft;
       return result;
     });
     this.#pending = operation.catch(() => {});
     return operation;
-  }
-
-  async #persist(groups: readonly GameGroup[]): Promise<void> {
-    await mkdir(dirname(this.filePath), { recursive: true });
-    const temporaryPath = `${this.filePath}.${randomUUID()}.tmp`;
-    await writeFile(temporaryPath, `${JSON.stringify(groups, null, 2)}\n`, { mode: 0o600 });
-    await rename(temporaryPath, this.filePath);
   }
 }
 
@@ -302,18 +172,13 @@ function isGameGroups(value: unknown): value is GameGroup[] {
     return typeof candidate.id === "string"
       && typeof candidate.name === "string"
       && typeof candidate.url === "string"
-      && (candidate.extensionIds === undefined || (Array.isArray(candidate.extensionIds) && candidate.extensionIds.every((id) => typeof id === "string")))
       && Array.isArray(candidate.accounts)
       && candidate.accounts.every((account) => {
         if (typeof account !== "object" || account === null) return false;
         const item = account as Record<string, unknown>;
         return typeof item.id === "string"
           && typeof item.name === "string"
-          && (item.backgroundMode === undefined || isPokeIdleMode(item.backgroundMode))
-          && (item.autoHuntMode === undefined || isPokeIdleAutoHuntMode(item.autoHuntMode))
-          && (item.huntSyncName === undefined || typeof item.huntSyncName === "string" && item.huntSyncName.trim().length > 0 && item.huntSyncName.length <= 80)
-          && (item.autoXpHunt === undefined || typeof item.autoXpHunt === "boolean")
-          && (item.autoGrandLineEnter === undefined || typeof item.autoGrandLineEnter === "boolean");
+          && (item.backgroundMode === undefined || isPokeIdleMode(item.backgroundMode));
       });
   });
 }
