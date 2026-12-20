@@ -4,7 +4,6 @@ export interface PokeIdleRareDrop {
   field: string;
   name: string;
   count: number;
-  icon: string | null;
 }
 
 export interface PokeIdleBestPokemon {
@@ -51,21 +50,7 @@ export function sanitizePokeIdleSummary(value: unknown): PokeIdleSummaryPayload 
       const drop = entry as Record<string, unknown>;
       const count = integer(drop.count);
       if (!count || typeof drop.name !== "string" || typeof drop.field !== "string") return [];
-      let icon: string | null = null;
-      if (typeof drop.icon === "string") {
-        if (drop.icon.length <= 8_000 && /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(drop.icon)) {
-          icon = drop.icon;
-        } else if (drop.icon.length <= 2_048) {
-          try {
-            const iconUrl = new URL(drop.icon);
-            const host = iconUrl.hostname.toLowerCase();
-            if (iconUrl.protocol === "https:"
-              && (host === "pokeidle.io" || host.endsWith(".pokeidle.io"))
-              && iconUrl.pathname.startsWith("/assets/")) icon = iconUrl.href;
-          } catch { /* O ícone permanece opcional se a origem não for válida. */ }
-        }
-      }
-      return [{ field: drop.field.slice(0, 40), name: drop.name.slice(0, 80), count, icon }];
+      return [{ field: drop.field.slice(0, 40), name: drop.name.slice(0, 80), count }];
     })
     : [];
   let bestPokemon: PokeIdleBestPokemon | null = null;
@@ -118,7 +103,7 @@ export function pokeIdleSummaryScript(): string {
     const state = {
       busy: false, noteCatalog: null, noteByCapture: new Map(), lastPayload: "",
       welcome: null, unsubscribeWelcome: null, gameCatalog: null, gameCatalogPromise: null, gameCatalogAttempted: false,
-      sprites: new Map(), spriteRequests: new Set(), dropIcons: new Map(),
+      sprites: new Map(), spriteRequests: new Set(),
     };
     window[key] = state;
 
@@ -339,26 +324,6 @@ export function pokeIdleSummaryScript(): string {
         void publish();
       });
     };
-    const rememberRareDropIcon = (field, source) => {
-      if (!source || state.dropIcons.has(field)) return;
-      try {
-        const iconUrl = new URL(source, location.origin);
-        const host = iconUrl.hostname.toLowerCase();
-        if (iconUrl.protocol === "https:"
-          && (host === "pokeidle.io" || host.endsWith(".pokeidle.io"))
-          && iconUrl.pathname.startsWith("/assets/")) state.dropIcons.set(field, iconUrl.href);
-      } catch { /* O ícone permanece opcional se a origem não for válida. */ }
-    };
-    const rareDropIconSource = (slot) => {
-      if (!slot) return "";
-      const image = slot.querySelector(".eco-slot-ico img, [data-eco-item] img, img");
-      if (image?.currentSrc || image?.src) return image.currentSrc || image.src;
-      for (const element of [slot, ...slot.querySelectorAll("*")]) {
-        const match = getComputedStyle(element).backgroundImage.match(/url\(["']?(.*?)["']?\)/i);
-        if (match?.[1]) return match[1];
-      }
-      return "";
-    };
 
     const publish = async () => {
       if (state.busy || window[key] !== state) return;
@@ -423,9 +388,8 @@ export function pokeIdleSummaryScript(): string {
             ?? document.querySelector('#eco-achados [data-campo="' + field + '"] b')?.textContent);
           if (amount < 1) return [];
           const slot = document.querySelector('#eco-achados [data-campo="' + field + '"]');
-          rememberRareDropIcon(field, rareDropIconSource(slot));
           const localizedName = slot?.getAttribute("title") || slot?.querySelector("small")?.textContent?.trim();
-          return [{ field, name: localizedName || fallbackName, count: amount, icon: state.dropIcons.get(field) ?? null }];
+          return [{ field, name: localizedName || fallbackName, count: amount }];
         });
         const bestPokemon = await chooseBestCapture(history, sessionStartedAt);
         const payload = {
