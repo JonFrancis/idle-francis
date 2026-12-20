@@ -13,10 +13,6 @@ if (accountId && /^[A-Za-z0-9_-]{1,128}$/.test(accountId)) {
           if (!summary || typeof summary !== "object" || Array.isArray(summary)) return;
           ipcRenderer.send("valoridle:summary", accountId, summary);
         },
-        reportStatus: (status: unknown) => {
-          if (status !== null && status !== "login-required") return;
-          ipcRenderer.send("valoridle:status", accountId, status);
-        },
       }));
     }
   } catch {
