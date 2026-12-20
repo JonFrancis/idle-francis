@@ -1,7 +1,7 @@
 {
   "name": "idle-francis",
   "productName": "Idle Francis",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Aplicativo pessoal de jogos idle para Windows e Ubuntu",
   "main": "dist/main/main.js",
@@ -12,11 +12,7 @@
     "test": "tsx --test",
     "test:game-load": "npm run build && electron scripts/check-game-load.cjs && electron scripts/check-game-load.cjs --cancel && electron scripts/check-game-load.cjs --network",
     "test:game-shutdown": "npm run build && electron scripts/check-game-shutdown.cjs && electron scripts/check-game-shutdown.cjs --during-load && electron scripts/check-game-shutdown.cjs --force-destroy",
-    "test:window-background": "npm run build && node scripts/run-window-background-check.mjs",
-    "test:pokeidle-focus": "npm run build && node scripts/check-pokeidle-focus.cjs",
-    "test:pokeidle-background": "npm run build && node scripts/check-pokeidle-background.cjs",
     "test:ubuntu-startup": "npm run build && xvfb-run -a node scripts/check-startup.cjs",
-    "test:account-storage": "npm run build && node scripts/check-account-storage.cjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
@@ -25,8 +21,5 @@
     "electron": "45.6.0",
     "tsx": "4.23.15",
     "typescript": "7.0.2"
-  },
-  "dependencies": {
-    "@electron-internal/extract-zip": "^1.0.11"
   }
 }

@@ -1,0 +1,292 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const electron_1 = require("electron");
+const node_child_process_1 = require("node:child_process");
+const promises_1 = require("node:fs/promises");
+const node_path_1 = require("node:path");
+const node_util_1 = require("node:util");
+const host_kind_js_1 = require("./host-kind.js");
+const game_view_factory_js_1 = require("./games/game-view-factory.js");
+const game_library_js_1 = require("./games/game-library.js");
+const game_session_manager_js_1 = require("./games/game-session-manager.js");
+const integrations_js_1 = require("./games/integrations.js");
+const app_preferences_js_1 = require("./runtime/app-preferences.js");
+const runtime_coordinator_js_1 = require("./runtime/runtime-coordinator.js");
+const startup_manager_js_1 = require("./runtime/startup-manager.js");
+const restore_game_sessions_js_1 = require("./runtime/restore-game-sessions.js");
+const ubuntu_panel_js_1 = require("./remote/ubuntu-panel.js");
+const host = (0, host_kind_js_1.identifyHost)();
+let runtime;
+let library;
+let gameSessions;
+let preferences;
+let mainWindow;
+let reportedGameBounds;
+let ubuntuPanel;
+const backgroundLaunch = process.env.IDLE_FRANCIS_BACKGROUND === "1";
+const execFileAsync = (0, node_util_1.promisify)(node_child_process_1.execFile);
+electron_1.app.setName("Idle Francis");
+if (process.env.IDLE_FRANCIS_DATA_DIR)
+    electron_1.app.setPath("userData", (0, node_path_1.resolve)(process.env.IDLE_FRANCIS_DATA_DIR));
+const ownsSingleInstance = electron_1.app.requestSingleInstanceLock();
+if (!ownsSingleInstance)
+    electron_1.app.quit();
+function definitionFor(groupName, accountName, accountId) {
+    return { id: accountId, kind: "game", label: `${groupName} · ${accountName}` };
+}
+function findGameAccount(accountId) {
+    for (const group of library.snapshot()) {
+        const account = group.accounts.find((candidate) => candidate.id === accountId);
+        if (account)
+            return { group, account };
+    }
+    throw new Error(`Game account ${accountId} not found`);
+}
+const GAME_VIEW_X = 286;
+const GAME_VIEW_Y = 381;
+function gameViewBounds(window) {
+    const [width = 1040, height = 720] = window.getContentSize();
+    if (reportedGameBounds) {
+        const x = Math.min(reportedGameBounds.x, width - 1);
+        const y = Math.min(reportedGameBounds.y, height - 1);
+        return { x, y, width: Math.min(reportedGameBounds.width, width - x), height: Math.min(reportedGameBounds.height, height - y) };
+    }
+    return {
+        x: GAME_VIEW_X,
+        y: GAME_VIEW_Y,
+        width: Math.max(100, width - GAME_VIEW_X - 42),
+        height: Math.max(100, height - GAME_VIEW_Y - 4),
+    };
+}
+function createWindow() {
+    const window = new electron_1.BrowserWindow({
+        width: 1040,
+        height: 720,
+        minWidth: 760,
+        minHeight: 560,
+        autoHideMenuBar: true,
+        show: !backgroundLaunch,
+        backgroundColor: "#101319",
+        webPreferences: {
+            preload: (0, node_path_1.join)(__dirname, "preload.js"),
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true,
+        },
+    });
+    window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    window.webContents.on("will-navigate", (event, url) => {
+        if (!url.startsWith("file://")) {
+            event.preventDefault();
+        }
+    });
+    window.on("resize", () => gameSessions?.updateBounds(gameViewBounds(window)));
+    return window;
+}
+electron_1.ipcMain.handle("runtime:snapshot", () => ({
+    ...runtime.snapshot(),
+    hostLabel: (0, host_kind_js_1.hostLabel)(host),
+    runtimeStatus: "ready",
+}));
+electron_1.ipcMain.handle("library:snapshot", () => ({
+    groups: library.snapshot().map((group) => ({ ...group, integration: (0, integrations_js_1.getGameIntegration)(group.url) ?? null })),
+    sessions: runtime.snapshot().sessions.map((session) => ({ ...session, accountId: session.id })),
+    globalEconomy: gameSessions.globalEconomyEnabled(),
+    selectedAccountId: gameSessions.selectedAccountId(),
+}));
+electron_1.ipcMain.handle("preferences:snapshot", () => preferences.snapshot());
+electron_1.ipcMain.handle("integration:for-url", (_event, url) => (0, integrations_js_1.getGameIntegration)(url) ?? null);
+electron_1.ipcMain.handle("preferences:update", async (_event, changes) => {
+    if (!changes || typeof changes !== "object"
+        || Object.keys(changes).some((key) => !["launchAtSystemStartup", "restoreGameSessions"].includes(key))
+        || Object.values(changes).some((value) => typeof value !== "boolean")) {
+        throw new Error("Invalid startup preferences.");
+    }
+    if (changes.launchAtSystemStartup !== undefined) {
+        await setLaunchAtSystemStartup(changes.launchAtSystemStartup);
+    }
+    return preferences.update(changes);
+});
+electron_1.ipcMain.handle("group:select", (_event, id) => {
+    gameSessions.selectGroup(id);
+    return gameSessions.selectedAccountId();
+});
+electron_1.ipcMain.handle("game-view:layout", (_event, bounds, occluded) => {
+    if (!mainWindow || !bounds || ![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite)
+        || bounds.x < 0 || bounds.y < 0 || bounds.width < 1 || bounds.height < 1 || typeof occluded !== "boolean")
+        return;
+    reportedGameBounds = { x: Math.round(bounds.x), y: Math.round(bounds.y), width: Math.round(bounds.width), height: Math.round(bounds.height) };
+    gameSessions.updateBounds(gameViewBounds(mainWindow));
+    gameSessions.setOccluded(occluded);
+});
+electron_1.ipcMain.handle("economy:set", async (_event, enabled) => {
+    if (typeof enabled !== "boolean")
+        throw new Error("Invalid economy preference.");
+    await preferences.update({ globalEconomy: enabled });
+    gameSessions.setGlobalEconomy(enabled);
+});
+electron_1.ipcMain.handle("group:create", async (_event, name, url) => library.createGroup(name, url));
+electron_1.ipcMain.handle("group:update", async (_event, id, name, url) => {
+    const current = library.snapshot().find((group) => group.id === id);
+    if (current && current.url !== new URL(url).toString()
+        && current.accounts.some((account) => gameSessions.status(account.id) === "running")) {
+        throw new Error("Feche as sessões deste grupo antes de mudar o endereço do jogo.");
+    }
+    const group = await library.updateGroup(id, name, url);
+    for (const account of group.accounts) {
+        runtime.updateSession(definitionFor(group.name, account.name, account.id));
+    }
+    return group;
+});
+electron_1.ipcMain.handle("group:delete", async (_event, id) => {
+    const group = library.snapshot().find((item) => item.id === id);
+    if (!group)
+        throw new Error(`Game group ${id} not found`);
+    for (const account of group.accounts) {
+        await runtime.stopSession(account.id);
+        runtime.unregisterSession(account.id);
+    }
+    await library.deleteGroup(id);
+});
+electron_1.ipcMain.handle("account:create", async (_event, groupId, name) => {
+    const account = await library.createAccount(groupId, name);
+    const group = library.snapshot().find((item) => item.id === groupId);
+    if (!group)
+        throw new Error(`Game group ${groupId} not found`);
+    runtime.registerSession(definitionFor(group.name, account.name, account.id));
+    return account;
+});
+electron_1.ipcMain.handle("account:rename", async (_event, groupId, accountId, name) => {
+    const account = await library.renameAccount(groupId, accountId, name);
+    const group = library.snapshot().find((item) => item.id === groupId);
+    if (!group)
+        throw new Error(`Game group ${groupId} not found`);
+    runtime.updateSession(definitionFor(group.name, account.name, account.id));
+    return account;
+});
+electron_1.ipcMain.handle("account:set-background-mode", async (_event, groupId, accountId, mode) => {
+    const { group, account } = findGameAccount(accountId);
+    if (group.id !== groupId || !(0, integrations_js_1.getGameIntegration)(group.url)?.supportsBackgroundModes || !(0, integrations_js_1.isPokeIdleMode)(mode)) {
+        throw new Error("This game does not support that background mode.");
+    }
+    const updated = await library.setBackgroundMode(groupId, accountId, mode);
+    gameSessions.setBackgroundMode(accountId, mode);
+    return updated;
+});
+electron_1.ipcMain.handle("account:delete", async (_event, groupId, accountId) => {
+    await runtime.stopSession(accountId);
+    runtime.unregisterSession(accountId);
+    await library.deleteAccount(groupId, accountId);
+});
+electron_1.ipcMain.handle("account:start", (_event, groupId, accountId) => {
+    const { group, account } = findGameAccount(accountId);
+    if (group.id !== groupId)
+        throw new Error("Account does not belong to this game group.");
+    if (gameSessions.status(accountId) === "running")
+        gameSessions.start(group.id, account, group.url);
+    return runtime.startSession(accountId);
+});
+async function setLaunchAtSystemStartup(enabled) {
+    if (host === "windows") {
+        electron_1.app.setLoginItemSettings({
+            openAtLogin: enabled,
+            path: process.execPath,
+            args: electron_1.app.isPackaged ? [] : [`"${electron_1.app.getAppPath()}"`],
+        });
+        return;
+    }
+    const xvfbRun = "/usr/bin/xvfb-run";
+    if (enabled)
+        await (0, promises_1.access)(xvfbRun).catch(() => {
+            throw new Error("Ubuntu Server precisa do pacote xvfb para iniciar as sessões sem uma tela conectada.");
+        });
+    if (enabled) {
+        const { stdout } = await execFileAsync("loginctl", ["show-user", String(process.getuid?.()), "--property=Linger", "--value"]);
+        if (stdout.trim() !== "yes") {
+            throw new Error("O Ubuntu precisa manter o serviço do usuário ativo após o boot. Prepare o servidor conforme docs/UBUNTU.md antes de ativar esta opção.");
+        }
+    }
+    const unitDirectory = (0, node_path_1.join)(electron_1.app.getPath("home"), ".config", "systemd", "user");
+    const unitPath = (0, node_path_1.join)(unitDirectory, "idle-francis.service");
+    await (0, promises_1.mkdir)(unitDirectory, { recursive: true });
+    await (0, promises_1.writeFile)(unitPath, (0, startup_manager_js_1.buildUbuntuUserService)(process.execPath, electron_1.app.getAppPath(), electron_1.app.isPackaged, process.env.IDLE_FRANCIS_SERVICE_LAUNCHER, process.env.IDLE_FRANCIS_SERVICE_ENV), { mode: 0o600 });
+    await execFileAsync("systemctl", ["--user", "daemon-reload"]);
+    await execFileAsync("systemctl", ["--user", enabled ? "enable" : "disable", "idle-francis.service"]);
+}
+if (ownsSingleInstance)
+    electron_1.app.whenReady().then(async () => {
+        const userData = electron_1.app.getPath("userData");
+        await (0, promises_1.mkdir)(userData, { recursive: true });
+        preferences = new app_preferences_js_1.AppPreferencesStore((0, node_path_1.join)(userData, "settings.json"));
+        const appPreferences = await preferences.load();
+        library = new game_library_js_1.GameLibrary((0, node_path_1.join)(userData, "games.json"));
+        await library.load();
+        mainWindow = createWindow();
+        gameSessions = new game_session_manager_js_1.GameSessionManager((0, game_view_factory_js_1.createGameViewFactory)(mainWindow, gameViewBounds), (accountId) => runtime?.markStoppedExternally(accountId));
+        (0, game_view_factory_js_1.bindGameViewLifetime)(mainWindow, gameSessions);
+        gameSessions.setGlobalEconomy(backgroundLaunch || appPreferences.globalEconomy);
+        gameSessions.setBackgrounded(backgroundLaunch);
+        runtime = new runtime_coordinator_js_1.RuntimeCoordinator(host, {
+            async start(session) {
+                const { group, account } = findGameAccount(session.id);
+                gameSessions.start(group.id, account, group.url);
+                try {
+                    await gameSessions.waitUntilLoaded(account.id);
+                }
+                catch (error) {
+                    gameSessions.stop(account.id);
+                    throw error;
+                }
+            },
+            async stop(session) {
+                gameSessions.stop(session.id);
+            },
+        });
+        for (const group of library.snapshot()) {
+            for (const account of group.accounts) {
+                runtime.registerSession(definitionFor(group.name, account.name, account.id));
+            }
+        }
+        await mainWindow.loadFile((0, node_path_1.join)(electron_1.app.getAppPath(), "src", "renderer", "index.html"));
+        if (host === "ubuntu" && process.env.IDLE_FRANCIS_PANEL_ORIGIN) {
+            const assets = new Map();
+            for (const [path, file, contentType] of [["/", "index.html", "text/html; charset=utf-8"], ["/panel.js", "panel.js", "text/javascript; charset=utf-8"], ["/panel.css", "panel.css", "text/css; charset=utf-8"]]) {
+                assets.set(path, { contentType: contentType, body: await (0, promises_1.readFile)((0, node_path_1.join)(electron_1.app.getAppPath(), "src", "panel", file), "utf8") });
+            }
+            ubuntuPanel = await (0, ubuntu_panel_js_1.startUbuntuPanel)({
+                port: Number(process.env.IDLE_FRANCIS_PANEL_PORT ?? "43178"),
+                origin: process.env.IDLE_FRANCIS_PANEL_ORIGIN,
+                ownerLogin: process.env.IDLE_FRANCIS_PANEL_USER ?? "",
+                desktopPort: Number(process.env.IDLE_FRANCIS_DESKTOP_PORT ?? "6089"),
+                assets,
+                snapshot: () => ({ host, groups: library.snapshot(), sessions: runtime.snapshot().sessions, preferences: preferences.snapshot() }),
+                onViewingChanged(viewing) {
+                    if (!mainWindow || mainWindow.isDestroyed())
+                        return;
+                    gameSessions.setBackgrounded(!viewing);
+                    if (viewing) {
+                        mainWindow.setBounds({ x: 0, y: 0, width: 1440, height: 900 });
+                        mainWindow.show();
+                    }
+                    else
+                        mainWindow.hide();
+                },
+            });
+        }
+        await (0, restore_game_sessions_js_1.restoreGameSessions)(appPreferences.restoreGameSessions, library.snapshot(), (id) => runtime.startSession(id));
+        electron_1.app.on("activate", () => {
+            if (electron_1.BrowserWindow.getAllWindows().length === 0) {
+                mainWindow = createWindow();
+            }
+        });
+    });
+electron_1.app.on("before-quit", () => {
+    gameSessions?.dispose();
+    void ubuntuPanel?.close().catch(() => { });
+});
+electron_1.app.on("window-all-closed", () => {
+    if (process.platform !== "darwin") {
+        electron_1.app.quit();
+    }
+});
+//# sourceMappingURL=main.js.map

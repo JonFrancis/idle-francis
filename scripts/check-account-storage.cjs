@@ -74,7 +74,6 @@ async function worker() {
     await reloaded;
     assert.equal(await currentPage.executeJavaScript('sessionStorage.getItem("reload-fixture")'), 'kept',
       'Reloading the same game view lost tab-scoped sessionStorage');
-    console.log('PASS: reloading one game view keeps its tab-scoped sessionStorage');
     manager.setBackgrounded(true);
     assert.equal(owner.contentView.children.length, 0);
     assert.ok(manager.snapshot().every(account => account.status === 'running'));
