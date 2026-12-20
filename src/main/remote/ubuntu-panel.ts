@@ -1,8 +1,6 @@
-import { isPokeIdleAutoHuntMode } from "../games/game-library.js";
-import { isHuntAccountKey, type HuntAccountPreference } from "../games/pokeidle-hunt-sync.js";
 import { createServer, request as proxyRequest, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
-import { isGameControlKey, isHostKind, normalizeGameKeys, validHuntAccounts, type HostControlStatus, type UbuntuHostControlCoordinator } from "../runtime/host-control.js";
+import { isGameControlKey, isHostKind, normalizeGameKeys, type HostControlStatus, type UbuntuHostControlCoordinator } from "../runtime/host-control.js";
 
 export interface UbuntuPanelOptions {
   port: number;
@@ -11,7 +9,7 @@ export interface UbuntuPanelOptions {
   desktopPort: number;
   assets: ReadonlyMap<string, { contentType: string; body: string | Uint8Array }>;
   hostControl: Pick<UbuntuHostControlCoordinator, "snapshot" | "requestSwitch" | "pollWindows" | "acknowledgeStopped" | "acknowledgeStarted">
-    & Partial<Pick<UbuntuHostControlCoordinator, "requestGameSwitch" | "setPokeIdleAutoHuntMode" | "setGamePower" | "acknowledgeGamePower">>;
+    & Partial<Pick<UbuntuHostControlCoordinator, "requestGameSwitch">>;
   snapshot(): unknown;
   onViewingChanged(viewing: boolean): void;
 }
@@ -185,27 +183,7 @@ async function handleHostControlPost(
       let gameKeys: string[];
       try { gameKeys = normalizeGameKeys(values.gameKeys as string[]); }
       catch (error) { sendJson(response, 400, { error: error instanceof Error ? error.message : "Lista de jogos inválida." }); return; }
-      if (values.huntAccounts !== undefined && !validHuntAccounts(values.huntAccounts)) {
-        sendJson(response, 400, { error: "Contas de Hunt inválidas." }); return;
-      }
-      status = await hostControl.pollWindows(gameKeys, values.huntAccounts as HuntAccountPreference[] | undefined);
-    } else if (path === "/api/host-control/hunt") {
-      if (!isHuntAccountKey(values.key) || !isPokeIdleAutoHuntMode(values.mode)) { sendJson(response, 400, { error: "Critério de Hunt inválido." }); return; }
-      if (!hostControl.setPokeIdleAutoHuntMode) { sendJson(response, 503, { error: "Controle de Hunt indisponível." }); return; }
-      status = await hostControl.setPokeIdleAutoHuntMode(values.key, values.mode);
-    } else if (path === "/api/host-control/power" || path === "/api/host-control/power-ack") {
-      if (!isGameControlKey(values.gameKey)) { sendJson(response, 400, { error: "Jogo inválido." }); return; }
-      if (path.endsWith("/power")) {
-        if (typeof values.enabled !== "boolean" || !hostControl.setGamePower) {
-          sendJson(response, 400, { error: "Controle de energia inválido ou indisponível." }); return;
-        }
-        status = await hostControl.setGamePower(values.gameKey, values.enabled);
-      } else {
-        if (values.host !== "windows" || typeof values.id !== "string" || values.id.length > 80 || !hostControl.acknowledgeGamePower) {
-          sendJson(response, 400, { error: "Confirmação inválida." }); return;
-        }
-        status = await hostControl.acknowledgeGamePower("windows", values.gameKey, values.id);
-      }
+      status = await hostControl.pollWindows(gameKeys);
     } else if (path === "/api/host-control/game") {
       if (!isGameControlKey(values.gameKey) || !isHostKind(values.target)) {
         sendJson(response, 400, { error: "Jogo ou computador inválido." }); return;

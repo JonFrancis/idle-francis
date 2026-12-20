@@ -2,30 +2,8 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { HostKind } from "./runtime-coordinator.js";
-import { isPokeIdleAutoHuntMode, type PokeIdleAutoHuntMode } from "../games/game-library.js";
-import { isHuntAccountKey, type HuntAccountPreference } from "../games/pokeidle-hunt-sync.js";
-
-export type HuntModes = Record<string, PokeIdleAutoHuntMode>;
-
-export function validHuntAccounts(value: unknown): value is HuntAccountPreference[] {
-  return Array.isArray(value) && value.length <= 200 && value.every((item) =>
-    typeof item === "object" && item !== null && isHuntAccountKey(item.key) && isPokeIdleAutoHuntMode(item.mode))
-    && new Set(value.map((item) => item.key)).size === value.length;
-}
-
-export function validHuntModes(value: unknown): value is HuntModes {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    && Object.entries(value).every(([key, mode]) => isHuntAccountKey(key) && isPokeIdleAutoHuntMode(mode));
-}
-
-export interface GamePowerCommand {
-  enabled: boolean;
-  id: string;
-  pending: boolean;
-}
 
 export type HostControlPhase = "active" | "stopping" | "starting";
-
 
 export interface HostControlTransition {
   id: string;
@@ -45,7 +23,6 @@ export interface HostControlBatch {
 
 export interface HostControlRecord {
   version: 2;
-  pokeIdleHuntModes?: HuntModes;
   revision: number;
   phase: HostControlPhase;
   /** Default host for games without an individual assignment. */
@@ -56,12 +33,10 @@ export interface HostControlRecord {
   gameHosts: Record<string, HostKind>;
   gameKeys: Record<HostKind, string[]>;
   knownHosts: Record<HostKind, boolean>;
-  gamePower?: Record<string, GamePowerCommand>;
   batch: HostControlBatch | null;
 }
 
 export interface HostControlStatus {
-  pokeIdleHuntModes?: HuntModes;
   connected: boolean;
   activeHost: HostKind | null;
   phase: HostControlPhase | "unknown";
@@ -71,7 +46,6 @@ export interface HostControlStatus {
   gameHosts?: Record<string, HostKind>;
   gameKeys?: Record<HostKind, string[]>;
   allGamesOnHost?: Record<HostKind, boolean>;
-  gamePower?: Record<string, GamePowerCommand>;
 }
 
 export interface HostControlActions {
@@ -102,11 +76,6 @@ export class HostControlFileStore {
         migrated = parsed.lastTransitionHost === undefined;
       }
       else throw new Error("O controle dos computadores está inválido.");
-      // Discard the obsolete global preference while retaining per-account criteria.
-      if ("pokeIdleAutoHuntMode" in this.#record!) {
-        delete (this.#record as HostControlRecord & { pokeIdleAutoHuntMode?: unknown }).pokeIdleAutoHuntMode;
-        migrated = true;
-      }
     } catch (error) {
       if (!isMissingFile(error)) throw error;
       this.#record = {
@@ -145,33 +114,12 @@ export class HostControlFileStore {
 
   canStartSessions(host: HostKind, gameKey?: string): boolean {
     const current = this.snapshot();
-    if (gameKey && current.gamePower?.[gameKey]?.enabled === false) return false;
     if (gameKey === undefined) return current.phase === "active" && current.activeHost === host;
     if (current.phase === "active") return assignedHost(current, gameKey) === host;
     if (current.phase === "starting" && current.transition?.toHost === host) {
       return current.transition.gameKey === undefined || current.transition.gameKey === gameKey;
     }
     return false;
-  }
-
-  registerHuntAccounts(accounts: readonly HuntAccountPreference[]): Promise<HostControlRecord> {
-    if (!validHuntAccounts(accounts)) return Promise.reject(new Error("Contas de Hunt inválidas."));
-    return this.#update((current) => {
-      const modes = { ...current.pokeIdleHuntModes };
-      for (const { key, mode } of accounts) modes[key] ??= mode;
-      if (current.pokeIdleHuntModes && Object.keys(modes).length === Object.keys(current.pokeIdleHuntModes).length) return current;
-      return { ...current, pokeIdleHuntModes: modes, revision: current.revision + 1 };
-    });
-  }
-
-  setPokeIdleAutoHuntMode(key: string, mode: PokeIdleAutoHuntMode): Promise<HostControlRecord> {
-    if (!isHuntAccountKey(key) || !isPokeIdleAutoHuntMode(mode)) return Promise.reject(new Error("Critério de Hunt inválido."));
-    return this.#update((current) => {
-      if (!current.pokeIdleHuntModes?.[key]) throw new Error("Conta de Hunt ainda não sincronizada.");
-      return current.pokeIdleHuntModes[key] === mode ? current : {
-        ...current, pokeIdleHuntModes: { ...current.pokeIdleHuntModes, [key]: mode }, revision: current.revision + 1,
-      };
-    });
   }
 
   reportGameKeys(host: HostKind, gameKeys: readonly string[]): Promise<HostControlRecord> {
@@ -187,36 +135,8 @@ export class HostControlFileStore {
     });
   }
 
-  setGamePower(gameKey: string, enabled: boolean): Promise<HostControlRecord> {
-    if (!isGameControlKey(gameKey) || typeof enabled !== "boolean") return Promise.reject(new Error("Jogo ou estado inválido."));
-    return this.#update((current) => {
-      if (current.phase !== "active") throw new Error("Aguarde a troca de computador.");
-      if (!current.gameKeys.ubuntu.includes(gameKey) && !current.gameKeys.windows.includes(gameKey)) {
-        throw new Error("Este jogo não está cadastrado no controle compartilhado.");
-      }
-      const previous = current.gamePower?.[gameKey];
-      if ((previous?.enabled ?? true) === enabled) return current;
-
-      return { ...current, revision: current.revision + 1,
-        gamePower: { ...current.gamePower, [gameKey]: { enabled, id: randomUUID(), pending: true } } };
-    });
-  }
-
-  acknowledgeGamePower(host: HostKind, gameKey: string, id: string): Promise<HostControlRecord> {
-    return this.#update((current) => {
-      const command = current.gamePower?.[gameKey];
-      if (!command || command.id !== id || assignedHost(current, gameKey) !== host) {
-        throw new Error("A confirmação de energia não corresponde ao jogo.");
-      }
-      if (!command.pending) return current;
-      return { ...current, revision: current.revision + 1,
-        gamePower: { ...current.gamePower, [gameKey]: { ...command, pending: false } } };
-    });
-  }
-
   requestSwitch(target: HostKind): Promise<HostControlRecord> {
     return this.#update((current) => {
-      if (Object.values(current.gamePower ?? {}).some((command) => command.pending)) throw new Error("Aguarde a operação de energia dos jogos.");
       if (current.phase !== "active") {
         const legacyGlobalSwitch = !current.batch
           && current.transition?.gameKey === undefined
@@ -250,7 +170,6 @@ export class HostControlFileStore {
     if (!isGameControlKey(gameKey)) return Promise.reject(new Error("Jogo inválido."));
     return this.#update((current) => {
       if (current.phase !== "active") throw new Error("Aguarde a troca de jogos em andamento.");
-      if (Object.values(current.gamePower ?? {}).some((command) => command.pending)) throw new Error("Aguarde a operação de energia dos jogos.");
       const knownHere = current.gameKeys.ubuntu.includes(gameKey) || current.gameKeys.windows.includes(gameKey);
       if (!knownHere) throw new Error("Este jogo não está cadastrado no controle compartilhado.");
       if (!current.knownHosts[target] || !current.gameKeys[target].includes(gameKey)) {
@@ -347,14 +266,10 @@ export class UbuntuHostControlCoordinator {
     private readonly actions: HostControlActions,
     private readonly now: () => number = Date.now,
     private readonly localGameKeys: () => readonly string[] = () => [],
-    private readonly onHuntModesChanged: (modes: HuntModes) => void = () => {},
-    private readonly localHuntAccounts: () => HuntAccountPreference[] = () => [],
   ) {}
 
   async initialize(restoreOnStartup: boolean): Promise<HostControlStatus> {
     await this.store.load();
-    await this.store.registerHuntAccounts(this.localHuntAccounts());
-    this.onHuntModesChanged(this.store.snapshot().pokeIdleHuntModes ?? {});
     await this.store.reportGameKeys("ubuntu", this.localGameKeys());
     try { await this.#reconcileLocal(restoreOnStartup); } catch { /* Keep the control panel available while failing closed. */ }
     if (!this.#timer) {
@@ -376,7 +291,6 @@ export class UbuntuHostControlCoordinator {
     const keys = new Set([...gameKeys.ubuntu, ...gameKeys.windows]);
     const gameHosts = record ? Object.fromEntries([...keys].map((key) => [key, assignedHost(record, key)])) : {};
     return {
-      pokeIdleHuntModes: structuredClone(record?.pokeIdleHuntModes ?? {}),
       connected: record !== null,
       activeHost: record?.activeHost ?? null,
       phase: record?.phase ?? "unknown",
@@ -387,7 +301,6 @@ export class UbuntuHostControlCoordinator {
       },
       error: this.#lastError,
       gameHosts,
-      gamePower: structuredClone(record?.gamePower ?? {}),
       gameKeys: { ubuntu: [...gameKeys.ubuntu], windows: [...gameKeys.windows] },
       allGamesOnHost: record ? {
         ubuntu: keys.size > 0 ? [...keys].every((key) => assignedHost(record!, key) === "ubuntu") : record.activeHost === "ubuntu",
@@ -406,27 +319,9 @@ export class UbuntuHostControlCoordinator {
     catch { return "ubuntu"; }
   }
 
-  async setPokeIdleAutoHuntMode(key: string, mode: PokeIdleAutoHuntMode): Promise<HostControlStatus> {
-    await this.store.setPokeIdleAutoHuntMode(key, mode);
-    const status = this.snapshot();
-    this.onHuntModesChanged(status.pokeIdleHuntModes ?? {});
-    return status;
-  }
-
   async requestSwitch(target: HostKind): Promise<HostControlStatus> {
     await this.store.requestSwitch(target);
     await this.#reconcileLocal(false);
-    return this.snapshot();
-  }
-
-  async setGamePower(gameKey: string, enabled: boolean): Promise<HostControlStatus> {
-    await this.store.setGamePower(gameKey, enabled);
-    void this.#reconcileLocal(false).catch(() => {});
-    return this.snapshot();
-  }
-
-  async acknowledgeGamePower(host: HostKind, gameKey: string, id: string): Promise<HostControlStatus> {
-    await this.store.acknowledgeGamePower(host, gameKey, id);
     return this.snapshot();
   }
 
@@ -436,12 +331,8 @@ export class UbuntuHostControlCoordinator {
     return this.snapshot();
   }
 
-  async pollWindows(gameKeys?: readonly string[], huntAccounts?: HuntAccountPreference[]): Promise<HostControlStatus> {
+  async pollWindows(gameKeys?: readonly string[]): Promise<HostControlStatus> {
     if (gameKeys) await this.reportWindowsGameKeys(gameKeys);
-    if (huntAccounts) {
-      await this.store.registerHuntAccounts(huntAccounts);
-      this.onHuntModesChanged(this.store.snapshot().pokeIdleHuntModes ?? {});
-    }
     return this.snapshot();
   }
 
@@ -467,8 +358,6 @@ export class UbuntuHostControlCoordinator {
   }
 
   async synchronize(): Promise<HostControlStatus> {
-    await this.store.registerHuntAccounts(this.localHuntAccounts());
-    this.onHuntModesChanged(this.store.snapshot().pokeIdleHuntModes ?? {});
     await this.store.reportGameKeys("ubuntu", this.localGameKeys());
     await this.#reconcileLocal(false);
     return this.snapshot();
@@ -478,13 +367,6 @@ export class UbuntuHostControlCoordinator {
     const operation = this.#localQueue.then(async () => {
       this.#lastError = null;
       let record = this.store.snapshot();
-      if (record.phase === "active") {
-        for (const [key, command] of Object.entries(record.gamePower ?? {})) {
-          if (!command.pending || assignedHost(record, key) !== "ubuntu") continue;
-          await applyGamePower(this.actions, key, command.enabled);
-          record = await this.store.acknowledgeGamePower("ubuntu", key, command.id);
-        }
-      }
       if (record.phase === "stopping" && record.transition?.fromHost === "ubuntu") {
         await this.#stopTransitionGame(record.transition.gameKey);
         record = await this.store.acknowledgeStopped("ubuntu", record.transition.id);
@@ -520,17 +402,8 @@ export class UbuntuHostControlCoordinator {
   }
 }
 
-async function applyGamePower(actions: HostControlActions, key: string, enabled: boolean): Promise<void> {
-  const action = enabled ? actions.startGameGroupSessions : actions.stopGameGroupSessions;
-  if (!action) throw new Error("Controle de energia por jogo indisponível.");
-  await action.call(actions, key);
-}
-
 export interface HostControlTransport {
-  setPokeIdleAutoHuntMode?(key: string, mode: PokeIdleAutoHuntMode): Promise<HostControlStatus>;
-  poll(gameKeys?: readonly string[], huntAccounts?: HuntAccountPreference[]): Promise<HostControlStatus>;
-  setGamePower?(gameKey: string, enabled: boolean): Promise<HostControlStatus>;
-  acknowledgeGamePower?(gameKey: string, id: string): Promise<HostControlStatus>;
+  poll(gameKeys?: readonly string[]): Promise<HostControlStatus>;
   requestSwitch(target: HostKind): Promise<HostControlStatus>;
   requestGameSwitch?(gameKey: string, target: HostKind): Promise<HostControlStatus>;
   acknowledgeStopped(transitionId: string): Promise<HostControlStatus>;
@@ -562,8 +435,6 @@ export class WindowsHostControlAgent {
     private readonly pollIntervalMs = 2_000,
     private readonly now: () => number = Date.now,
     private readonly localGameKeys: () => readonly string[] = () => [],
-    private readonly onHuntModesChanged: (modes: HuntModes) => void = () => {},
-    private readonly localHuntAccounts: () => HuntAccountPreference[] = () => [],
   ) {}
 
   snapshot(): HostControlStatus {
@@ -577,7 +448,6 @@ export class WindowsHostControlAgent {
 
   canStartSessions(gameKey?: string): boolean {
     const status = this.#status;
-    if (gameKey && status.gamePower?.[gameKey]?.enabled === false) return false;
     if (!status.connected || this.now() - this.#lastSuccessfulPollAt >= 3_000) return false;
     if (gameKey === undefined) return status.phase === "active" && status.activeHost === "windows";
     if (status.phase === "active") return (status.gameHosts?.[gameKey] ?? status.activeHost) === "windows";
@@ -604,21 +474,8 @@ export class WindowsHostControlAgent {
     this.#timer = undefined;
   }
 
-  async setPokeIdleAutoHuntMode(key: string, mode: PokeIdleAutoHuntMode): Promise<HostControlStatus> {
-    if (!this.transport.setPokeIdleAutoHuntMode) throw new Error("O controle compartilhado de Hunt está indisponível.");
-    this.#acceptStatus(await this.transport.setPokeIdleAutoHuntMode(key, mode));
-    return this.snapshot();
-  }
-
   async requestSwitch(target: HostKind): Promise<HostControlStatus> {
     this.#acceptStatus(await this.transport.requestSwitch(target));
-    await this.synchronize();
-    return this.snapshot();
-  }
-
-  async setGamePower(gameKey: string, enabled: boolean): Promise<HostControlStatus> {
-    if (!this.transport.setGamePower) throw new Error("Controle de energia por jogo indisponível.");
-    this.#acceptStatus(await this.transport.setGamePower(gameKey, enabled));
     await this.synchronize();
     return this.snapshot();
   }
@@ -639,22 +496,8 @@ export class WindowsHostControlAgent {
 
   async #synchronize(): Promise<void> {
     try {
-      let status = await this.transport.poll(this.localGameKeys(), this.localHuntAccounts());
+      let status = await this.transport.poll(this.localGameKeys());
       this.#acceptStatus(status);
-      if (status.connected && status.phase === "active") {
-        for (const [key, command] of Object.entries(status.gamePower ?? {})) {
-          if (!command.pending || status.gameHosts?.[key] !== "windows") continue;
-          if (!this.transport.acknowledgeGamePower) throw new Error("Confirmação de energia indisponível.");
-          try {
-            await applyGamePower(this.actions, key, command.enabled);
-            status = await this.transport.acknowledgeGamePower(key, command.id);
-            this.#acceptStatus(status);
-          } catch (error) {
-            this.#status.error = error instanceof Error ? error.message : "Falha na operação de energia.";
-            return;
-          }
-        }
-      }
       if (status.connected && status.phase === "stopping" && status.transition?.fromHost === "windows") {
         if (status.transition.gameKey && this.actions.stopGameGroupSessions) {
           await this.actions.stopGameGroupSessions(status.transition.gameKey);
@@ -689,7 +532,6 @@ export class WindowsHostControlAgent {
   }
 
   #acceptStatus(status: HostControlStatus): void {
-    if (status.connected && validHuntModes(status.pokeIdleHuntModes)) this.onHuntModesChanged(status.pokeIdleHuntModes);
     this.#lastSuccessfulPollAt = this.now();
     this.#status = structuredClone(status);
   }
@@ -803,15 +645,6 @@ function migrateRecord(record: Extract<HostControlRecord, { version: 1 }> | {
 function isHostControlRecord(value: unknown): value is HostControlRecord {
   if (typeof value !== "object" || value === null) return false;
   const candidate = value as Record<string, unknown>;
-  if (candidate.gamePower !== undefined) {
-    if (typeof candidate.gamePower !== "object" || candidate.gamePower === null || Array.isArray(candidate.gamePower)) return false;
-    for (const [key, value] of Object.entries(candidate.gamePower)) {
-      if (!isGameControlKey(key) || typeof value !== "object" || value === null) return false;
-      const command = value as Record<string, unknown>;
-      if (typeof command.enabled !== "boolean" || typeof command.pending !== "boolean" || typeof command.id !== "string" || !command.id) return false;
-    }
-  }
-  if (candidate.pokeIdleHuntModes !== undefined && !validHuntModes(candidate.pokeIdleHuntModes)) return false;
   if (candidate.version !== 2 || !Number.isInteger(candidate.revision) || !isHostKind(candidate.activeHost)
     || !["active", "stopping", "starting"].includes(String(candidate.phase))
     || (candidate.lastTransitionId !== null && typeof candidate.lastTransitionId !== "string")

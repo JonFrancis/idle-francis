@@ -149,11 +149,6 @@ function renderGroups(runtime, hostControl) {
       : `<p class="empty-state">Adicione uma conta para este jogo.</p>`;
     const gameKey = group.controlKey || "";
     const executionHost = group.executionHost || hostControl?.gameHosts?.[gameKey] || hostControl?.activeHost || "ubuntu";
-    const power = hostControl?.gamePower?.[gameKey];
-    const powerOn = power?.enabled !== false;
-    const powerDisabled = !hostControl?.connected || !hostControl.gamePower || hostControl.phase !== "active";
-    const powerLabel = powerOn ? "Desligar" : "Ligar";
-    const powerButton = `<button type="button" class="game-power-button" data-game-power="${escapeHtml(gameKey)}" data-enabled="${!powerOn}" aria-label="${powerLabel} ${escapeHtml(group.name)}" title="${powerLabel} ${escapeHtml(group.name)}" aria-pressed="${powerOn}"${powerDisabled ? " disabled" : ""}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v10M6.3 5.8a9 9 0 1 0 11.4 0"/></svg></button>`;
     const hostButtons = ["ubuntu", "windows"].map((target) => {
       const selected = target === executionHost;
       const available = Boolean(gameKey && hostControl?.gameKeys?.ubuntu?.includes(gameKey)
@@ -162,7 +157,7 @@ function renderGroups(runtime, hostControl) {
       return `<button type="button" data-game-host-target="${escapeHtml(gameKey)}" data-target-host="${target}" aria-pressed="${selected}" title="Executar ${escapeHtml(group.name)} no ${hostLabel(target)}"${disabled ? " disabled" : ""}>${hostLabel(target)}</button>`;
     }).join("");
     return `<section class="game-group">
-      <div class="game-heading"><h3>${escapeHtml(group.name)}</h3><div class="game-heading-controls"><span>${running}/${groupAccounts.length} · ${escapeHtml(formatMemory(group.memoryMiB))}</span><div class="game-host-buttons" role="group" aria-label="Computador do jogo ${escapeHtml(group.name)}">${hostButtons}${powerButton}</div></div></div>
+      <div class="game-heading"><h3>${escapeHtml(group.name)}</h3><div class="game-heading-controls"><span>${running}/${groupAccounts.length} · ${escapeHtml(formatMemory(group.memoryMiB))}</span><div class="game-host-buttons" role="group" aria-label="Computador do jogo ${escapeHtml(group.name)}">${hostButtons}</div></div></div>
       <div class="account-list">${accountsMarkup}</div>
     </section>`;
   }).join("");
@@ -265,7 +260,6 @@ async function refresh() {
 
 byId("open-settings").addEventListener("click", () => showSettings(byId("settings-screen").hidden));
 
-
 for (const button of document.querySelectorAll("[data-host-target]")) {
   button.addEventListener("click", async () => {
     const target = button.dataset.hostTarget;
@@ -298,28 +292,6 @@ for (const button of document.querySelectorAll("[data-host-target]")) {
 }
 
 byId("group-list").addEventListener("click", (event) => {
-  const powerButton = event.target instanceof Element ? event.target.closest("[data-game-power]") : null;
-  if (powerButton) {
-    event.preventDefault();
-    event.stopPropagation();
-    void (async () => {
-      try {
-        const response = await fetch("/api/host-control/power", {
-          method: "POST", cache: "no-store", credentials: "same-origin",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ gameKey: powerButton.dataset.gamePower, enabled: powerButton.dataset.enabled === "true" }),
-        });
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.error || "Não foi possível alterar a energia deste jogo.");
-        latestHostControl = payload;
-        byId("error").textContent = "";
-        await refresh();
-      } catch (error) {
-        byId("error").textContent = error instanceof Error ? error.message : String(error);
-      }
-    })();
-    return;
-  }
   const button = event.target instanceof Element ? event.target.closest("[data-game-host-target]") : null;
   if (!button) return;
   event.preventDefault();

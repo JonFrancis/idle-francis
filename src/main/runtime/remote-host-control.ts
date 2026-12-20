@@ -1,7 +1,5 @@
-import { isPokeIdleAutoHuntMode, type PokeIdleAutoHuntMode } from "../games/game-library.js";
-import type { HuntAccountPreference } from "../games/pokeidle-hunt-sync.js";
 import type { HostKind } from "./runtime-coordinator.js";
-import { isGameControlKey, isHostKind, validHuntModes, type HostControlStatus, type HostControlTransport } from "./host-control.js";
+import { isGameControlKey, isHostKind, type HostControlStatus, type HostControlTransport } from "./host-control.js";
 
 export const DEFAULT_HOST_COORDINATOR_ORIGIN = "https://jonfrancisserver.tail74b2f3.ts.net:8443";
 
@@ -20,20 +18,8 @@ export class HttpHostControlClient implements HostControlTransport {
     this.#origin = parsed.origin;
   }
 
-  poll(gameKeys: readonly string[] = [], huntAccounts: HuntAccountPreference[] = []): Promise<HostControlStatus> {
-    return this.#request("/api/host-control/poll", "POST", { host: "windows", gameKeys, huntAccounts });
-  }
-
-  setPokeIdleAutoHuntMode(key: string, mode: PokeIdleAutoHuntMode): Promise<HostControlStatus> {
-    return this.#request("/api/host-control/hunt", "POST", { key, mode });
-  }
-
-  setGamePower(gameKey: string, enabled: boolean): Promise<HostControlStatus> {
-    return this.#request("/api/host-control/power", "POST", { gameKey, enabled });
-  }
-
-  acknowledgeGamePower(gameKey: string, id: string): Promise<HostControlStatus> {
-    return this.#request("/api/host-control/power-ack", "POST", { host: "windows", gameKey, id });
+  poll(gameKeys: readonly string[] = []): Promise<HostControlStatus> {
+    return this.#request("/api/host-control/poll", "POST", { host: "windows", gameKeys });
   }
 
   requestSwitch(target: HostKind): Promise<HostControlStatus> {
@@ -79,15 +65,6 @@ export class HttpHostControlClient implements HostControlTransport {
 function isHostControlStatus(value: unknown): value is HostControlStatus {
   if (typeof value !== "object" || value === null) return false;
   const candidate = value as Record<string, unknown>;
-  if (candidate.pokeIdleHuntModes !== undefined && !validHuntModes(candidate.pokeIdleHuntModes)) return false;
-  if (candidate.gamePower !== undefined) {
-    if (typeof candidate.gamePower !== "object" || candidate.gamePower === null || Array.isArray(candidate.gamePower)) return false;
-    for (const [key, value] of Object.entries(candidate.gamePower)) {
-      if (!isGameControlKey(key) || typeof value !== "object" || value === null) return false;
-      const command = value as Record<string, unknown>;
-      if (typeof command.enabled !== "boolean" || typeof command.pending !== "boolean" || typeof command.id !== "string" || !command.id) return false;
-    }
-  }
   if (typeof candidate.connected !== "boolean"
     || (candidate.activeHost !== null && candidate.activeHost !== "windows" && candidate.activeHost !== "ubuntu")
     || !["active", "stopping", "starting", "unknown"].includes(String(candidate.phase))
@@ -96,14 +73,6 @@ function isHostControlStatus(value: unknown): value is HostControlStatus {
     || !("windows" in candidate.hosts) || typeof candidate.hosts.windows !== "boolean"
     || (candidate.error !== null && typeof candidate.error !== "string")) return false;
 
-  if (candidate.gamePower !== undefined) {
-    if (typeof candidate.gamePower !== "object" || candidate.gamePower === null || Array.isArray(candidate.gamePower)) return false;
-    for (const [key, value] of Object.entries(candidate.gamePower)) {
-      if (!isGameControlKey(key) || typeof value !== "object" || value === null) return false;
-      const command = value as Record<string, unknown>;
-      if (typeof command.enabled !== "boolean" || typeof command.pending !== "boolean" || typeof command.id !== "string" || !command.id) return false;
-    }
-  }
   if (candidate.gameHosts !== undefined) {
     if (typeof candidate.gameHosts !== "object" || candidate.gameHosts === null
       || !Object.entries(candidate.gameHosts).every(([key, host]) => isGameControlKey(key) && isHostKind(host))) return false;
@@ -123,15 +92,6 @@ function isHostControlStatus(value: unknown): value is HostControlStatus {
     || (transition.toHost !== "windows" && transition.toHost !== "ubuntu")
     || transition.fromHost === transition.toHost) return false;
   if (transition.gameKey !== undefined && !isGameControlKey(transition.gameKey)) return false;
-  if (transition.gameKey !== undefined) {
-    const gameHosts = candidate.gameHosts as Record<string, unknown> | undefined;
-    const gameKeys = candidate.gameKeys as Record<string, unknown> | undefined;
-    const expectedGameHost = candidate.phase === "stopping" ? transition.fromHost : transition.toHost;
-    return candidate.activeHost !== null
-      && gameHosts?.[transition.gameKey] === expectedGameHost
-      && Array.isArray(gameKeys?.ubuntu) && gameKeys.ubuntu.includes(transition.gameKey)
-      && Array.isArray(gameKeys?.windows) && gameKeys.windows.includes(transition.gameKey);
-  }
   return candidate.phase === "stopping"
     ? candidate.activeHost === transition.fromHost
     : candidate.activeHost === transition.toHost;
