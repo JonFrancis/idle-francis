@@ -1,6 +1,6 @@
 export type HostKind = "windows" | "ubuntu";
 
-export type SessionKind = "game";
+export type SessionKind = "game" | "channel";
 
 export type SessionStatus = "stopped" | "starting" | "running" | "stopping" | "failed";
 
