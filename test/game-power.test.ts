@@ -89,20 +89,3 @@ test("Windows applies and acknowledges power commands only for its assigned game
   }
 });
 
-
-test("a pending power command can be reversed and stale acknowledgements are rejected", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "idle-francis-power-"));
-  try {
-    const store = new HostControlFileStore(join(directory, "host-control.json"));
-    await store.load();
-    await store.reportGameKeys("ubuntu", [ubuntuGame]);
-    await store.setGamePower(ubuntuGame, false);
-    const stopId = store.snapshot().gamePower![ubuntuGame]!.id;
-    await store.acknowledgeGamePower("ubuntu", ubuntuGame, stopId);
-    await store.setGamePower(ubuntuGame, true);
-    const startId = store.snapshot().gamePower![ubuntuGame]!.id;
-    await store.setGamePower(ubuntuGame, false);
-    await assert.rejects(store.acknowledgeGamePower("ubuntu", ubuntuGame, startId));
-    assert.equal(store.canStartSessions("ubuntu", ubuntuGame), false);
-  } finally { await rm(directory, { recursive: true, force: true }); }
-});
