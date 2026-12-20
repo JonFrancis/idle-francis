@@ -1,15 +1,12 @@
 import { randomUUID, createHash } from "node:crypto";
-import { execFile } from "node:child_process";
 import { copyFile, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
-import { promisify } from "node:util";
 import type { GameGroup } from "./game-library.js";
 import { POKEIDLE_EXTENSIONS, type StoreGameExtension } from "./extension-catalog.js";
 
 const MAX_EXTENSION_BYTES = 24 * 1024 * 1024;
 const MAX_EXTENSION_FILES = 1500;
 const LOCAL_EXTENSION_ID = /^local-[0-9a-f-]{36}$/;
-const execFileAsync = promisify(execFile);
 const SUPPORTED_PERMISSIONS = new Set(["storage", "scripting", "tabs", "webRequest"]);
 const SUPPORTED_PARTIAL_PERMISSIONS = new Set(["tabs"]);
 
@@ -336,15 +333,8 @@ export class GameExtensionManager {
     const zipPath = join(dirname(outputDirectory), `extension-${randomUUID()}.zip`);
     await writeFile(zipPath, zip, { mode: 0o600 });
     try {
-      if (process.platform === "linux") {
-        await execFileAsync("/usr/bin/unzip", ["-oq", zipPath, "-d", outputDirectory], {
-          timeout: 30_000,
-          maxBuffer: 1024 * 1024,
-        });
-      } else {
-        const { default: extractZip } = await import("@electron-internal/extract-zip");
-        await extractZip(zipPath, { dir: outputDirectory });
-      }
+      const { default: extractZip } = await import("@electron-internal/extract-zip");
+      await extractZip(zipPath, { dir: outputDirectory });
     } catch (error) {
       throw new Error(`Não foi possível extrair a extensão: ${errorMessage(error)}`);
     } finally {
