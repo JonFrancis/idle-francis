@@ -442,6 +442,7 @@ function createWindow(): BrowserWindow {
   return window;
 }
 
+ipcMain.handle("app:version", () => app.getVersion());
 ipcMain.handle("runtime:snapshot", () => ({
   ...runtime.snapshot(),
   hostLabel: hostLabel(host),

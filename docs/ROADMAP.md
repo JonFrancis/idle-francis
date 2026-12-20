@@ -148,3 +148,7 @@ O proprietário aprovou mostrar o estado da Hunt e seu tempo parado, nível do t
 ### #32 — Resumo por conta do Grand Line
 
 O proprietário aprovou mostrar somente o nível da conta e se ela está caçando. O estado vem do HUD interno do jogo; XP, dinheiro, abates e o simples fato de a página estar aberta não entram no resumo. A implementação está implantada no Ubuntu, com 56 testes, typecheck, cenários de carga/encerramento e verificação HTTPS/WebSocket/VNC aprovados. O serviço voltou com 6/6 sessões. Falta a confirmação visual do proprietário na home Ubuntu. Evidências em [MVP_VALIDATION.md](MVP_VALIDATION.md).
+
+## Versionamento
+
+A versão de referência é 1.0.0. Atualizações de manutenção incrementam o último número (1.0.1, 1.0.2 e assim por diante). A versão 2.0.0 fica reservada para uma nova versão principal. O cabeçalho consulta a versão do aplicativo Electron.

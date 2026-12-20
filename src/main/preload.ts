@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 
 contextBridge.exposeInMainWorld("idleFrancis", {
+  getAppVersion: () => ipcRenderer.invoke("app:version"),
   getRuntimeSnapshot: () => ipcRenderer.invoke("runtime:snapshot"),
   getHostControlSnapshot: () => ipcRenderer.invoke("host-control:snapshot"),
   setHuntSyncName: (groupId: string, accountId: string, name: string) =>

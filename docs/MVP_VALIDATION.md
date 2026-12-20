@@ -784,3 +784,7 @@ O estado persistido foi restaurado ao snapshot da primeira rodada, anterior à s
 **Estado real observado:** a coordenação terminou em `active`, sem transição pendente, computador padrão Ubuntu, Grand Line atribuído ao Windows e os demais jogos no Ubuntu. Os dois computadores registraram três jogos correspondentes. Esse estado comprova a transferência técnica, mas não autenticação nem progresso do Grand Line.
 
 **Falta e próximo passo:** conferir a conta e o progresso do Grand Line no Windows. A issue #38 permanece aberta até essa revisão de uso real.
+
+## Versão 1.0.0 e cabeçalho dinâmico
+
+Na base atual da main, os 80 testes, o typecheck e o build passaram no Windows. A versão 1.0.0 foi validada visualmente no aplicativo Windows e a release do Ubuntu ficou ativa com health ready. Os testes da implantação anterior usaram a base local de 77 testes.
