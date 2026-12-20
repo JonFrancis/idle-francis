@@ -34,7 +34,7 @@
                 <div class="truncate">
                   <div class="flex items-center gap-2">
                     <span class="font-pixel text-base sm:text-lg text-[#F6EEF5] tracking-wider">IDLE FRANCIS</span>
-                    <span class="hidden sm:inline-block font-pixel text-[10px] px-1.5 py-0.5 rounded bg-[#3A1935] text-[#F0C05A] border border-[#6D214F]" id="app-version"></span>
+                    <span class="hidden sm:inline-block font-pixel text-[10px] px-1.5 py-0.5 rounded bg-[#3A1935] text-[#F0C05A] border border-[#6D214F]">v1.6</span>
                   </div>
                   <p class="text-[11px] text-[#B69DB3] truncate">Gerenciador de Instâncias &amp; Modo Eco</p>
                 </div>
@@ -209,10 +209,6 @@
       <form id="account-form" method="dialog">
         <p class="eyebrow">SESSÃO ISOLADA</p><h2 id="account-dialog-title">Adicionar conta</h2>
         <label>Nome para identificar<input name="name" required maxlength="80" placeholder="Conta principal" /></label>
-          <label id="hunt-sync-name-field" hidden>Nome de sincronização da Hunt
-            <input name="huntSyncName" maxlength="80" />
-            <small>Use o mesmo nome nos dois computadores para esta conta.</small>
-          </label>
         <p id="account-rule-note" class="creation-note" hidden></p>
         <p class="form-error" id="account-error" role="alert"></p>
         <div class="dialog-actions"><button class="secondary-button" type="button" data-close-dialog="account-dialog">Cancelar</button><button class="primary-button" id="save-account" value="default">Adicionar conta</button></div>
