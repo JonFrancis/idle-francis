@@ -45,6 +45,7 @@ export interface HostControlBatch {
 
 export interface HostControlRecord {
   version: 2;
+  pokeIdleAutoHuntMode?: PokeIdleAutoHuntMode;
   pokeIdleHuntModes?: HuntModes;
   revision: number;
   phase: HostControlPhase;
@@ -102,11 +103,6 @@ export class HostControlFileStore {
         migrated = parsed.lastTransitionHost === undefined;
       }
       else throw new Error("O controle dos computadores está inválido.");
-      // Discard the obsolete global preference while retaining per-account criteria.
-      if ("pokeIdleAutoHuntMode" in this.#record!) {
-        delete (this.#record as HostControlRecord & { pokeIdleAutoHuntMode?: unknown }).pokeIdleAutoHuntMode;
-        migrated = true;
-      }
     } catch (error) {
       if (!isMissingFile(error)) throw error;
       this.#record = {
@@ -811,6 +807,7 @@ function isHostControlRecord(value: unknown): value is HostControlRecord {
       if (typeof command.enabled !== "boolean" || typeof command.pending !== "boolean" || typeof command.id !== "string" || !command.id) return false;
     }
   }
+  if (candidate.pokeIdleAutoHuntMode !== undefined && !isPokeIdleAutoHuntMode(candidate.pokeIdleAutoHuntMode)) return false;
   if (candidate.pokeIdleHuntModes !== undefined && !validHuntModes(candidate.pokeIdleHuntModes)) return false;
   if (candidate.version !== 2 || !Number.isInteger(candidate.revision) || !isHostKind(candidate.activeHost)
     || !["active", "stopping", "starting"].includes(String(candidate.phase))

@@ -134,8 +134,8 @@ function renderGroups(runtime, hostControl) {
   const localHost = runtime?.host ? hostLabel(runtime.host) : null;
   const activeHost = hostControl?.activeHost ? hostLabel(hostControl.activeHost) : null;
   byId("active-computer").textContent = activeHost && localHost && activeHost !== localHost
-    ? `Ativo: ${activeHost} · lista local: ${localHost}`
-    : activeHost ? `Computador ativo · ${activeHost}` : localHost ? `Instalação · ${localHost}` : "";
+    ? `Padrão: ${activeHost} · painel: ${localHost}`
+    : activeHost ? `Computador padrão · ${activeHost}` : localHost ? `Instalação · ${localHost}` : "";
 
   if (!groups.length) {
     byId("group-list").innerHTML = `<p class="empty-state">Nenhum jogo cadastrado nesta instalação.</p>`;
@@ -175,17 +175,23 @@ function renderHostControl(control) {
     summary.textContent = "Sem conexão com o estado compartilhado.";
     note.textContent = control?.error || "Nenhum computador pode iniciar contas sem confirmar o estado.";
   } else if (control.phase === "stopping" && control.transition) {
-    summary.textContent = control.transition.gameKey
+    summary.textContent = control.transition.gameKey && !control.transition.batchId
       ? `Parando este jogo no ${hostLabel(control.transition.fromHost)}…`
       : `Parando os jogos no ${hostLabel(control.transition.fromHost)}…`;
     note.textContent = control.hosts[control.transition.fromHost]
-      ? "O destino só abrirá este jogo depois da confirmação de parada."
-      : `Aguardando o ${hostLabel(control.transition.fromHost)} confirmar a parada; nenhum jogo será iniciado no destino.`;
+      ? control.transition.batchId
+        ? "Os jogos serão abertos um por vez depois da confirmação de cada parada."
+        : "O destino só abrirá este jogo depois da confirmação de parada."
+      : `Aguardando o ${hostLabel(control.transition.fromHost)} confirmar a parada; nenhuma troca automática será feita.`;
   } else if (control.phase === "starting" && control.transition) {
-    summary.textContent = `Abrindo o jogo no ${hostLabel(control.transition.toHost)}…`;
+    summary.textContent = control.transition.gameKey && !control.transition.batchId
+      ? `Abrindo este jogo no ${hostLabel(control.transition.toHost)}…`
+      : `Abrindo os jogos no ${hostLabel(control.transition.toHost)}…`;
     note.textContent = control.hosts[control.transition.toHost]
-      ? "Este jogo está sendo aberto depois da parada na origem."
-      : `Aguardando o Idle Francis no ${hostLabel(control.transition.toHost)} conectar; o jogo permanece parado.`;
+      ? control.transition.batchId
+        ? "A lista continua após a confirmação desta abertura."
+        : "Este jogo está sendo aberto depois da parada na origem."
+      : `Aguardando o Idle Francis no ${hostLabel(control.transition.toHost)} conectar; nenhum jogo será iniciado antes disso.`;
   } else {
     const allUbuntu = control.allGamesOnHost?.ubuntu ?? control.activeHost === "ubuntu";
     const allWindows = control.allGamesOnHost?.windows ?? control.activeHost === "windows";
@@ -220,6 +226,131 @@ function renderSettings(runtime, hostControl) {
       : `Working set dos renderizadores de jogo no Ubuntu · ${runningCount} contas com página aberta.`;
 }
 
+function notificationSupportAvailable() {
+  return window.isSecureContext && "Notification" in window && "serviceWorker" in navigator
+    && "PushManager" in window;
+}
+
+function decodeVapidPublicKey(value) {
+  let base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+  while (base64.length % 4) base64 += "=";
+  return Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+}
+
+let mobileSubscriptionSynced = false;
+
+async function syncMobileSubscription(subscription) {
+  const response = await fetch("/api/notifications/subscription", {
+    method: "POST", cache: "no-store", credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ subscription: subscription.toJSON() }),
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "Não foi possível ativar as notificações.");
+  mobileSubscriptionSynced = true;
+}
+
+async function fetchNotificationConfig() {
+  const response = await fetch("/api/notifications/config", { cache: "no-store", credentials: "same-origin" });
+  const config = await response.json();
+  if (!response.ok) throw new Error(config.error || "Não foi possível consultar os avisos do celular.");
+  return config;
+}
+
+async function refreshNotificationControl() {
+  const button = byId("notification-toggle");
+  const status = byId("notification-status");
+  button.disabled = true;
+  if (!notificationSupportAvailable()) {
+    status.textContent = "Este navegador não oferece notificações push para o painel.";
+    button.textContent = "Indisponível";
+    return;
+  }
+  try {
+    const config = await fetchNotificationConfig();
+    if (!config.available || typeof config.publicKey !== "string") {
+      status.textContent = "O servidor ainda não está configurado para enviar notificações.";
+      button.textContent = "Indisponível";
+      return;
+    }
+    const registration = await navigator.serviceWorker.getRegistration("/");
+    const subscription = await registration?.pushManager.getSubscription();
+    if (subscription) {
+      await syncMobileSubscription(subscription);
+      status.textContent = "Ativas neste celular. Os avisos chegam mesmo com o painel fechado.";
+      button.textContent = "Desativar neste celular";
+      button.disabled = false;
+      return;
+    }
+    mobileSubscriptionSynced = false;
+    if (Notification.permission === "denied") {
+      status.textContent = "A permissão está bloqueada no navegador. Altere a permissão do site para ativar os avisos.";
+      button.textContent = "Permissão bloqueada";
+      return;
+    }
+    status.textContent = "Receba avisos do PokéIdle e do Grand Line mesmo com o painel fechado.";
+    button.textContent = "Ativar neste celular";
+    button.disabled = false;
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : "Não foi possível consultar os avisos.";
+    button.textContent = "Tentar novamente";
+    button.disabled = false;
+  }
+}
+
+async function toggleMobileNotifications() {
+  const button = byId("notification-toggle");
+  const status = byId("notification-status");
+  button.disabled = true;
+  try {
+    const config = await fetchNotificationConfig();
+    if (!config.available || typeof config.publicKey !== "string") throw new Error("O servidor ainda não está configurado para enviar notificações.");
+    let registration = await navigator.serviceWorker.getRegistration("/");
+    let subscription = await registration?.pushManager.getSubscription();
+    if (subscription && !mobileSubscriptionSynced) {
+      await syncMobileSubscription(subscription);
+      status.textContent = "Notificações ativadas neste celular.";
+      await refreshNotificationControl();
+      return;
+    }
+    if (subscription) {
+      const response = await fetch("/api/notifications/subscription", {
+        method: "DELETE", cache: "no-store", credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ endpoint: subscription.endpoint }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Não foi possível remover este celular.");
+      await subscription.unsubscribe();
+      mobileSubscriptionSynced = false;
+      status.textContent = "Notificações desativadas neste celular.";
+      await refreshNotificationControl();
+      return;
+    }
+
+    if (Notification.permission !== "granted") {
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") throw new Error(permission === "denied"
+        ? "A permissão foi bloqueada. Altere a permissão do site no navegador para ativar os avisos."
+        : "A permissão de notificações não foi concedida.");
+    }
+    registration = await navigator.serviceWorker.register("/service-worker.js", { scope: "/" });
+    await navigator.serviceWorker.ready;
+    subscription = await registration.pushManager.getSubscription()
+      ?? await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: decodeVapidPublicKey(config.publicKey),
+      });
+    await syncMobileSubscription(subscription);
+    status.textContent = "Notificações ativadas neste celular.";
+    await refreshNotificationControl();
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : "Não foi possível atualizar as notificações.";
+    button.disabled = false;
+    button.textContent = "Tentar novamente";
+  }
+}
+
 function showSettings(show) {
   byId("home-screen").hidden = show;
   byId("settings-screen").hidden = !show;
@@ -230,11 +361,26 @@ function showSettings(show) {
     ? `<span class="nav-arrow" aria-hidden="true">←</span><span>Voltar</span>`
     : `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.3 1.5h3.4l.4 1.7 1.3.8 1.7-.4 1.7 3-1.3 1.2v1.5l1.3 1.2-1.7 3-1.7-.4-1.3.8-.4 1.7H6.3l-.4-1.7-1.3-.8-1.7.4-1.7-3 1.3-1.2V7.8L1.2 6.6l1.7-3 1.7.4 1.3-.8.4-1.7Z"/><circle cx="8" cy="8.5" r="2.1"/></svg><span>Configurações</span>`;
   window.scrollTo({ top: 0, behavior: "smooth" });
+  if (show) void refreshNotificationControl();
 }
 
 let latestRuntime = null;
 let latestHostControl = null;
 let refreshTimer;
+let reloadPending = false;
+
+function renderReloadState(control) {
+  const button = byId("reload-all-accounts");
+  if (reloadPending && control?.error) {
+    reloadPending = false;
+    byId("reload-note").textContent = "A troca não terminou: " + control.error;
+  } else if (reloadPending && control?.phase === "active" && control.activeHost === "ubuntu") {
+    reloadPending = false;
+    byId("reload-note").textContent = "Ubuntu ativo; as contas foram reabertas. Confira os estados e faça login no Ubuntu se alguma página pedir autenticação.";
+  }
+  button.disabled = reloadPending || !control?.connected || control.phase !== "active" || !control.activeHost;
+  button.textContent = reloadPending ? "Aguardando Ubuntu…" : "Retomar no Ubuntu";
+}
 
 function renderSnapshot(snapshot) {
   latestRuntime = snapshot.runtime;
@@ -242,6 +388,7 @@ function renderSnapshot(snapshot) {
   renderGroups(latestRuntime, latestHostControl);
   renderHostControl(latestHostControl);
   renderSettings(latestRuntime, latestHostControl);
+  renderReloadState(latestHostControl);
 }
 
 async function refresh() {
@@ -264,38 +411,53 @@ async function refresh() {
 }
 
 byId("open-settings").addEventListener("click", () => showSettings(byId("settings-screen").hidden));
+byId("notification-toggle").addEventListener("click", () => { void toggleMobileNotifications(); });
 
 
-for (const button of document.querySelectorAll("[data-host-target]")) {
-  button.addEventListener("click", async () => {
-    const target = button.dataset.hostTarget;
-    if (target !== "windows" && target !== "ubuntu") return;
-    try {
-      const response = await fetch("/api/status", { cache: "no-store", credentials: "same-origin" });
-      if (!response.ok) throw new Error("Não foi possível confirmar o computador ativo.");
-      const snapshot = await response.json();
-      const control = snapshot.hostControl;
-      if (!control?.connected || !control.activeHost || target === control.activeHost) return;
-      if (!window.confirm(`Trocar as sessões de ${hostLabel(control.activeHost)} para ${hostLabel(target)}? O computador atual fechará as páginas antes de o destino abrir as contas. Se o destino estiver offline, as sessões aguardarão.`)) return;
-      const result = await fetch("/api/host-control/switch", {
-        method: "POST",
-        cache: "no-store",
-        credentials: "same-origin",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ target }),
-      });
-      const payload = await result.json();
-      if (!result.ok) throw new Error(payload.error || "Não foi possível iniciar a troca.");
-      latestHostControl = payload;
-      renderHostControl(payload);
-      renderSettings(latestRuntime, latestHostControl);
-      byId("error").textContent = "";
-      void refresh();
-    } catch (error) {
-      byId("error").textContent = error instanceof Error ? error.message : String(error);
+byId("reload-all-accounts").addEventListener("click", async () => {
+  if (!latestHostControl?.connected || latestHostControl.phase !== "active") return;
+  const allGamesOnUbuntu = latestHostControl.allGamesOnHost?.ubuntu ?? latestHostControl.activeHost === "ubuntu";
+  const message = allGamesOnUbuntu
+    ? "Recarregar todas as contas do Ubuntu? As páginas abertas serão atualizadas e as paradas serão abertas. Isso pode interromper ações ainda não salvas. O login feito no celular não é copiado para o Ubuntu."
+    : "Mover todos os jogos para Ubuntu? Cada jogo será fechado no computador atual antes de o Ubuntu abrir as contas locais. Isso pode interromper ações ainda não salvas. O login feito no celular não é copiado para o Ubuntu.";
+  if (!window.confirm(message)) return;
+  const button = byId("reload-all-accounts");
+  button.disabled = true;
+  button.textContent = "Enviando comando…";
+  byId("reload-note").textContent = "Solicitando a troca segura para Ubuntu…";
+  try {
+    const response = await fetch("/api/accounts/reload-all", {
+      method: "POST",
+      cache: "no-store",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ confirmed: true }),
+    });
+    const result = await response.json();
+    if (!response.ok && response.status !== 202) throw new Error(result.error || "Não foi possível recarregar as contas.");
+    latestHostControl = result.hostControl || latestHostControl;
+    if (result.mode === "switching") {
+      reloadPending = true;
+      byId("reload-note").textContent = "Aguardando o computador atual confirmar a parada. O Ubuntu abrirá todas as contas depois.";
+    } else {
+      const failures = Array.isArray(result.failed) ? result.failed : [];
+      const reloaded = Number(result.reloaded) || 0;
+      const started = Number(result.started) || 0;
+      byId("reload-note").textContent = failures.length
+        ? reloaded + " páginas recarregadas, " + started + " contas abertas. Verifique: " + failures.join(", ") + "."
+        : reloaded + " páginas recarregadas e " + started + " contas abertas no Ubuntu.";
     }
-  });
-}
+    renderHostControl(latestHostControl);
+    renderSettings(latestRuntime, latestHostControl);
+    renderReloadState(latestHostControl);
+    byId("error").textContent = "";
+    void refresh();
+  } catch (error) {
+    byId("reload-note").textContent = "O comando não foi concluído.";
+    byId("error").textContent = error instanceof Error ? error.message : String(error);
+    renderReloadState(latestHostControl);
+  }
+});
 
 byId("group-list").addEventListener("click", (event) => {
   const powerButton = event.target instanceof Element ? event.target.closest("[data-game-power]") : null;
@@ -351,5 +513,36 @@ byId("group-list").addEventListener("click", (event) => {
     }
   })();
 });
+
+for (const button of document.querySelectorAll("[data-host-target]")) {
+  button.addEventListener("click", async () => {
+    const target = button.dataset.hostTarget;
+    if (target !== "windows" && target !== "ubuntu") return;
+    try {
+      const response = await fetch("/api/status", { cache: "no-store", credentials: "same-origin" });
+      if (!response.ok) throw new Error("Não foi possível confirmar o computador ativo.");
+      const snapshot = await response.json();
+      const control = snapshot.hostControl;
+      if (!control?.connected || !control.activeHost || control.allGamesOnHost?.[target]) return;
+      if (!window.confirm(`Mover todos os jogos para ${hostLabel(target)}? Cada jogo vai parar no computador de origem antes de abrir no destino. Os jogos sem cadastro correspondente no destino impedem a troca.`)) return;
+      const result = await fetch("/api/host-control/switch", {
+        method: "POST",
+        cache: "no-store",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ target }),
+      });
+      const payload = await result.json();
+      if (!result.ok) throw new Error(payload.error || "Não foi possível iniciar a troca.");
+      latestHostControl = payload;
+      renderHostControl(payload);
+      renderSettings(latestRuntime, latestHostControl);
+      byId("error").textContent = "";
+      void refresh();
+    } catch (error) {
+      byId("error").textContent = error instanceof Error ? error.message : String(error);
+    }
+  });
+}
 
 void refresh();

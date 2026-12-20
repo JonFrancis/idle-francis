@@ -2,9 +2,6 @@ const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
 const Module = require("node:module");
 const vm = require("node:vm");
-const { join } = require("node:path");
-const { tmpdir } = require("node:os");
-const { mkdtempSync, rmSync } = require("node:fs");
 
 const views = [];
 class Contents extends EventEmitter {
@@ -55,15 +52,8 @@ Module._load = function (request, ...args) {
   if (request === "electron") return { WebContentsView: View };
   return originalLoad.call(this, request, ...args);
 };
-let gamesDirectory = join(__dirname, "..", "dist", "main", "games");
-if (process.argv[2]) {
-  const directory = mkdtempSync(join(tmpdir(), "idle-francis-background-check-"));
-  process.once("exit", () => rmSync(directory, { recursive: true, force: true }));
-  require("@electron/asar").extractAll(process.argv[2], directory);
-  gamesDirectory = join(directory, "dist", "main", "games");
-}
-const { createGameViewFactory } = require(join(gamesDirectory, "game-view-factory.js"));
-const { GameSessionManager } = require(join(gamesDirectory, "game-session-manager.js"));
+const { createGameViewFactory } = require("../dist/main/games/game-view-factory.js");
+const { GameSessionManager } = require("../dist/main/games/game-session-manager.js");
 const owner = {
   isDestroyed: () => false,
   contentView: { addChildView() {}, removeChildView() {} },
