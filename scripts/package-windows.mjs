@@ -18,13 +18,8 @@ try {
   await cp(join(projectRoot, "src", "renderer"), join(stagingPath, "src", "renderer"), { recursive: true });
   await cp(join(projectRoot, "src", "assets"), join(stagingPath, "src", "assets"), { recursive: true });
   await cp(join(projectRoot, "src", "panel"), join(stagingPath, "src", "panel"), { recursive: true });
-  if (manifest.dependencies?.["@electron-internal/extract-zip"]) {
-    await cp(
-      join(projectRoot, "node_modules", "@electron-internal", "extract-zip"),
-      join(stagingPath, "node_modules", "@electron-internal", "extract-zip"),
-      { recursive: true },
-    );
-  }
+  await cp(join(projectRoot, "src", "channels"), join(stagingPath, "src", "channels"), { recursive: true });
+  await cp(join(projectRoot, "src", "vendor"), join(stagingPath, "src", "vendor"), { recursive: true });
   await writeFile(join(stagingPath, "package.json"), JSON.stringify({
     name: manifest.name,
     productName: manifest.productName,
@@ -32,7 +27,6 @@ try {
     description: manifest.description,
     main: manifest.main,
     private: true,
-    dependencies: manifest.dependencies ?? {},
   }, null, 2));
 
   const paths = await packager({
@@ -44,7 +38,6 @@ try {
     arch: "x64",
     electronVersion: manifest.devDependencies.electron,
     asar: true,
-    asarUnpack: ["node_modules/@electron-internal/extract-zip/**/*.node"],
     overwrite: true,
     prune: false,
   });
