@@ -28,7 +28,7 @@ No **Windows**, o aplicativo funciona como uma janela desktop para jogar e alter
 
 No **Ubuntu Server**, o mesmo núcleo roda em um display virtual. O painel permite visualizar e controlar essa instalação pelo navegador. Fechar a visualização mantém os jogos em segundo plano.
 
-**As duas instalações são independentes:** grupos, preferências e logins ficam no respectivo computador. O login é feito separadamente em cada instalação; cookies e senhas não são sincronizados. O painel controla somente o Ubuntu.
+**A biblioteca é sincronizada:** jogos, contas e preferências são compartilhados pelo serviço privado do Ubuntu. A primeira conexão incorpora a biblioteca existente nas duas instalações. Logins, cookies e senhas permanecem locais; uma conta nova pode exigir login em cada computador. O painel controla somente o Ubuntu.
 
 ## Tecnologias
 

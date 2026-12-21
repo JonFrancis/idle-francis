@@ -100,6 +100,17 @@ export class GameLibrary {
     }));
   }
 
+  /** Replace the shared metadata only if no local edit occurred during synchronization. */
+  async replaceFromSync(expected: GameGroup[], groups: GameGroup[]): Promise<void> {
+    if (!isGameGroups(groups)) throw new Error("Biblioteca inválida.");
+    await this.#change((draft) => {
+      if (JSON.stringify(this.snapshot()) !== JSON.stringify(expected)) {
+        throw new Error("A biblioteca mudou durante a sincronização.");
+      }
+      draft.splice(0, draft.length, ...groups);
+    });
+  }
+
   async createGroup(name: string, url: string): Promise<GameGroup> {
     const group: GameGroup = {
       id: randomUUID(),

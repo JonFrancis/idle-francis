@@ -612,3 +612,12 @@
   .shell.game-mode .main-content { margin-left: 280px; }
   .shell.settings-mode .main-content { margin-left: 280px; }
 }
+
+.sync-warning {
+  padding: .7rem 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid #a06b35;
+  color: #f0c05a;
+  border-radius: .4rem;
+}
+.sync-warning[hidden] { display: none; }

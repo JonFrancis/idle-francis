@@ -792,3 +792,7 @@ Na base atual da main, os 80 testes, o typecheck e o build passaram no Windows. 
 ## Sincronização do servidor — 2026-12-20
 
 Código da versão Ubuntu `ultra-focus-20261220-02` incorporado à main. TypeScript verificado, build concluído e 77 testes automatizados aprovados no Ubuntu. A interface Windows e o uso com contas reais exigem validação própria.
+
+## Sincronização da biblioteca
+
+Os testes automatizados validam a associação dos identificadores locais, a criação e remoção de contas, conflitos, limites e a autorização do endpoint privado. Os 84 testes passaram, incluindo um teste de criação nos dois sentidos com serviços simulados. A release 1.1.0 foi implantada no Ubuntu e o pacote Windows foi atualizado. A primeira sincronização real importou os três jogos e sete contas e confirmou os identificadores compartilhados. O painel privado respondeu e o serviço está habilitado com linger. O reboot completo e a autenticação em jogos reais seguem sem validação.

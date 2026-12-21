@@ -300,3 +300,33 @@ test("an authorized desktop connection activates viewing and disconnect returns 
 });
 
 
+
+test("library synchronization requires the owner and validates revisions and payloads", async () => {
+  const { libraryRevision } = await import("../src/main/runtime/game-library-sync.js");
+  let groups = [{ id: "g", name: "Jogo", url: "https://example.com/", accounts: [{ id: "a", name: "Conta" }] }];
+  const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: 6089,
+    assets: new Map(), hostControl: hostControlStub(), snapshot: () => ({}), onViewingChanged() {},
+    librarySync: {
+      snapshot: () => groups,
+      async apply(revision, next) {
+        if (revision !== libraryRevision(groups)) throw new Error("Revisão desatualizada.");
+        groups = next; return groups;
+      },
+    },
+  });
+  try {
+    const address = panel.address;
+    assert.ok(address && typeof address !== "string");
+    assert.equal((await get(address.port, "/api/library-sync")).status, 403);
+    assert.equal((await postJson(address.port, "/api/library-sync", {})).status, 403);
+    const initial = JSON.parse((await get(address.port, "/api/library-sync", ownerHeaders)).body);
+    assert.equal(initial.revision, libraryRevision(groups));
+    assert.equal((await postJson(address.port, "/api/library-sync", { revision: "0".repeat(64), groups }, ownerHeaders)).status, 409);
+    assert.equal((await postJson(address.port, "/api/library-sync", { revision: initial.revision, groups: [{}] }, ownerHeaders)).status, 409);
+    const updated = await postJson(address.port, "/api/library-sync", { revision: initial.revision,
+      groups: [{ ...groups[0], accounts: [...groups[0]!.accounts, { id: "b", name: "Outra" }] }] }, ownerHeaders);
+    assert.equal(updated.status, 200);
+    assert.equal(JSON.parse(updated.body).groups[0].accounts.length, 2);
+    assert.equal((await postJson(address.port, "/api/library-sync", { revision: initial.revision, groups }, ownerHeaders)).status, 409);
+  } finally { await panel.close(); }
+});

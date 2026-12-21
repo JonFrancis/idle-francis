@@ -635,6 +635,9 @@ async function refresh() {
   byId("host-name").textContent = runtime.hostLabel;
   hostControlStatus = runtime.hostControl ?? await window.idleFrancis.getHostControlSnapshot();
   renderHostControl();
+  const syncWarning = byId("library-sync-warning");
+  syncWarning.hidden = !library.librarySyncStatus;
+  syncWarning.textContent = library.librarySyncStatus ? "Sincronização da biblioteca: " + library.librarySyncStatus : "";
   groups = library.groups;
   sessions = library.sessions;
   extensions = extensionSnapshot.extensions;

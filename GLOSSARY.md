@@ -64,7 +64,7 @@ Operação que transfere os jogos correspondentes um por vez para o mesmo comput
 _Evitar_: computador ativo (ao falar de atribuições individuais)
 
 **Configuração local**:
-Os ajustes e grupos de jogo pertencentes a uma instalação do Idle Francis. As configurações do Windows e do Ubuntu são independentes.
+Os ajustes específicos de uma instalação, como inicialização e restauração. A biblioteca de jogos e contas é compartilhada entre Windows e Ubuntu.
 _Evitar_: configuração sincronizada
 
 **Modo econômico**:

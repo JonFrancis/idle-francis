@@ -1,3 +1,6 @@
+import { libraryRevision } from "./runtime/game-library-sync.js";
+import { RemoteLibrarySync } from "./runtime/remote-library-sync.js";
+import type { GameGroup } from "./games/game-library.js";
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, safeStorage, session, shell, Tray } from "electron";
 import { execFile } from "node:child_process";
 import type { EventEmitter } from "node:events";
@@ -30,6 +33,7 @@ import { DailyGameCheck } from "./runtime/daily-game-check.js";
 const host = identifyHost();
 let runtime: RuntimeCoordinator;
 let library: GameLibrary;
+let remoteLibrarySync: RemoteLibrarySync | undefined;
 let gameExtensions: GameExtensionManager;
 let gameSessions: GameSessionManager;
 let preferences: AppPreferencesStore;
@@ -83,6 +87,29 @@ function canStartGameSessions(gameKey?: string): boolean {
   return host === "ubuntu"
     ? ubuntuHostControl?.canStartSessions(host, gameKey) === true
     : windowsHostControl?.canStartSessions(gameKey) === true;
+}
+
+/** Apply metadata while preserving local browser partitions and active sessions. */
+async function applySharedLibrary(expected: GameGroup[], next: GameGroup[]): Promise<void> {
+  const oldAccounts = new Map(expected.flatMap(g => g.accounts.map(a => [a.id, { group: g, account: a }] as const)));
+  const newAccounts = new Map(next.flatMap(g => g.accounts.map(a => [a.id, { group: g, account: a }] as const)));
+  const active = new Set(runtime.snapshot().sessions.filter(s => s.status !== "stopped").map(s => s.id));
+  for (const [id, previous] of oldAccounts) {
+    const updated = newAccounts.get(id);
+    if (active.has(id) && (!updated || updated.group.id !== previous.group.id || updated.group.url !== previous.group.url)) {
+      throw new Error("Feche a sessão afetada antes de sincronizar sua remoção ou endereço.");
+    }
+  }
+  await library.replaceFromSync(expected, next);
+  for (const [id] of oldAccounts) {
+    if (!newAccounts.has(id)) runtime.unregisterSession(id);
+  }
+  for (const [id, { group, account }] of newAccounts) {
+    const definition = definitionFor(group.name, account.name, id);
+    if (oldAccounts.has(id)) runtime.updateSession(definition);
+    else runtime.registerSession(definition);
+  }
+  void gameExtensions.preloadGroups(library.snapshot());
 }
 
 function localHuntAccounts() {
@@ -478,6 +505,7 @@ ipcMain.handle("library:snapshot", () => {
     sessions,
     globalEconomy: gameSessions.globalEconomyEnabled(),
     selectedAccountId: gameSessions.selectedAccountId(),
+    librarySyncStatus: remoteLibrarySync?.status() ?? null,
   };
 });
 ipcMain.handle("extensions:snapshot", () => gameExtensions.snapshot());
@@ -832,6 +860,15 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
       desktopPort: Number(process.env.IDLE_FRANCIS_DESKTOP_PORT ?? "6089"),
       assets,
       hostControl: ubuntuHostControl!,
+      librarySync: {
+        snapshot: () => library.snapshot(),
+        async apply(revision, next) {
+          const expected = library.snapshot();
+          if (libraryRevision(expected) !== revision) throw new Error("A biblioteca mudou durante a sincronização.");
+          await applySharedLibrary(expected, next);
+          return library.snapshot();
+        },
+      },
       snapshot: mobilePanelSnapshot,
       onViewingChanged(viewing) {
         if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -844,6 +881,9 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
     });
   } else {
     void windowsHostControl!.start();
+    remoteLibrarySync = new RemoteLibrarySync(join(userData, "library-sync-state.json"),
+      () => library.snapshot(), applySharedLibrary);
+    remoteLibrarySync.start();
   }
   schedulePokeIdlePassAutomation();
   dailyGameCheck = new DailyGameCheck(
@@ -887,6 +927,7 @@ app.on("before-quit", () => {
   gameSessions?.dispose();
   ubuntuHostControl?.stop();
   windowsHostControl?.stop();
+  remoteLibrarySync?.stop();
   void ubuntuPanel?.close().catch(() => {});
 });
 

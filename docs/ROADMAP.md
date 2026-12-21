@@ -156,3 +156,7 @@ A versão de referência é 1.0.0. Atualizações de manutenção incrementam o 
 ## Estado da versão em execução
 
 Em 2026-12-20, a main foi sincronizada com o código ativo no Ubuntu. A validação automatizada está registrada em MVP_VALIDATION.md. A validação visual no Windows continua pendente.
+
+## Sincronização da biblioteca
+
+Implementada a sincronização periódica de jogos, contas e preferências entre Windows e Ubuntu. A validação técnica cobre associação de identificadores, criação nos dois sentidos, conflitos, remoções e acesso privado. A versão 1.1.0 foi ativada nos dois sistemas e a importação inicial foi confirmada. A criação nos dois sentidos passou em teste automatizado com serviços simulados. Cookies e credenciais continuam locais.

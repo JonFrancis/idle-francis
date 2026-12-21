@@ -1,3 +1,5 @@
+import { libraryRevision, parseSharedLibrary } from "../runtime/game-library-sync.js";
+import type { GameGroup } from "../games/game-library.js";
 import { isPokeIdleAutoHuntMode } from "../games/game-library.js";
 import { isHuntAccountKey, type HuntAccountPreference } from "../games/pokeidle-hunt-sync.js";
 import { createServer, request as proxyRequest, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from "node:http";
@@ -12,6 +14,10 @@ export interface UbuntuPanelOptions {
   assets: ReadonlyMap<string, { contentType: string; body: string | Uint8Array }>;
   hostControl: Pick<UbuntuHostControlCoordinator, "snapshot" | "requestSwitch" | "pollWindows" | "acknowledgeStopped" | "acknowledgeStarted">
     & Partial<Pick<UbuntuHostControlCoordinator, "requestGameSwitch" | "setPokeIdleAutoHuntMode" | "setGamePower" | "acknowledgeGamePower">>;
+  librarySync?: {
+    snapshot(): GameGroup[];
+    apply(revision: string, groups: GameGroup[]): Promise<GameGroup[]>;
+  };
   snapshot(): unknown;
   onViewingChanged(viewing: boolean): void;
 }
@@ -40,6 +46,29 @@ export async function startUbuntuPanel(options: UbuntuPanelOptions) {
     }
     const parsedUrl = new URL(request.url ?? "/", publicOrigin);
     const path = parsedUrl.pathname;
+    if (path === "/api/library-sync" && request.method === "GET") {
+      if (!options.librarySync) { sendJson(response, 503, { error: "Sincronização indisponível." }); return; }
+      const groups = options.librarySync.snapshot();
+      sendJson(response, 200, { groups, revision: libraryRevision(groups) }); return;
+    }
+    if (path === "/api/library-sync" && request.method === "POST") {
+      if (!options.librarySync) { sendJson(response, 503, { error: "Sincronização indisponível." }); return; }
+      if (!request.headers["content-type"]?.toLowerCase().startsWith("application/json")) {
+        sendJson(response, 415, { error: "Envie uma solicitação JSON." }); return;
+      }
+      void (async () => {
+        try {
+          const body = await readJsonBody(request, 1_048_576) as Record<string, unknown>;
+          if (!body || typeof body.revision !== "string" || !/^[a-f0-9]{64}$/.test(body.revision))
+            throw new Error("Revisão inválida.");
+          const groups = await options.librarySync!.apply(body.revision, parseSharedLibrary(body.groups));
+          sendJson(response, 200, { groups, revision: libraryRevision(groups) });
+        } catch (error) {
+          sendJson(response, 409, { error: error instanceof Error ? error.message : "Sincronização não concluída." });
+        }
+      })();
+      return;
+    }
     if (path === "/api/host-control" && request.method === "GET") {
       if (parsedUrl.searchParams.get("host") !== "windows") {
         sendJson(response, 400, { error: "Computador inválido." }); return;
@@ -233,14 +262,14 @@ async function handleHostControlPost(
   }
 }
 
-function readJsonBody(request: IncomingMessage): Promise<unknown> {
+function readJsonBody(request: IncomingMessage, limit = 32_768): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
     let tooLarge = false;
     request.on("data", (chunk: Buffer) => {
       size += chunk.length;
-      if (size > 32_768) {
+      if (size > limit) {
         tooLarge = true;
         chunks.length = 0;
         return;
