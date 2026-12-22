@@ -731,11 +731,13 @@ Os testes automatizados não foram executados. A conferência de uso real pelo p
 
 **Pedido do proprietário:** reduzir o espaço ocupado pelas missões concluídas. Missões em andamento continuam mostrando nome, progresso e status. Missões concluídas mostram o nome e um check verde, sem números ou rótulo textual de conclusão; quando a recompensa ainda pode ser coletada, um alerta âmbar indica isso sem repetir a frase “recompensa pendente”.
 
-**Implementação local:** a home e o Painel do Ubuntu renderizam os mesmos sinais. O ícone de conclusão e o alerta têm rótulos acessíveis. As expectativas do teste de resumo existente foram ajustadas. `npm test` passou com 87/87, e `npm run typecheck` passou. A checagem prévia `check-panel.py` parou antes de qualquer interação porque já havia um visualizador conectado; por isso não reiniciei o serviço nem implantei esta alteração.
+**Implementação local:** a home e o Painel do Ubuntu renderizam os mesmos sinais. O ícone de conclusão e o alerta têm rótulos acessíveis. As expectativas do teste de resumo existente foram ajustadas.
 
-**Atualização Windows:** `npm run package:windows` concluiu o build, mas o empacotador encerrou com `Illegal instruction`; nenhum pacote Windows foi gerado. Este host não tem conexão nem montagem com a instalação Windows, então ela ainda não foi atualizada. A revisão visual do proprietário segue pendente.
+**Deploy e validação Ubuntu — 22 de dezembro:** `npm test` passou com 87/87, `npm run typecheck` passou, e os três cenários de `test:game-load` e três de `test:game-shutdown` passaram. Depois que o proprietário fechou o visualizador, `check-panel.py` passou antes e depois da implantação. A release `/home/jonfrancis/idle-francis/releases/grandline-daily-missions-20261222-03` ficou ativa; `idle-francis.service` está ativo e habilitado, `/health` retornou `ready`, e o painel voltou ao segundo plano. `data` e `config` foram preservados. As releases anteriores foram removidas após a confirmação da nova release saudável.
 
-**Próximo passo:** aguardar o visualizador desconectar para implantar a release Ubuntu; gerar e instalar o pacote Windows a partir de um host compatível; então revisar os estados do resumo em uso real. Manter #32 aberta até validar no uso real.
+**Atualização Windows:** `npm run package:windows` concluiu o build, mas o empacotador encerrou com `Illegal instruction`; nenhum pacote Windows foi gerado. Este host não tem uma conexão Windows confiável configurada para instalar a versão. A instalação Windows permanece pendente.
+
+**Próximo passo:** gerar e instalar o pacote Windows em um host compatível e revisar os estados do resumo em uso real. Manter #32 aberta até validar no uso real.
 
 ### Confirmação da publicação dos resumos — 10 de dezembro de 2026
 
