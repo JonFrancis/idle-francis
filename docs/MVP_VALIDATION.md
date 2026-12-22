@@ -735,9 +735,9 @@ Os testes automatizados não foram executados. A conferência de uso real pelo p
 
 **Deploy e validação Ubuntu — 22 de dezembro:** `npm test` passou com 87/87, `npm run typecheck` passou, e os três cenários de `test:game-load` e três de `test:game-shutdown` passaram. Depois que o proprietário fechou o visualizador, `check-panel.py` passou antes e depois da implantação. A release `/home/jonfrancis/idle-francis/releases/grandline-daily-missions-20261222-03` ficou ativa; `idle-francis.service` está ativo e habilitado, `/health` retornou `ready`, e o painel voltou ao segundo plano. `data` e `config` foram preservados. As releases anteriores foram removidas após a confirmação da nova release saudável.
 
-**Atualização Windows:** `npm run package:windows` concluiu o build, mas o empacotador encerrou com `Illegal instruction`; nenhum pacote Windows foi gerado. Este host não tem uma conexão Windows confiável configurada para instalar a versão. A instalação Windows permanece pendente.
+**Atualização Windows — 22 de dezembro:** o código do commit `301ed71` foi empacotado no PCZIN com `npm ci` e `npm run package:windows` (Electron 45.6.0). O executável da versão 1.1.0 foi instalado em `C:\Users\targi\AppData\Local\Programs\Idle Francis\IdleFrancis.exe`; SHA-256 `D4C9575A5BA2B097940153A8D4C5A71C31EEA6660EFF3EB13E7970CAEAC204AB`. O atalho da Área de Trabalho continua apontando para esse caminho. A instalação anterior foi removida após conferir versão e hash; os dados do usuário fora da pasta de instalação não foram tocados.
 
-**Próximo passo:** gerar e instalar o pacote Windows em um host compatível e revisar os estados do resumo em uso real. Manter #32 aberta até validar no uso real.
+**Próximo passo:** revisar em uma sessão real os estados em andamento, concluído e recompensa disponível. A revisão visual pelo proprietário continua pendente; manter #32 aberta até essa confirmação.
 
 ### Confirmação da publicação dos resumos — 10 de dezembro de 2026
 

@@ -147,7 +147,7 @@ O proprietário aprovou mostrar o estado da Hunt e seu tempo parado, nível do t
 
 ### #32 — Resumo por conta do Grand Line
 
-O resumo mostra o nível e o estado de caça do HUD, mais as missões diárias que o jogo já mantém montadas na página. Em andamento conserva progresso e status; concluída mostra só um check verde e omite a contagem; recompensa disponível para resgate recebe um alerta visual. A release Ubuntu `grandline-daily-missions-20261222-03` está ativa e saudável; 87 testes, typecheck e cenários Electron passaram. O empacotamento Windows falhou com `Illegal instruction` neste host e a instalação Windows segue pendente. A revisão visual continua pendente. Evidências em [MVP_VALIDATION.md](MVP_VALIDATION.md).
+O resumo mostra o nível e o estado de caça do HUD, mais as missões diárias que o jogo já mantém montadas na página. Em andamento conserva progresso e status; concluída mostra só um check verde e omite a contagem; recompensa disponível para resgate recebe um alerta visual. A release Ubuntu `grandline-daily-missions-20261222-03` está ativa e saudável; 87 testes, typecheck e cenários Electron passaram. O pacote Windows 1.1.0 foi gerado e instalado no PCZIN a partir do commit `301ed71`; o executável e o atalho foram conferidos e os dados do usuário foram preservados. A revisão visual pelo proprietário continua pendente. Evidências em [MVP_VALIDATION.md](MVP_VALIDATION.md).
 
 ## Versionamento
 
