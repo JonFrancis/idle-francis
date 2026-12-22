@@ -82,7 +82,28 @@ function renderGrandLineSummary(summary, session) {
   const level = Number.isSafeInteger(summary?.accountLevel) ? summary.accountLevel : "—";
   const status = state === "hunting" ? "Caçando" : state === "idle" || state === "stopped" ? "Sem Hunt" : "Verificando";
   const tone = state === "hunting" ? "good" : state === "idle" || state === "stopped" ? "error" : "warning";
-  return `<span class="${tone}">Nv. ${level} · ${status}</span>`;
+  const missions = Array.isArray(summary?.missions) ? summary.missions.slice(0, 20) : [];
+  const missionLines = missions.length > 0
+    ? missions.map((mission) => {
+      const label = typeof mission?.label === "string" ? mission.label : "Missão sem nome";
+      const completed = mission?.done === true;
+      const current = !completed && Number.isSafeInteger(mission?.current) && mission.current >= 0 ? mission.current : null;
+      const target = !completed && Number.isSafeInteger(mission?.target) && mission.target >= 0 ? mission.target : null;
+      const progress = current !== null && target !== null ? `${current}/${target}`
+        : current !== null ? `${current}/?`
+          : target !== null ? `?/${target}` : "Progresso desconhecido";
+      const missionStatus = mission?.done === false ? "Em andamento" : "Status desconhecido";
+      const doneClass = mission?.done === true ? "mission-done" : mission?.done === false ? "mission-progress" : "mission-unknown";
+      const completionIndicator = '<span class="mission-complete-indicator" role="img" aria-label="Missão concluída">✓</span>';
+      const rewardAlert = mission?.rewardCollected === false
+        ? '<span class="mission-reward-indicator" role="img" aria-label="Recompensa pendente">!</span>' : "";
+      const details = completed
+        ? `<span class="grandline-mission-icons">${completionIndicator}${rewardAlert}</span>`
+        : `: ${progress} · ${missionStatus}`;
+      return `<span class="grandline-mission ${doneClass}"><strong>${escapeHtml(label)}</strong>${details}</span>`;
+    }).join("")
+    : `<span class="grandline-missions-empty">Missões não observadas</span>`;
+  return `<span class="${tone}">Nv. ${level} · ${status}</span>${missionLines}`;
 }
 
 function renderValorIdleSummary(summary, session) {

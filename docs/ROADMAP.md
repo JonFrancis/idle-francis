@@ -147,7 +147,7 @@ O proprietário aprovou mostrar o estado da Hunt e seu tempo parado, nível do t
 
 ### #32 — Resumo por conta do Grand Line
 
-O proprietário aprovou mostrar somente o nível da conta e se ela está caçando. O estado vem do HUD interno do jogo; XP, dinheiro, abates e o simples fato de a página estar aberta não entram no resumo. A implementação está implantada no Ubuntu, com 56 testes, typecheck, cenários de carga/encerramento e verificação HTTPS/WebSocket/VNC aprovados. O serviço voltou com 6/6 sessões. Falta a confirmação visual do proprietário na home Ubuntu. Evidências em [MVP_VALIDATION.md](MVP_VALIDATION.md).
+O resumo mostra o nível e o estado de caça do HUD, mais as missões diárias que o jogo já mantém montadas na página. Em andamento conserva progresso e status; concluída mostra só um check verde e omite a contagem; recompensa disponível para resgate recebe um alerta visual. Os 87 testes e o typecheck passaram. O deploy Ubuntu aguarda o visualizador desconectar. O empacotamento Windows falhou com `Illegal instruction` neste host; a revisão visual segue pendente. Evidências em [MVP_VALIDATION.md](MVP_VALIDATION.md).
 
 ## Versionamento
 

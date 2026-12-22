@@ -226,7 +226,28 @@ function renderGrandLineAccountSummary(summary, state) {
   const status = state === "hunting" ? "Caçando"
     : state === "idle" || state === "stopped" ? "Sem Hunt"
       : "Verificando";
-  return `<div class="grandline-summary"><span class="grandline-summary-line">Nv. ${level} · ${status}</span></div>`;
+  const missions = Array.isArray(summary?.missions) ? summary.missions.slice(0, 20) : [];
+  const missionLines = missions.length > 0
+    ? missions.map((mission) => {
+      const label = typeof mission?.label === "string" ? mission.label : "Missão sem nome";
+      const completed = mission?.done === true;
+      const current = !completed && Number.isSafeInteger(mission?.current) && mission.current >= 0 ? mission.current : null;
+      const target = !completed && Number.isSafeInteger(mission?.target) && mission.target >= 0 ? mission.target : null;
+      const progress = current !== null && target !== null ? `${current}/${target}`
+        : current !== null ? `${current}/?`
+          : target !== null ? `?/${target}` : "Progresso desconhecido";
+      const missionStatus = mission?.done === false ? "Em andamento" : "Status desconhecido";
+      const doneClass = mission?.done === true ? "mission-done" : mission?.done === false ? "mission-progress" : "mission-unknown";
+      const completionIndicator = '<span class="mission-complete-indicator" role="img" aria-label="Missão concluída">✓</span>';
+      const rewardAlert = mission?.rewardCollected === false
+        ? '<span class="mission-reward-indicator" role="img" aria-label="Recompensa pendente">!</span>' : "";
+      const details = completed
+        ? `<span class="grandline-summary-mission-icons">${completionIndicator}${rewardAlert}</span>`
+        : `: ${progress} · ${missionStatus}`;
+      return `<span class="grandline-summary-mission ${doneClass}"><strong>${escapeHtml(label)}</strong>${details}</span>`;
+    }).join("")
+    : `<span class="grandline-summary-missions-empty">Missões não observadas</span>`;
+  return `<div class="grandline-summary"><span class="grandline-summary-line">Nv. ${level} · ${status}</span>${missionLines}</div>`;
 }
 
 function renderValorIdleAccountSummary(summary, state, valorIdleStatus) {

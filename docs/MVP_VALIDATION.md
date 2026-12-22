@@ -727,6 +727,16 @@ Os testes automatizados não foram executados. A conferência de uso real pelo p
 
 **Próximo passo:** o proprietário deve abrir a home pelo painel Ubuntu e conferir o nível e os estados de uma conta caçando e outra sem Hunt. Manter #32 aberta até essa confirmação.
 
+### Ajuste do resumo de missões diárias — 22 de dezembro de 2026
+
+**Pedido do proprietário:** reduzir o espaço ocupado pelas missões concluídas. Missões em andamento continuam mostrando nome, progresso e status. Missões concluídas mostram o nome e um check verde, sem números ou rótulo textual de conclusão; quando a recompensa ainda pode ser coletada, um alerta âmbar indica isso sem repetir a frase “recompensa pendente”.
+
+**Implementação local:** a home e o Painel do Ubuntu renderizam os mesmos sinais. O ícone de conclusão e o alerta têm rótulos acessíveis. As expectativas do teste de resumo existente foram ajustadas. `npm test` passou com 87/87, e `npm run typecheck` passou. A checagem prévia `check-panel.py` parou antes de qualquer interação porque já havia um visualizador conectado; por isso não reiniciei o serviço nem implantei esta alteração.
+
+**Atualização Windows:** `npm run package:windows` concluiu o build, mas o empacotador encerrou com `Illegal instruction`; nenhum pacote Windows foi gerado. Este host não tem conexão nem montagem com a instalação Windows, então ela ainda não foi atualizada. A revisão visual do proprietário segue pendente.
+
+**Próximo passo:** aguardar o visualizador desconectar para implantar a release Ubuntu; gerar e instalar o pacote Windows a partir de um host compatível; então revisar os estados do resumo em uso real. Manter #32 aberta até validar no uso real.
+
 ### Confirmação da publicação dos resumos — 10 de dezembro de 2026
 
 O código dos resumos está no commit `387ff3d` de `main`, já publicado em `origin/main`. Na primeira conferência, a release ativa era `~/idle-francis/releases/grandline-summary-20261210-test` e o SHA-256 de `src/main/games/grand-line-summary.ts` coincidia com o arquivo em `main`. Depois, a release `pokeidle-pass-1400-20261210-01` passou a ser a atual e contém os mesmos arquivos de resumo do PokéIdle e Grand Line que `main`. `idle-francis.service` está ativo e habilitado, `/health` responde `ready`, e a consulta autenticada confirmou o computador ativo Ubuntu com 6/6 sessões `running` e sem visualizador conectado. A configuração de computador ativo foi restaurada para Ubuntu após a checagem do pacote Windows.
