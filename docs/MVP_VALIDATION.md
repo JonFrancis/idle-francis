@@ -749,7 +749,7 @@ Os testes automatizados não foram executados. A conferência de uso real pelo p
 
 **Deploy:** a branch `feat/grandline-pokeidle-summaries` está instalada nos dois computadores. No Ubuntu, `current` aponta para `grandline-pokeidle-summaries-20261223-01`; o serviço está ativo e habilitado, `/health` respondeu HTTP 200 e `check-panel.py` passou após o restart. No Windows, o pacote foi instalado no caminho canônico e os hashes do executável e do `app.asar` coincidem com a release; a instalação anterior foi preservada para rollback. O aplicativo Windows permaneceu fechado.
 
-**Próximo passo:** revisar os resumos com sessões reais. `running` não comprova autenticação nem progresso de Hunt.
+**Próximo passo:** revisar os resumos com sessões reais. `running` não comprova autenticação nem progresso de Hunt. A issue #33 permanece aberta porque o proprietário quer continuar ajustando a apresentação.
 
 ### Confirmação da publicação dos resumos — 10 de dezembro de 2026
 
