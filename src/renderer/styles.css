@@ -126,6 +126,9 @@ h1 { margin: 6px 0 0; font-size: 25px; letter-spacing: -.04em; }
 .settings-toggle strong, .settings-toggle small { display: block; }
 .settings-toggle strong { font-size: 12px; font-weight: 650; }
 .settings-toggle small { margin-top: 5px; color: #9698a6; font-size: 10px; line-height: 1.5; }
+.settings-time-control { display: flex; align-items: center; justify-content: space-between; gap: 14px; max-width: 360px; padding: 13px 0; border-top: 1px solid #292c35; color: #e5e2ec; font-size: 12px; }
+.settings-time-control input { min-width: 120px; padding: 8px 10px; border: 1px solid #383b46; border-radius: 7px; color: #f5f2fa; background: #11141a; font: inherit; color-scheme: dark; }
+.settings-time-control input:disabled { opacity: .55; }
 .settings-card > .host-control-buttons { max-width: 280px; margin-top: 14px; }
 .settings-card > .host-control-buttons button { padding: 9px; font-size: 11px; }
 .extension-group-picker { display: grid; max-width: 420px; gap: 7px; margin: 16px 0 10px; color: #c6c3d0; font-size: 11px; }

@@ -530,6 +530,8 @@
 .shell.settings-mode .settings-toggle input,
 .shell.settings-mode .extension-card-control input { accent-color: #F0C05A; }
 .shell.settings-mode .settings-toggle small { color: #B69DB3; }
+.shell.settings-mode .settings-time-control { border-top-color: #47223F; color: #F6EEF5; }
+.shell.settings-mode .settings-time-control input { border-color: #47223F; color: #F6EEF5; background: #130A14; }
 
 .shell.settings-mode .host-control-buttons button,
 .shell.settings-mode .secondary-button {

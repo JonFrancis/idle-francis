@@ -706,6 +706,19 @@ function renderSettings() {
     byId(`settings-panel-${tabButton.dataset.settingsTab}`).hidden = !selected;
   }
 
+  const passSchedule = hostControlStatus?.pokeIdlePassSchedule;
+  const passEnabled = byId("pokeidle-pass-enabled");
+  const passTime = byId("pokeidle-pass-time");
+  const passNote = byId("pokeidle-pass-note");
+  const passScheduleAvailable = Boolean(hostControlStatus?.connected && passSchedule);
+  passEnabled.checked = passSchedule?.enabled ?? true;
+  passEnabled.disabled = !passScheduleAvailable;
+  if (document.activeElement !== passTime) passTime.value = passSchedule?.time ?? "16:00";
+  passTime.disabled = !passScheduleAvailable || !passEnabled.checked;
+  passNote.textContent = passScheduleAvailable
+    ? "Horário de Brasília. A mesma opção vale no Windows e no Ubuntu."
+    : hostControlStatus?.error || "Aguardando conexão com o controle do Ubuntu para carregar esta configuração compartilhada.";
+
   const picker = byId("extensions-group-select");
   if (!groups.some((group) => group.id === extensionGroupId)) extensionGroupId = selectedGroupId ?? groups[0]?.id ?? null;
   picker.replaceChildren();
@@ -989,6 +1002,20 @@ for (const button of document.querySelectorAll("[data-settings-tab]")) {
     render();
   });
 }
+function savePokeIdlePassSchedule() {
+  runAction(async () => {
+    try {
+      await window.idleFrancis.setPokeIdlePassSchedule({
+        enabled: byId("pokeidle-pass-enabled").checked,
+        time: byId("pokeidle-pass-time").value,
+      });
+    } finally {
+      await refresh();
+    }
+  });
+}
+byId("pokeidle-pass-enabled").addEventListener("change", savePokeIdlePassSchedule);
+byId("pokeidle-pass-time").addEventListener("change", savePokeIdlePassSchedule);
 byId("extensions-group-select").addEventListener("change", () => {
   extensionGroupId = byId("extensions-group-select").value || null;
   render();

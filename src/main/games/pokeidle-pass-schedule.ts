@@ -1,6 +1,22 @@
 const TIME_ZONE = "America/Sao_Paulo";
-const RUN_HOUR = 16;
-const RUN_MINUTE = 30;
+
+export interface PokeIdlePassSchedule {
+  enabled: boolean;
+  time: string;
+}
+
+export const DEFAULT_POKEIDLE_PASS_SCHEDULE: PokeIdlePassSchedule = {
+  enabled: true,
+  time: "16:00",
+};
+
+export function isPokeIdlePassSchedule(value: unknown): value is PokeIdlePassSchedule {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return typeof candidate.enabled === "boolean"
+    && typeof candidate.time === "string"
+    && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(candidate.time);
+}
 
 const timeFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: TIME_ZONE,
@@ -35,12 +51,15 @@ function timeZoneInstant(year: number, month: number, day: number, hour: number,
   return new Date(guess);
 }
 
-export function nextPokeIdlePassRun(now: Date): Date {
+export function nextPokeIdlePassRun(now: Date, time = DEFAULT_POKEIDLE_PASS_SCHEDULE.time): Date {
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error("Horário do Passe inválido.");
+  const runHour = Number(time.slice(0, 2));
+  const runMinute = Number(time.slice(3, 5));
   const parts = timeZoneParts(now);
-  let next = timeZoneInstant(Number(parts.year), Number(parts.month), Number(parts.day), RUN_HOUR, RUN_MINUTE);
+  let next = timeZoneInstant(Number(parts.year), Number(parts.month), Number(parts.day), runHour, runMinute);
   if (next.getTime() <= now.getTime()) {
     const tomorrow = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day) + 1));
-    next = timeZoneInstant(tomorrow.getUTCFullYear(), tomorrow.getUTCMonth() + 1, tomorrow.getUTCDate(), RUN_HOUR, RUN_MINUTE);
+    next = timeZoneInstant(tomorrow.getUTCFullYear(), tomorrow.getUTCMonth() + 1, tomorrow.getUTCDate(), runHour, runMinute);
   }
   return next;
 }

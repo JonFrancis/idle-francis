@@ -20,3 +20,26 @@ test("accepts a game-specific transition while the default host stays unchanged"
 
   assert.deepEqual(await client.requestGameSwitch(gameKey, "windows"), status);
 });
+
+test("sends the shared pass schedule to the Ubuntu authority", async () => {
+  let requestUrl = "";
+  let requestBody = "";
+  const status = {
+    connected: true,
+    activeHost: "ubuntu",
+    phase: "active",
+    transition: null,
+    hosts: { ubuntu: true, windows: true },
+    error: null,
+    pokeIdlePassSchedule: { enabled: false, time: "18:45" },
+  };
+  const client = new HttpHostControlClient("https://idle-francis.test.ts.net", async (input, init) => {
+    requestUrl = String(input);
+    requestBody = String(init?.body ?? "");
+    return new Response(JSON.stringify(status), { status: 200, headers: { "content-type": "application/json" } });
+  });
+
+  assert.deepEqual(await client.setPokeIdlePassSchedule({ enabled: false, time: "18:45" }), status);
+  assert.equal(requestUrl, "https://idle-francis.test.ts.net/api/host-control/pokeidle-pass");
+  assert.deepEqual(JSON.parse(requestBody), { schedule: { enabled: false, time: "18:45" } });
+});

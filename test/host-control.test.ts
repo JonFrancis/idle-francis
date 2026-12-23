@@ -39,19 +39,39 @@ test("upgrading removes the obsolete global Hunt setting and preserves individua
     const record = await new HostControlFileStore(path).load();
     const first = huntAccountKey("Conta A");
     const second = huntAccountKey("Conta B");
-    await writeFile(path, JSON.stringify({ ...record, pokeIdleAutoHuntMode: "manual", pokeIdleHuntModes: {
+    const previousRecord: Record<string, unknown> = { ...record, pokeIdleAutoHuntMode: "manual", pokeIdleHuntModes: {
       [first]: "outland",
       [second]: "xp",
-    } }));
+    } };
+    delete previousRecord.pokeIdlePassSchedule;
+    await writeFile(path, JSON.stringify(previousRecord));
     const coordinator = new UbuntuHostControlCoordinator(new HostControlFileStore(path), actions([]));
     try {
       assert.deepEqual((await coordinator.initialize(false)).pokeIdleHuntModes, { [first]: "outland", [second]: "xp" });
+      assert.deepEqual(coordinator.snapshot().pokeIdlePassSchedule, { enabled: true, time: "16:00" });
       assert.deepEqual((await coordinator.setPokeIdleAutoHuntMode(first, "gold")).pokeIdleHuntModes, { [first]: "gold", [second]: "xp" });
       const stored = await new HostControlFileStore(path).load();
       assert.deepEqual(stored.pokeIdleHuntModes, { [first]: "gold", [second]: "xp" });
       assert.equal("pokeIdleAutoHuntMode" in stored, false);
     } finally { coordinator.stop(); }
   } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test("preserves the configured shared pass time when the Ubuntu control service restarts", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "idle-francis-pass-schedule-"));
+  const path = join(directory, "host-control.json");
+  const original = new HostControlFileStore(path);
+  const coordinator = new UbuntuHostControlCoordinator(original, actions([]));
+  try {
+    await original.load();
+    await original.setPokeIdlePassSchedule({ enabled: true, time: "20:00" });
+    await coordinator.initialize(false);
+    assert.deepEqual(coordinator.snapshot().pokeIdlePassSchedule, { enabled: true, time: "20:00" });
+    assert.deepEqual((await new HostControlFileStore(path).load()).pokeIdlePassSchedule, { enabled: true, time: "20:00" });
+  } finally {
+    coordinator.stop();
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test("each Hunt criterion is persisted on Ubuntu and propagated to Windows on polling", async () => {
@@ -65,19 +85,28 @@ test("each Hunt criterion is persisted on Ubuntu and propagated to Windows on po
     new HostControlFileStore(path), actions([]), Date.now, () => [], (modes) => { applied = modes; }, accounts,
   );
   let windowsModes = {};
+  let windowsPassSchedule = { enabled: true, time: "16:00" };
   const transport: HostControlTransport = {
     async poll() { return coordinator.pollWindows([], accounts()); },
     async setPokeIdleAutoHuntMode(key, mode) { return coordinator.setPokeIdleAutoHuntMode(key, mode); },
+    async setPokeIdlePassSchedule(schedule) { return coordinator.setPokeIdlePassSchedule(schedule); },
     async requestSwitch(target) { return coordinator.requestSwitch(target); },
     async acknowledgeStopped(id) { return coordinator.acknowledgeStopped("windows", id); },
     async acknowledgeStarted(id) { return coordinator.acknowledgeStarted("windows", id); },
   };
   const windows = new WindowsHostControlAgent(transport, actions([]), false, 2_000, Date.now,
-    () => [], (modes) => { windowsModes = modes; }, accounts);
+    () => [], (modes) => { windowsModes = modes; }, accounts,
+    (schedule) => { windowsPassSchedule = schedule; });
   try {
     await coordinator.initialize(false);
     await windows.synchronize();
     assert.deepEqual(windowsModes, { [first]: "outland", [second]: "xp" });
+    assert.deepEqual(windowsPassSchedule, { enabled: true, time: "16:00" });
+    await windows.setPokeIdlePassSchedule({ enabled: false, time: "17:45" });
+    assert.deepEqual(windowsPassSchedule, { enabled: false, time: "17:45" });
+    await coordinator.setPokeIdlePassSchedule({ enabled: true, time: "18:10" });
+    await windows.synchronize();
+    assert.deepEqual(windowsPassSchedule, { enabled: true, time: "18:10" });
     await windows.setPokeIdleAutoHuntMode(first, "gold");
     assert.deepEqual(applied, { [first]: "gold", [second]: "xp" });
     assert.deepEqual(windowsModes, applied);
@@ -99,6 +128,7 @@ test("host control persists a two-step handoff and rejects stale acknowledgement
     const store = new HostControlFileStore(filePath);
     assert.deepEqual(await store.load(), {
       version: 2, revision: 1, phase: "active", activeHost: "ubuntu", transition: null, lastTransitionId: null, lastTransitionHost: null,
+      pokeIdlePassSchedule: { enabled: true, time: "16:00" },
       gameHosts: {}, gameKeys: { ubuntu: [], windows: [] }, knownHosts: { ubuntu: true, windows: false }, batch: null,
     });
 

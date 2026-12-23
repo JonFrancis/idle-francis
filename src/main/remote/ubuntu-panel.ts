@@ -2,6 +2,7 @@ import { libraryRevision, parseSharedLibrary } from "../runtime/game-library-syn
 import type { GameGroup } from "../games/game-library.js";
 import { isPokeIdleAutoHuntMode } from "../games/game-library.js";
 import { isHuntAccountKey, type HuntAccountPreference } from "../games/pokeidle-hunt-sync.js";
+import { isPokeIdlePassSchedule } from "../games/pokeidle-pass-schedule.js";
 import { createServer, request as proxyRequest, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { isGameControlKey, isHostKind, normalizeGameKeys, validHuntAccounts, type HostControlStatus, type UbuntuHostControlCoordinator } from "../runtime/host-control.js";
@@ -13,7 +14,7 @@ export interface UbuntuPanelOptions {
   desktopPort: number;
   assets: ReadonlyMap<string, { contentType: string; body: string | Uint8Array }>;
   hostControl: Pick<UbuntuHostControlCoordinator, "snapshot" | "requestSwitch" | "pollWindows" | "acknowledgeStopped" | "acknowledgeStarted">
-    & Partial<Pick<UbuntuHostControlCoordinator, "requestGameSwitch" | "setPokeIdleAutoHuntMode" | "setGamePower" | "acknowledgeGamePower">>;
+    & Partial<Pick<UbuntuHostControlCoordinator, "requestGameSwitch" | "setPokeIdleAutoHuntMode" | "setPokeIdlePassSchedule" | "setGamePower" | "acknowledgeGamePower">>;
   librarySync?: {
     snapshot(): GameGroup[];
     apply(revision: string, groups: GameGroup[]): Promise<GameGroup[]>;
@@ -222,6 +223,10 @@ async function handleHostControlPost(
       if (!isHuntAccountKey(values.key) || !isPokeIdleAutoHuntMode(values.mode)) { sendJson(response, 400, { error: "Critério de Hunt inválido." }); return; }
       if (!hostControl.setPokeIdleAutoHuntMode) { sendJson(response, 503, { error: "Controle de Hunt indisponível." }); return; }
       status = await hostControl.setPokeIdleAutoHuntMode(values.key, values.mode);
+    } else if (path === "/api/host-control/pokeidle-pass") {
+      if (!isPokeIdlePassSchedule(values.schedule)) { sendJson(response, 400, { error: "Configuração do Passe inválida." }); return; }
+      if (!hostControl.setPokeIdlePassSchedule) { sendJson(response, 503, { error: "Configuração do Passe indisponível." }); return; }
+      status = await hostControl.setPokeIdlePassSchedule(values.schedule);
     } else if (path === "/api/host-control/power" || path === "/api/host-control/power-ack") {
       if (!isGameControlKey(values.gameKey)) { sendJson(response, 400, { error: "Jogo inválido." }); return; }
       if (path.endsWith("/power")) {

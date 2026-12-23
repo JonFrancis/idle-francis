@@ -1,4 +1,5 @@
 import { isPokeIdleAutoHuntMode, type PokeIdleAutoHuntMode } from "../games/game-library.js";
+import type { PokeIdlePassSchedule } from "../games/pokeidle-pass-schedule.js";
 import type { HuntAccountPreference } from "../games/pokeidle-hunt-sync.js";
 import type { HostKind } from "./runtime-coordinator.js";
 import { isGameControlKey, isHostKind, validHuntModes, type HostControlStatus, type HostControlTransport } from "./host-control.js";
@@ -26,6 +27,10 @@ export class HttpHostControlClient implements HostControlTransport {
 
   setPokeIdleAutoHuntMode(key: string, mode: PokeIdleAutoHuntMode): Promise<HostControlStatus> {
     return this.#request("/api/host-control/hunt", "POST", { key, mode });
+  }
+
+  setPokeIdlePassSchedule(schedule: PokeIdlePassSchedule): Promise<HostControlStatus> {
+    return this.#request("/api/host-control/pokeidle-pass", "POST", { schedule });
   }
 
   setGamePower(gameKey: string, enabled: boolean): Promise<HostControlStatus> {

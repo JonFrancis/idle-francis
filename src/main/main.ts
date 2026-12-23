@@ -27,7 +27,7 @@ import { bindWindowsBackgroundBehavior } from "./runtime/windows-background.js";
 import { restoreGameSessions } from "./runtime/restore-game-sessions.js";
 import { startUbuntuPanel } from "./remote/ubuntu-panel.js";
 import { sumWorkingSetMiB } from "./process-memory.js";
-import { nextPokeIdlePassRun } from "./games/pokeidle-pass-schedule.js";
+import { DEFAULT_POKEIDLE_PASS_SCHEDULE, isPokeIdlePassSchedule, nextPokeIdlePassRun, type PokeIdlePassSchedule } from "./games/pokeidle-pass-schedule.js";
 import { DailyGameCheck } from "./runtime/daily-game-check.js";
 
 const host = identifyHost();
@@ -48,6 +48,7 @@ const rotomCockpitWindows = new Map<string, BrowserWindow>();
 let isQuitting = false;
 let showWindowWhenReady = false;
 let pokeIdlePassTimer: ReturnType<typeof setTimeout> | undefined;
+let pokeIdlePassSchedule: PokeIdlePassSchedule = { ...DEFAULT_POKEIDLE_PASS_SCHEDULE };
 let dailyGameCheck: DailyGameCheck | undefined;
 const checkedAccounts = new Map<string, { opened: boolean; timer: ReturnType<typeof setTimeout> | undefined }>();
 const backgroundLaunch = process.env.IDLE_FRANCIS_BACKGROUND === "1" || process.argv.includes("--background");
@@ -178,8 +179,10 @@ function mobilePanelSnapshot() {
 function schedulePokeIdlePassAutomation(): void {
   if (isQuitting) return;
   if (pokeIdlePassTimer) clearTimeout(pokeIdlePassTimer);
+  pokeIdlePassTimer = undefined;
+  if (!pokeIdlePassSchedule.enabled) return;
   const now = new Date();
-  const next = nextPokeIdlePassRun(now);
+  const next = nextPokeIdlePassRun(now, pokeIdlePassSchedule.time);
   pokeIdlePassTimer = setTimeout(() => {
     pokeIdlePassTimer = undefined;
     void runPokeIdlePassAutomation().catch((error) => {
@@ -189,13 +192,22 @@ function schedulePokeIdlePassAutomation(): void {
   pokeIdlePassTimer.unref?.();
 }
 
+function applyPokeIdlePassSchedule(schedule: PokeIdlePassSchedule): void {
+  if (!isPokeIdlePassSchedule(schedule)) return;
+  if (pokeIdlePassSchedule.enabled === schedule.enabled && pokeIdlePassSchedule.time === schedule.time) return;
+  pokeIdlePassSchedule = { ...schedule };
+  schedulePokeIdlePassAutomation();
+}
+
 async function runPokeIdlePassAutomation(): Promise<void> {
+  if (!pokeIdlePassSchedule.enabled) return;
   const accounts = library.snapshot()
     .filter((group) => getGameIntegration(group.url)?.id === "pokeidle")
     .filter((group) => canStartGameSessions(gameControlKey(group)))
     .flatMap((group) => group.accounts.map((account) => ({ group: group.name, ...account })));
 
   for (const account of accounts) {
+    if (!pokeIdlePassSchedule.enabled) break;
     let result: string;
     try {
       result = await gameSessions.claimPokeIdlePass(account.id);
@@ -413,6 +425,12 @@ ipcMain.handle("runtime:snapshot", () => ({
 }));
 
 ipcMain.handle("host-control:snapshot", () => currentHostControlStatus());
+ipcMain.handle("host-control:pokeidle-pass", async (_event, schedule: unknown) => {
+  if (!isPokeIdlePassSchedule(schedule)) throw new Error("Defina se a automação está ativa e escolha um horário válido.");
+  const control = host === "ubuntu" ? ubuntuHostControl : windowsHostControl;
+  if (!control) throw new Error("A configuração compartilhada do Passe ainda não está disponível.");
+  return control.setPokeIdlePassSchedule(schedule);
+});
 ipcMain.handle("host-control:switch", async (_event, target: unknown) => {
   if (!isHostKind(target)) throw new Error("Selecione Windows ou Ubuntu.");
   if (host === "ubuntu") {
@@ -829,11 +847,12 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
       () => library.snapshot().map(gameControlKey),
       applySharedHuntModes,
       localHuntAccounts,
+      applyPokeIdlePassSchedule,
     );
   } else {
     windowsHostControl = new WindowsHostControlAgent(new HttpHostControlClient(), hostActions, appPreferences.restoreGameSessions,
       2_000, Date.now, () => library.snapshot().map(gameControlKey),
-      applySharedHuntModes, localHuntAccounts);
+      applySharedHuntModes, localHuntAccounts, applyPokeIdlePassSchedule);
   }
   await mainWindow.loadFile(join(app.getAppPath(), "src", "renderer", "index.html"));
   if (showWindowWhenReady) {
@@ -885,6 +904,7 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
       () => library.snapshot(), applySharedLibrary);
     remoteLibrarySync.start();
   }
+  applyPokeIdlePassSchedule(currentHostControlStatus().pokeIdlePassSchedule ?? DEFAULT_POKEIDLE_PASS_SCHEDULE);
   schedulePokeIdlePassAutomation();
   dailyGameCheck = new DailyGameCheck(
     join(userData, "daily-game-check.txt"),

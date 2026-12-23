@@ -245,6 +245,31 @@ test("the Hunt endpoint requires an account key and changes only that account", 
   } finally { await panel.close(); }
 });
 
+test("the shared PokéIdle pass endpoint validates and stores the enabled state and time", async () => {
+  let schedule = { enabled: true, time: "16:00" };
+  const stub = hostControlStub();
+  const snapshot = () => ({ ...stub.snapshot(), pokeIdlePassSchedule: schedule });
+  const hostControl: UbuntuPanelOptions["hostControl"] = {
+    ...stub, snapshot,
+    async setPokeIdlePassSchedule(next) { schedule = next; return snapshot(); },
+  };
+  const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: 6089,
+    assets: new Map(), hostControl, snapshot: () => ({}), onViewingChanged() {},
+  });
+  try {
+    const address = panel.address;
+    assert.ok(address && typeof address !== "string");
+    const response = await postJson(address.port, "/api/host-control/pokeidle-pass", {
+      schedule: { enabled: false, time: "18:45" },
+    }, ownerHeaders);
+    assert.equal(response.status, 200);
+    assert.deepEqual(JSON.parse(response.body).pokeIdlePassSchedule, { enabled: false, time: "18:45" });
+    assert.equal((await postJson(address.port, "/api/host-control/pokeidle-pass", {
+      schedule: { enabled: true, time: "24:00" },
+    }, ownerHeaders)).status, 400);
+  } finally { await panel.close(); }
+});
+
 test("desktop assets stay behind panel authorization and do not receive identity or cookies", async () => {
   let forwarded = 0;
   const desktop = createServer((req, res) => {
