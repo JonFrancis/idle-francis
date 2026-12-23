@@ -749,13 +749,13 @@ Os testes automatizados não foram executados. A conferência de uso real pelo p
 
 **Deploy:** a branch `feat/grandline-pokeidle-summaries` está instalada nos dois computadores. No Ubuntu, `current` aponta para `grandline-pokeidle-summaries-20261223-01`; o serviço está ativo e habilitado, `/health` respondeu HTTP 200 e `check-panel.py` passou após o restart. No Windows, o pacote foi instalado no caminho canônico e os hashes do executável e do `app.asar` coincidem com a release; a instalação anterior foi preservada para rollback. O aplicativo Windows permaneceu fechado.
 
-**Próximo passo:** revisar os resumos com sessões reais. `running` não comprova autenticação nem progresso de Hunt. A issue #33 permanece aberta porque o proprietário quer continuar ajustando a apresentação.
+**Próximo passo:** a revisão visual do resumo Grand Line continua na #32. O proprietário aprovou o resumo PokéIdle (#33), que foi encerrado; `running` não comprova autenticação nem progresso de Hunt.
 
 ### Confirmação da publicação dos resumos — 10 de dezembro de 2026
 
 O código dos resumos está no commit `387ff3d` de `main`, já publicado em `origin/main`. Na primeira conferência, a release ativa era `~/idle-francis/releases/grandline-summary-20261210-test` e o SHA-256 de `src/main/games/grand-line-summary.ts` coincidia com o arquivo em `main`. Depois, a release `pokeidle-pass-1400-20261210-01` passou a ser a atual e contém os mesmos arquivos de resumo do PokéIdle e Grand Line que `main`. `idle-francis.service` está ativo e habilitado, `/health` responde `ready`, e a consulta autenticada confirmou o computador ativo Ubuntu com 6/6 sessões `running` e sem visualizador conectado. A configuração de computador ativo foi restaurada para Ubuntu após a checagem do pacote Windows.
 
-No Windows, o executável canônico `release/Idle Francis-win32-x64/IdleFrancis.exe` existe, e os atalhos da Área de Trabalho e do Menu Iniciar apontam para ele. Não foi necessário gerar outro pacote nem repetir deploys; esta conferência não executou testes automatizados. A revisão visual e a confirmação de Hunt real continuam pendentes nas issues #32 e #33.
+No Windows, o executável canônico `release/Idle Francis-win32-x64/IdleFrancis.exe` existe, e os atalhos da Área de Trabalho e do Menu Iniciar apontam para ele. Não foi necessário gerar outro pacote nem repetir deploys; esta conferência não executou testes automatizados. A revisão visual do Grand Line e a confirmação de Hunt real continuam pendentes na #32.
 
 ## Cancelamento do Baú Diário do Grand Line — 10 de dezembro de 2026
 
@@ -793,7 +793,7 @@ O estado persistido foi restaurado ao snapshot da primeira rodada, anterior à s
 
 **Instalação e confirmação visual:** o app Windows foi fechado, o executável usado pelo atalho da Área de Trabalho foi substituído e o app foi reaberto pelo mesmo atalho. Com uma sessão real do Valor Idle, a home mostrou a faixa de baús com ícones e quantidades e cinco linhas com retrato e nível. O arquivo de dados local `games.json` preservou o mesmo SHA-256 antes e depois da instalação. Em uma abertura anterior, a home mostrou o aviso de login até a sessão ser aberta novamente; após entrar na conta, o resumo apareceu. O proprietário autorizou a publicação deste layout em `main`.
 
-**Falta e próximo passo:** nenhuma validação adicional do layout do Valor Idle foi identificada. A issue #32 permanece aberta para a revisão visual do Grand Line; a implementação e validação restantes do PokéIdle seguem na #33.
+**Falta e próximo passo:** nenhuma validação adicional do layout do Valor Idle foi identificada. A issue #32 permanece aberta para a revisão visual do Grand Line. O resumo PokéIdle da #33 foi aprovado e encerrado.
 
 ## Computador de execução por jogo — issue #38 — 14 de dezembro de 2026
 
@@ -833,7 +833,7 @@ Os testes automatizados validam a associação dos identificadores locais, a cri
 
 **Instalação Windows:** o pacote foi construído no PCZIN e instalado lado a lado em `C:\Users\targi\AppData\Local\Programs\Idle Francis PokeIdle Preview\Idle Francis-win32-x64`. Os SHA-256 confirmados são `46AD65204DC615D009D1C50E20E01541843C797037C8FE29D576713586677F0A` para `IdleFrancis.exe` e `DA7A779A98550076FF1449C8F4BBA3EC63D88966135106F40A6B21DCF723711C` para `resources/app.asar`. A instância canônica já estava aberta na sessão interativa; quatro processos foram mantidos intactos. A prévia não foi lançada para não interromper as sessões em uso. Para testar, fechar a instância atual e executar o arquivo `IdleFrancis.exe` da pasta de prévia.
 
-**Próximo passo:** o proprietário deve revisar a nova apresentação no uso real. A issue #33 permanece aberta.
+**Aprovação:** o proprietário aprovou a nova apresentação. A issue #33 foi encerrada; o código já estava publicado em `main` e instalado no Ubuntu e no Windows. A instalação Windows canônica mais recente e a release Ubuntu `game-small-window-layout-20261223-01` incluem essa implementação, então não foi necessário repetir build, deploy ou instalação. A aprovação não altera a observação técnica de que o estado `running` sozinho não comprova uma Hunt em progresso.
 
 ## Responsividade do jogo em janelas pequenas — issue #42 — 23 de dezembro de 2026
 
