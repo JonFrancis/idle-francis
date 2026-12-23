@@ -834,3 +834,13 @@ Os testes automatizados validam a associação dos identificadores locais, a cri
 **Instalação Windows:** o pacote foi construído no PCZIN e instalado lado a lado em `C:\Users\targi\AppData\Local\Programs\Idle Francis PokeIdle Preview\Idle Francis-win32-x64`. Os SHA-256 confirmados são `46AD65204DC615D009D1C50E20E01541843C797037C8FE29D576713586677F0A` para `IdleFrancis.exe` e `DA7A779A98550076FF1449C8F4BBA3EC63D88966135106F40A6B21DCF723711C` para `resources/app.asar`. A instância canônica já estava aberta na sessão interativa; quatro processos foram mantidos intactos. A prévia não foi lançada para não interromper as sessões em uso. Para testar, fechar a instância atual e executar o arquivo `IdleFrancis.exe` da pasta de prévia.
 
 **Próximo passo:** o proprietário deve revisar a nova apresentação no uso real. A issue #33 permanece aberta.
+
+## Responsividade do jogo em janelas pequenas — issue #42 — 23 de dezembro de 2026
+
+**Causa:** o cabeçalho de contas ocupa 110 px em janelas de até 1536 px. A variável que informa essa altura estava definida apenas no elemento `#home-screen`, mas a área do jogo é um elemento irmão e continuava usando o valor padrão de 66 px. A `WebContentsView` nativa começava acima do fim do cabeçalho e podia capturar cliques destinados à faixa de contas.
+
+**Implementação:** a altura do cabeçalho passou a ser uma variável global compartilhada. Em janelas de até 1536 px, tanto o cabeçalho quanto a área do jogo usam 110 px; em telas maiores, ambos usam 66 px. A view do jogo fica abaixo da área de navegação de contas e o comportamento existente de resize continua usando os limites observados no DOM.
+
+**Validação técnica:** teste de regressão CSS incluído na suíte; `node_modules/.bin/tsx --test test/*.test.ts` passou (90/90), `node_modules/.bin/tsc -p tsconfig.json --noEmit`, `node --check` dos renderers e `git diff --check` passaram.
+
+**Próximo passo:** aplicar a versão no aplicativo e verificar os cliques em uma janela pequena com uma sessão de jogo real. Nenhuma interface foi instalada ou reiniciada nesta tarefa.

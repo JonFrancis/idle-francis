@@ -254,7 +254,6 @@
 
 /* Keep game navigation compact while reusing the shared home header. */
 #home-screen.header-only {
-  --launcher-header-height: 66px;
   inset: 0;
   height: 100vh;
   min-width: 760px;
@@ -572,7 +571,7 @@
 .shell.settings-mode .extension-state.error { border-color: #783044; color: #F1A9B0; background: #321722; }
 .shell.settings-mode .extension-state.partial { border-color: #9B7133; color: #F0C05A; background: #302417; }
 @media (max-width: 1536px) {
-  #home-screen.header-only { --launcher-header-height: 110px; }
+  :root { --launcher-header-height: 110px; }
   #home-screen.header-only .home-topbar-inner {
     height: 108px !important;
     min-height: 108px;
