@@ -747,7 +747,9 @@ Os testes automatizados não foram executados. A conferência de uso real pelo p
 
 **Validação técnica:** `node_modules/.bin/tsx --test` passou com 89/89; typecheck, build TypeScript, sintaxe dos dois renderers e `git diff --check` passaram.
 
-**Branch e próximo passo:** as duas mudanças estão juntas em `feat/grandline-pokeidle-summaries`. Não foram implantadas. Revisar visualmente com sessões reais depois da publicação; `running` não comprova autenticação nem progresso de Hunt.
+**Deploy:** a branch `feat/grandline-pokeidle-summaries` está instalada nos dois computadores. No Ubuntu, `current` aponta para `grandline-pokeidle-summaries-20261223-01`; o serviço está ativo e habilitado, `/health` respondeu HTTP 200 e `check-panel.py` passou após o restart. No Windows, o pacote foi instalado no caminho canônico e os hashes do executável e do `app.asar` coincidem com a release; a instalação anterior foi preservada para rollback. O aplicativo Windows permaneceu fechado.
+
+**Próximo passo:** revisar os resumos com sessões reais. `running` não comprova autenticação nem progresso de Hunt.
 
 ### Confirmação da publicação dos resumos — 10 de dezembro de 2026
 
