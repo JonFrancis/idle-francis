@@ -193,23 +193,33 @@ function renderPokeIdleAccountSummary(summary, state, autoHuntMode = "xp") {
     const placeholder = state === "stopped" ? "Sessão parada"
       : state === "disconnected" ? "Falha ao abrir"
         : "Lendo dados da Hunt…";
-    return `<div class="pokeidle-summary"><span class="pokeidle-summary-line">${placeholder}</span></div>`;
+    const huntIndicator = state === "hunting" ? "active" : "inactive";
+    return `<div class="pokeidle-summary"><div class="pokeidle-summary-line pokeidle-summary-huntline">
+      <span class="pokeidle-hunt-indicator ${huntIndicator}" aria-hidden="true"></span>
+      <span class="pokeidle-hunt-fallback">${escapeHtml(placeholder)}</span>
+    </div></div>`;
   }
   const isOutlandHunt = autoHuntMode === "outland";
   const ultraBalls = Number.isSafeInteger(summary.ultraBalls) && summary.ultraBalls >= 0 ? summary.ultraBalls : 0;
   const goldenPotions = Number.isSafeInteger(summary.goldenPotions) && summary.goldenPotions >= 0 ? summary.goldenPotions : 0;
-  const statusText = state === "hunting" ? "Hunt ativa"
+  const statusText = state === "hunting" ? "Caçando"
     : state === "idle" ? summary.statusText || "Sem ganho recente de XP"
       : state === "outside" ? "Sem Hunt"
         : state === "disconnected" ? summary.statusText || "Jogo sem conexão"
-          : summary.statusText || "Verificando Hunt…";
+          : state === "stopped" ? "Sessão parada"
+            : summary.statusText || "Verificando Hunt…";
+  const huntIndicator = state === "hunting" ? "active" : "inactive";
   const activePokemon = summary.activePokemon?.name
     ? `<span class="pokeidle-active-pokemon" title="${escapeHtml(summary.activePokemon.name)}">
         ${summary.activePokemon.sprite ? `<img src="${escapeHtml(summary.activePokemon.sprite)}" alt="" />` : ""}
         <span>${escapeHtml(summary.activePokemon.name)}</span>
       </span>`
     : "";
+  const huntIndicatorMarkup = activePokemon
+    ? `<span class="pokeidle-hunt-indicator ${huntIndicator}" role="img" aria-label="${escapeHtml(statusText)}" title="${escapeHtml(statusText)}"></span>`
+    : `<span class="pokeidle-hunt-indicator ${huntIndicator}" aria-hidden="true"></span>`;
   const huntDuration = formatPokeIdleHuntDuration(summary, state);
+  const hasLowInventory = ultraBalls < 1_000 || goldenPotions < 1_000;
   const best = summary.bestPokemon
     ? `${summary.bestPokemon.shiny ? "✦ " : ""}${escapeHtml(summary.bestPokemon.name)}${summary.bestPokemon.note == null ? "" : ` · ${summary.bestPokemon.note.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}`}`
     : "";
@@ -220,11 +230,11 @@ function renderPokeIdleAccountSummary(summary, state, autoHuntMode = "xp") {
       </span>`).join("")
     : "<span>nenhum drop raro</span>";
   return `<div class="pokeidle-summary" title="${escapeHtml(statusText)}">
-    <span class="pokeidle-summary-line">Pokébolas: ${ultraBalls}</span>
-    <span class="pokeidle-summary-line">Poções: ${goldenPotions}</span>
-    <div class="pokeidle-summary-line pokeidle-summary-statusline">
-      <span class="pokeidle-summary-status">${escapeHtml(statusText)}</span>${activePokemon}${huntDuration ? `<span> · ${huntDuration}</span>` : ""}
+    <div class="pokeidle-summary-line pokeidle-summary-huntline">
+      ${huntIndicatorMarkup}
+      ${activePokemon || `<span class="pokeidle-hunt-fallback">${escapeHtml(statusText)}</span>`}${huntDuration ? `<span class="pokeidle-hunt-duration">· ${huntDuration}</span>` : ""}
     </div>
+    <span class="pokeidle-summary-line pokeidle-inventory-line${hasLowInventory ? " low-stock" : ""}"${hasLowInventory ? " title=\"Estoque abaixo de 1.000; compre mais.\"" : ""}>Pokébolas: ${ultraBalls} · Poções: ${goldenPotions}</span>
     ${isOutlandHunt ? "" : `<span class="pokeidle-summary-line">Shiny: ${summary.shiniesSeen}/${summary.shiniesCaught}</span>`}
     ${best ? `<span class="pokeidle-summary-line">${best}</span>` : ""}
     ${isOutlandHunt ? `<div class="pokeidle-summary-line pokeidle-rare-drops"><span class="pokeidle-rare-drops-label">Drops raros:</span>${rareDrops}</div>` : ""}

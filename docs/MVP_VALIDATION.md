@@ -820,3 +820,13 @@ Código da versão Ubuntu `ultra-focus-20261220-02` incorporado à main. TypeScr
 ## Sincronização da biblioteca
 
 Os testes automatizados validam a associação dos identificadores locais, a criação e remoção de contas, conflitos, limites e a autorização do endpoint privado. Os 84 testes passaram, incluindo um teste de criação nos dois sentidos com serviços simulados. A release 1.1.0 foi implantada no Ubuntu e o pacote Windows foi atualizado. A primeira sincronização real importou os três jogos e sete contas e confirmou os identificadores compartilhados. O painel privado respondeu e o serviço está habilitado com linger. O reboot completo e a autenticação em jogos reais seguem sem validação.
+
+## Refinamento do resumo PokéIdle — issue #33 — 23 de dezembro de 2026
+
+**Pedido:** manter nome e nível na primeira linha. Na segunda, remover o texto “Hunt ativa” e mostrar um quadrado verde quando a Hunt progride ou vermelho nos demais estados, seguido do sprite e nome do Pokémon e do tempo enquanto ativo. Abaixo, combinar Pokébolas e Poções; deixar a linha vermelha quando Ultra Balls ou Golden Potions estiverem abaixo de 1.000. Preservar Shiny, melhor captura e Drops raros abaixo dessa linha.
+
+**Implementação:** a home e o Painel do Ubuntu usam a nova ordem. O sprite PNG embutido continua opcional e o CSP do painel agora permite imagens `data:`. As condições existentes de Shiny e Drops raros por Outland foram preservadas.
+
+**Validação:** os testes específicos de resumo PokéIdle passaram (6/6), os testes do painel Ubuntu passaram (9/9), assim como `npm run typecheck`, `node --check` para os dois renderers e `git diff --check`. Uma prévia local com dados fictícios mostra uma Hunt ativa e outra sem progresso. Nenhuma sessão real foi aberta ou alterada.
+
+**Estado e próximo passo:** a implementação está na branch `feat/pokeidle-summary-refinement`; ainda não foi instalada no Ubuntu nem no Windows. O proprietário deve revisar a prévia antes de decidir os próximos ajustes. A issue #33 permanece aberta.

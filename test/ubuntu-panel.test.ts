@@ -41,23 +41,31 @@ test("the mobile panel opens the account menu without a remote game viewer", asy
   assert.doesNotMatch(html, /Abrir aplicativo|Para conferir|Visão das sessões/i);
 });
 
-test("mobile account titles omit status text and keep it once in the summary", async () => {
+test("mobile account titles omit status text and show game-specific status", async () => {
   const source = await readFile("src/panel/panel.js", "utf8");
   const render = runInNewContext(`${source.slice(0, source.indexOf("function renderGroups("))}; renderAccount`) as
     (account: object, group: object, sessions: Map<string, object>) => string;
   const cases = [
-    { integrationId: "pokeidle", session: { status: "running", pokeIdleSummary: { huntState: "hunting" } }, label: "Hunt ativa" },
+    { integrationId: "pokeidle", session: { status: "running", pokeIdleSummary: { huntState: "hunting" } }, indicator: "active" },
+    { integrationId: "pokeidle", session: { status: "running", pokeIdleSummary: { huntState: "outside" } }, indicator: "inactive" },
     { integrationId: "grand-line-idleverse", session: { status: "running", grandLineSummary: { huntState: "hunting", accountLevel: 12 } }, label: "Caçando" },
     { integrationId: "valor-idle", session: { status: "running", valorIdleSummary: { heroes: [], chests: [] } }, label: "Página aberta" },
     { integrationId: "other", session: { status: "running" }, label: "Página aberta" },
     { integrationId: "pokeidle", session: { status: "failed" }, label: "Jogo sem conexão" },
   ];
-  for (const { integrationId, session, label } of cases) {
+  for (const { integrationId, session, label, indicator } of cases) {
     const html = render({ id: "a", name: "Conta" }, { integrationId }, new Map([["a", session]]));
     const title = html.match(/<div class="account-title">([\s\S]*?)<\/div>/)?.[1];
     assert.ok(title, integrationId);
-    assert.ok(!title.includes(label), integrationId);
-    assert.equal(html.split(label).length - 1, 1, integrationId);
+    if (indicator) {
+      assert.ok(!title.includes("Hunt ativa"), integrationId);
+      assert.match(html, new RegExp(`pokeidle-hunt-indicator ${indicator}`));
+    } else {
+      assert.ok(label, integrationId);
+      assert.ok(!title.includes(label), integrationId);
+      const visibleText = html.replace(/<[^>]*>/g, "");
+      assert.equal(visibleText.split(label).length - 1, 1, integrationId);
+    }
   }
 });
 
@@ -83,13 +91,16 @@ test("the mobile panel includes a Chrome-installable manifest and correctly size
   assert.ok(manifest.icons.some((entry: { purpose?: string }) => entry.purpose?.includes("maskable")));
 });
 
-function get(port: number, path: string, headers: Record<string, string> = {}): Promise<{ status: number; body: string; contentType: string | undefined }> {
+function get(port: number, path: string, headers: Record<string, string> = {}): Promise<{
+  status: number; body: string; contentType: string | undefined; headers: import("node:http").IncomingHttpHeaders;
+}> {
   return new Promise((resolve, reject) => {
     const req = request({ host: "127.0.0.1", port, path, headers }, response => {
       let body = "";
       response.setEncoding("utf8");
       response.on("data", chunk => { body += chunk; });
-      response.on("end", () => resolve({ status: response.statusCode ?? 0, body, contentType: response.headers["content-type"] }));
+      response.on("end", () => resolve({ status: response.statusCode ?? 0, body,
+        contentType: response.headers["content-type"], headers: response.headers }));
     });
     req.on("error", reject);
     req.end();
@@ -136,6 +147,7 @@ test("the Ubuntu panel only exposes local account status to the configured Tails
       "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" });
     assert.equal(navigation.status, 200);
     assert.equal(navigation.body, "<h1>Ubuntu</h1>");
+    assert.match(String(navigation.headers["content-security-policy"]), /img-src 'self' data:/);
     assert.equal((await get(address.port, "/api/status", { ...ownerHeaders, "sec-fetch-site": "cross-site",
       "sec-fetch-mode": "cors", "sec-fetch-dest": "empty" })).status, 403);
     assert.equal((await get(address.port, "/", { ...ownerHeaders, "sec-fetch-site": "cross-site",

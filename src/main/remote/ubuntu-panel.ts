@@ -101,7 +101,7 @@ export async function startUbuntuPanel(options: UbuntuPanelOptions) {
     const asset = options.assets.get(path);
     if (!asset) { sendJson(response, 404, { error: "Não encontrado." }); return; }
     response.writeHead(200, { "content-type": asset.contentType, "cache-control": "no-store", "x-content-type-options": "nosniff",
-      "x-frame-options": "SAMEORIGIN", "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self'; frame-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'" });
+      "x-frame-options": "SAMEORIGIN", "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'" });
     response.end(request.method === "HEAD" ? undefined : asset.body);
   });
 

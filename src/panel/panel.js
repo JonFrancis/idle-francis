@@ -58,24 +58,44 @@ function formatPokeIdleHuntDuration(summary, state, now = Date.now()) {
 }
 
 function renderPokeIdleSummary(summary, session, autoHuntMode = "xp") {
-  if (!summary) return `<span>${escapeHtml(statusPresentation(session, "pokeidle").label)}</span>`;
+  if (!summary) {
+    const status = statusPresentation(session, "pokeidle");
+    return `<span class="pokeidle-summary-huntline">
+      <span class="pokeidle-hunt-indicator inactive" aria-hidden="true"></span>
+      <span class="pokeidle-hunt-fallback">${escapeHtml(status.label)}</span>
+    </span>`;
+  }
   const state = pokeIdleState(session);
   const status = statusPresentation(session, "pokeidle");
   const isOutlandHunt = autoHuntMode === "outland";
   const ultraBalls = Number.isSafeInteger(summary.ultraBalls) && summary.ultraBalls >= 0 ? summary.ultraBalls : 0;
   const goldenPotions = Number.isSafeInteger(summary.goldenPotions) && summary.goldenPotions >= 0 ? summary.goldenPotions : 0;
-  const activePokemon = summary.activePokemon?.name ? ` · ${escapeHtml(summary.activePokemon.name)}` : "";
+  const statusText = state === "hunting" ? "Caçando"
+    : state === "stopped" ? "Sessão parada"
+      : status.label;
+  const huntIndicator = state === "hunting" ? "active" : "inactive";
+  const activePokemon = summary.activePokemon?.name
+    ? `<span class="pokeidle-active-pokemon" title="${escapeHtml(summary.activePokemon.name)}">
+        ${summary.activePokemon.sprite ? `<img src="${escapeHtml(summary.activePokemon.sprite)}" alt="" />` : ""}
+        <span>${escapeHtml(summary.activePokemon.name)}</span>
+      </span>`
+    : "";
+  const huntIndicatorMarkup = activePokemon
+    ? `<span class="pokeidle-hunt-indicator ${huntIndicator}" role="img" aria-label="${escapeHtml(statusText)}" title="${escapeHtml(statusText)}"></span>`
+    : `<span class="pokeidle-hunt-indicator ${huntIndicator}" aria-hidden="true"></span>`;
   const huntDuration = formatPokeIdleHuntDuration(summary, state);
+  const hasLowInventory = ultraBalls < 1_000 || goldenPotions < 1_000;
   const best = summary.bestPokemon
     ? `${summary.bestPokemon.shiny ? "✦ " : ""}${escapeHtml(summary.bestPokemon.name)}${summary.bestPokemon.note == null ? "" : ` · ${summary.bestPokemon.note.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}`}`
     : "";
   const rareDrops = Array.isArray(summary.rareDrops) && summary.rareDrops.length
     ? summary.rareDrops.map((drop) => `${drop.count}× ${escapeHtml(drop.name)}`).join(" · ")
     : "nenhum drop raro";
-  const safeStatus = state === "hunting" ? "good" : state === "idle" || state === "outside" || state === "disconnected" ? status.tone : "warning";
-  return `<span>Pokébolas: ${ultraBalls}</span>
-    <span>Poções: ${goldenPotions}</span>
-    <span class="${safeStatus}">${escapeHtml(status.label)}${activePokemon}${huntDuration ? ` · ${huntDuration}` : ""}</span>
+  return `<span class="pokeidle-summary-huntline">
+      ${huntIndicatorMarkup}
+      ${activePokemon || `<span class="pokeidle-hunt-fallback">${escapeHtml(statusText)}</span>`}${huntDuration ? `<span class="pokeidle-hunt-duration">· ${huntDuration}</span>` : ""}
+    </span>
+    <span class="pokeidle-inventory-line${hasLowInventory ? " low-stock" : ""}"${hasLowInventory ? " title=\"Estoque abaixo de 1.000; compre mais.\"" : ""}>Pokébolas: ${ultraBalls} · Poções: ${goldenPotions}</span>
     ${isOutlandHunt ? "" : `<span>Shiny: ${Number(summary.shiniesSeen) || 0}/${Number(summary.shiniesCaught) || 0}</span>`}
     ${best ? `<span>${best}</span>` : ""}
     ${isOutlandHunt ? `<span>Drops raros: ${rareDrops}</span>` : ""}`;

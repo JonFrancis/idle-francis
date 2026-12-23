@@ -57,7 +57,7 @@ test("PokéIdle reads the game's session clock for the active hunt", async () =>
   assert.ok(Math.abs((reported?.sessionStartedAt ?? 0) - (now - 8_130_000)) <= 5_000);
 });
 
-test("PokéIdle home summaries prioritize inventory and show Hunt-specific details", async () => {
+test("PokéIdle home and panel summaries show Hunt status before low-stock inventory", async () => {
   const loadFunction = async (path: string, name: string, globals: Record<string, unknown>) => {
     const source = await readFile(resolve(__dirname, path), "utf8");
     const start = source.indexOf(`function ${name}(`);
@@ -73,7 +73,16 @@ test("PokéIdle home summaries prioritize inventory and show Hunt-specific detai
     formatPokeIdleHuntDuration: () => "",
   });
   const pokeIdleState = () => "hunting";
-  const statusPresentation = () => ({ label: "Hunt ativa", tone: "good" });
+  const statusPresentation = (session: { status?: string; pokeIdleSummary?: { huntState?: string } }, integrationId: string) => {
+    if (integrationId !== "pokeidle") return { label: "Hunt ativa", tone: "good" };
+    if (session.status === "failed" || session.pokeIdleSummary?.huntState === "disconnected") {
+      return { label: "Jogo sem conexão", tone: "error" };
+    }
+    if (session.pokeIdleSummary?.huntState === "outside") return { label: "Sem Hunt", tone: "error" };
+    if (session.pokeIdleSummary?.huntState === "idle") return { label: "Sem ganho recente de XP", tone: "warning" };
+    if (session.pokeIdleSummary?.huntState === "hunting") return { label: "Caçando", tone: "good" };
+    return { label: "Verificando Hunt…", tone: "warning" };
+  };
   const renderPanelSummary = await loadFunction("../src/panel/panel.js", "renderPokeIdleSummary", {
     escapeHtml,
     formatPokeIdleHuntDuration: () => "",
@@ -85,6 +94,7 @@ test("PokéIdle home summaries prioritize inventory and show Hunt-specific detai
     ultraBalls: 37,
     goldenPotions: 12,
     huntState: "hunting",
+    activePokemon: { name: "Pikachu", sprite: "data:image/png;base64,aGVsbG8=" },
     shiniesSeen: 14,
     shiniesCaught: 3,
     rareDrops: [{ field: "fragShiny", name: "Shiny Stone Fragment", count: 2 }],
@@ -96,13 +106,30 @@ test("PokéIdle home summaries prioritize inventory and show Hunt-specific detai
   const standard = renderSummary(summary, "hunting", "xp");
   const standardText = standard.replace(/<[^>]*>/g, "");
   assert.ok(standardText.indexOf("Pokébolas: 37") < standardText.indexOf("Poções: 12"));
+  assert.ok(standard.indexOf("pokeidle-summary-huntline") < standard.indexOf("pokeidle-inventory-line"));
+  assert.ok(standard.indexOf("pokeidle-inventory-line") < standard.indexOf("Shiny:"));
+  assert.match(standard, /pokeidle-hunt-indicator active/);
+  assert.match(standard, /src="data:image\/png;base64,aGVsbG8="/);
+  assert.match(standard, /pokeidle-inventory-line low-stock/);
+  assert.doesNotMatch(standard, /Hunt ativa/);
   assert.match(standardText, /Shiny: 14\/3/);
   assert.match(standardText, /Pikachu · 8,625/);
   assert.doesNotMatch(standardText, /Destaque|nota|Drops raros/);
 
+  const stocked = renderSummary({ ...summary, ultraBalls: 1000, goldenPotions: 1000 }, "hunting", "xp");
+  assert.match(stocked, /Pokébolas: 1000 · Poções: 1000/);
+  assert.doesNotMatch(stocked, /pokeidle-inventory-line low-stock/);
+  const lowPotions = renderSummary({ ...summary, ultraBalls: 1000, goldenPotions: 999 }, "hunting", "xp");
+  assert.match(lowPotions, /pokeidle-inventory-line low-stock/);
+
   const standardPanelText = renderPanelSummary(summary, { status: "running" }, "xp").replace(/<[^>]*>/g, "");
   assert.match(standardPanelText, /Pokébolas: 37[\s\S]*Poções: 12[\s\S]*Shiny: 14\/3/);
   assert.doesNotMatch(standardPanelText, /Destaque|nota|Drops raros/);
+  const standardPanel = renderPanelSummary(summary, { status: "running" }, "xp");
+  assert.match(standardPanel, /pokeidle-hunt-indicator active/);
+  assert.match(standardPanel, /src="data:image\/png;base64,aGVsbG8="/);
+  assert.match(standardPanel, /pokeidle-inventory-line low-stock/);
+  assert.doesNotMatch(standardPanel, /Hunt ativa/);
 
   const outland = renderSummary(summary, "hunting", "outland");
   const outlandText = outland.replace(/<[^>]*>/g, "");
