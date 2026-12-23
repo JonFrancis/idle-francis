@@ -739,6 +739,16 @@ Os testes automatizados não foram executados. A conferência de uso real pelo p
 
 **Próximo passo:** revisar em uma sessão real os estados em andamento, concluído e recompensa disponível. A revisão visual pelo proprietário continua pendente; manter #32 aberta até essa confirmação.
 
+### Implementação conjunta dos resumos #32 e #33 — 23 de dezembro de 2026
+
+**Grand Line:** quando a lista contém missões e todas estão completas com a recompensa coletada, a home e o Painel do Ubuntu substituem os cartões por **Todas as missões estão completas.** Se houver missão incompleta, estado desconhecido ou recompensa disponível, os dados existentes continuam visíveis.
+
+**PokéIdle:** o nível aparece junto ao nome da conta. Ultra Balls e Golden Potions aparecem primeiro; Shiny usa `X/X` e some para contas com critério de Hunt Outland. A melhor captura mostra somente Pokémon e nota numérica. A seção de Drops raros aparece apenas para contas em Outland. A apresentação foi alinhada entre home e Painel do Ubuntu.
+
+**Validação técnica:** `node_modules/.bin/tsx --test` passou com 89/89; typecheck, build TypeScript, sintaxe dos dois renderers e `git diff --check` passaram.
+
+**Branch e próximo passo:** as duas mudanças estão juntas em `feat/grandline-pokeidle-summaries`. Não foram implantadas. Revisar visualmente com sessões reais depois da publicação; `running` não comprova autenticação nem progresso de Hunt.
+
 ### Confirmação da publicação dos resumos — 10 de dezembro de 2026
 
 O código dos resumos está no commit `387ff3d` de `main`, já publicado em `origin/main`. Na primeira conferência, a release ativa era `~/idle-francis/releases/grandline-summary-20261210-test` e o SHA-256 de `src/main/games/grand-line-summary.ts` coincidia com o arquivo em `main`. Depois, a release `pokeidle-pass-1400-20261210-01` passou a ser a atual e contém os mesmos arquivos de resumo do PokéIdle e Grand Line que `main`. `idle-francis.service` está ativo e habilitado, `/health` responde `ready`, e a consulta autenticada confirmou o computador ativo Ubuntu com 6/6 sessões `running` e sem visualizador conectado. A configuração de computador ativo foi restaurada para Ubuntu após a checagem do pacote Windows.

@@ -20,6 +20,8 @@ export interface PokeIdleHuntPokemon {
 
 export interface PokeIdleSummaryPayload {
   trainerLevel: number | null;
+  ultraBalls: number;
+  goldenPotions: number;
   huntState: PokeIdleHuntState;
   statusText: string;
   activePokemon: PokeIdleHuntPokemon | null;
@@ -97,6 +99,8 @@ export function sanitizePokeIdleSummary(value: unknown): PokeIdleSummaryPayload 
 
   return {
     trainerLevel,
+    ultraBalls: integer(input.ultraBalls) ?? 0,
+    goldenPotions: integer(input.goldenPotions) ?? 0,
     huntState,
     statusText: typeof input.statusText === "string" ? input.statusText.trim().slice(0, 100) : "",
     activePokemon,
@@ -112,6 +116,8 @@ export function sanitizePokeIdleSummary(value: unknown): PokeIdleSummaryPayload 
 export function pokeIdleSummaryScript(): string {
   return `(() => {
     const key = "__idleFrancisPokeIdleSummary";
+    const ULTRA_BALL_ID = 4;
+    const GOLDEN_POTION_ID = 70070;
     const previous = window[key];
     if (previous?.timer) window.clearInterval(previous.timer);
     previous?.unsubscribeWelcome?.();
@@ -416,6 +422,8 @@ export function pokeIdleSummaryScript(): string {
         const trainerLevelMatch = trainerLevelText.match(/\d+/);
         const trainerLevelRaw = Number(trainerLevelMatch?.[0] ?? eu?.level);
         const trainerLevel = Number.isSafeInteger(trainerLevelRaw) && trainerLevelRaw >= 0 ? trainerLevelRaw : null;
+        const ultraBalls = count(eu?.balls?.[ULTRA_BALL_ID]);
+        const goldenPotions = count(eu?.items?.[GOLDEN_POTION_ID]);
         const readSessionCount = (field) => count(session?.[field]
           ?? document.querySelector('#eco-achados [data-campo="' + field + '"] b')?.textContent);
         const rareDrops = Object.entries(RARE_DROPS).flatMap(([field, fallbackName]) => {
@@ -430,6 +438,8 @@ export function pokeIdleSummaryScript(): string {
         const bestPokemon = await chooseBestCapture(history, sessionStartedAt);
         const payload = {
           trainerLevel,
+          ultraBalls,
+          goldenPotions,
           huntState,
           statusText,
           activePokemon,

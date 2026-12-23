@@ -226,6 +226,44 @@ test("Grand Line home and panel render dynamic mission labels, progress, status,
   assert.match(panelRender({ accountLevel: null, huntState: "unknown", missions: [] }, { status: "running" }), /Missões não observadas/);
 });
 
+test("Grand Line home and panel replace claimed missions with one completion message", () => {
+  const mainRender = loadFunction("../src/renderer/renderer.js", "renderGrandLineAccountSummary", { escapeHtml });
+  const panelRender = loadFunction("../src/panel/panel.js", "renderGrandLineSummary", {
+    escapeHtml,
+    grandLineState: (session: { grandLineSummary?: { huntState?: string } }) => session.grandLineSummary?.huntState ?? "unknown",
+  });
+  const allClaimed = sanitizeGrandLineSummary({
+    accountLevel: 97,
+    huntState: "hunting",
+    missions: [dailyMission("Missão um", 10, 10, true, true), dailyMission("Missão dois", 5, 5, true, true)],
+  });
+  assert.ok(allClaimed);
+  const completeHtml = [
+    mainRender(allClaimed, "hunting"),
+    panelRender(allClaimed, { status: "running", grandLineSummary: allClaimed }),
+  ];
+  for (const html of completeHtml) {
+    const visibleText = html.replace(/<[^>]*>/g, "");
+    assert.match(visibleText, /Todas as missões estão completas\./);
+    assert.doesNotMatch(visibleText, /Missão um|Missão dois/);
+  }
+
+  const unclaimed = sanitizeGrandLineSummary({
+    accountLevel: 97,
+    huntState: "hunting",
+    missions: [dailyMission("Recompensa disponível", 5, 5, true, false)],
+  });
+  assert.ok(unclaimed);
+  for (const html of [
+    mainRender(unclaimed, "hunting"),
+    panelRender(unclaimed, { status: "running", grandLineSummary: unclaimed }),
+  ]) {
+    assert.doesNotMatch(html, /Todas as missões estão completas/);
+    assert.match(html, /Recompensa disponível/);
+    assert.match(html, /Recompensa pendente/);
+  }
+});
+
 test("Grand Line session manager retains sanitized dynamic mission cards", () => {
   const handle: GameWindowHandle = {
     getWebContentsId: () => 75,

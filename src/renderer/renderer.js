@@ -182,14 +182,22 @@ function formatPokeIdleHuntDuration(summary, state, now = Date.now()) {
   return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}min`;
 }
 
-function renderPokeIdleAccountSummary(summary, state) {
+function renderPokeIdleAccountName(accountName, summary) {
+  const level = Number.isSafeInteger(summary?.trainerLevel)
+    ? `<span class="pokeidle-account-level">Nv. ${summary.trainerLevel}</span>` : "";
+  return `<span class="text-xs font-semibold text-[#F6EEF5] truncate">${escapeHtml(accountName)}</span>${level}`;
+}
+
+function renderPokeIdleAccountSummary(summary, state, autoHuntMode = "xp") {
   if (!summary) {
     const placeholder = state === "stopped" ? "Sessão parada"
       : state === "disconnected" ? "Falha ao abrir"
         : "Lendo dados da Hunt…";
     return `<div class="pokeidle-summary"><span class="pokeidle-summary-line">${placeholder}</span></div>`;
   }
-  const level = Number.isSafeInteger(summary.trainerLevel) ? summary.trainerLevel : "indisponível";
+  const isOutlandHunt = autoHuntMode === "outland";
+  const ultraBalls = Number.isSafeInteger(summary.ultraBalls) && summary.ultraBalls >= 0 ? summary.ultraBalls : 0;
+  const goldenPotions = Number.isSafeInteger(summary.goldenPotions) && summary.goldenPotions >= 0 ? summary.goldenPotions : 0;
   const statusText = state === "hunting" ? "Hunt ativa"
     : state === "idle" ? summary.statusText || "Sem ganho recente de XP"
       : state === "outside" ? "Sem Hunt"
@@ -203,8 +211,8 @@ function renderPokeIdleAccountSummary(summary, state) {
     : "";
   const huntDuration = formatPokeIdleHuntDuration(summary, state);
   const best = summary.bestPokemon
-    ? `Destaque: ${summary.bestPokemon.shiny ? "✦ " : ""}${escapeHtml(summary.bestPokemon.name)}${summary.bestPokemon.note == null ? "" : ` · nota ${summary.bestPokemon.note.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}`}`
-    : "Destaque: nenhuma captura nesta sessão";
+    ? `${summary.bestPokemon.shiny ? "✦ " : ""}${escapeHtml(summary.bestPokemon.name)}${summary.bestPokemon.note == null ? "" : ` · ${summary.bestPokemon.note.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}`}`
+    : "";
   const rareDrops = Array.isArray(summary.rareDrops) && summary.rareDrops.length > 0
     ? summary.rareDrops.map((drop) => `<span class="pokeidle-rare-drop" title="${escapeHtml(drop.name)}">
         ${drop.icon ? `<img src="${escapeHtml(drop.icon)}" alt="" />` : ""}
@@ -212,12 +220,14 @@ function renderPokeIdleAccountSummary(summary, state) {
       </span>`).join("")
     : "<span>nenhum drop raro</span>";
   return `<div class="pokeidle-summary" title="${escapeHtml(statusText)}">
+    <span class="pokeidle-summary-line">Pokébolas: ${ultraBalls}</span>
+    <span class="pokeidle-summary-line">Poções: ${goldenPotions}</span>
     <div class="pokeidle-summary-line pokeidle-summary-statusline">
       <span class="pokeidle-summary-status">${escapeHtml(statusText)}</span>${activePokemon}${huntDuration ? `<span> · ${huntDuration}</span>` : ""}
     </div>
-    <span class="pokeidle-summary-line">Nv. ${level} · Shiny: ${summary.shiniesSeen} vistos / ${summary.shiniesCaught} capturados</span>
-    <span class="pokeidle-summary-line">${best}</span>
-    <div class="pokeidle-summary-line pokeidle-rare-drops"><span class="pokeidle-rare-drops-label">Drops raros:</span>${rareDrops}</div>
+    ${isOutlandHunt ? "" : `<span class="pokeidle-summary-line">Shiny: ${summary.shiniesSeen}/${summary.shiniesCaught}</span>`}
+    ${best ? `<span class="pokeidle-summary-line">${best}</span>` : ""}
+    ${isOutlandHunt ? `<div class="pokeidle-summary-line pokeidle-rare-drops"><span class="pokeidle-rare-drops-label">Drops raros:</span>${rareDrops}</div>` : ""}
   </div>`;
 }
 
@@ -227,7 +237,10 @@ function renderGrandLineAccountSummary(summary, state) {
     : state === "idle" || state === "stopped" ? "Sem Hunt"
       : "Verificando";
   const missions = Array.isArray(summary?.missions) ? summary.missions.slice(0, 20) : [];
-  const missionLines = missions.length > 0
+  const allMissionsClaimed = missions.length > 0 && missions.every((mission) => mission?.done === true && mission?.rewardCollected === true);
+  const missionLines = allMissionsClaimed
+    ? '<span class="grandline-summary-missions-complete">Todas as missões estão completas.</span>'
+    : missions.length > 0
     ? missions.map((mission) => {
       const label = typeof mission?.label === "string" ? mission.label : "Missão sem nome";
       const completed = mission?.done === true;
@@ -398,10 +411,12 @@ function renderHome() {
           <div class="min-w-0">
             <div class="flex items-center gap-1.5">
               <span class="w-1.5 h-1.5 rounded-sm ${dotColor} shrink-0"></span>
-              <span class="text-xs font-semibold text-[#F6EEF5] truncate">${escapeHtml(account.name)}</span>
+              ${isPokeIdle
+                ? renderPokeIdleAccountName(account.name, pokeIdleSummary)
+                : `<span class="text-xs font-semibold text-[#F6EEF5] truncate">${escapeHtml(account.name)}</span>`}
             </div>
             ${isPokeIdle
-              ? `<div class="pl-3">${renderPokeIdleAccountSummary(pokeIdleSummary, pokeIdleState)}</div>`
+              ? `<div class="pl-3">${renderPokeIdleAccountSummary(pokeIdleSummary, pokeIdleState, account.autoHuntMode)}</div>`
               : isGrandLine
                 ? `<div class="pl-3">${renderGrandLineAccountSummary(grandLineSummary, grandLineState)}</div>`
                 : isValorIdle

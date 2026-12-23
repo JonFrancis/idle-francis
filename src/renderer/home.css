@@ -216,6 +216,7 @@
 #home-screen .mission-complete-indicator { color: #4ADE80; font-size: 13px; font-weight: 800; line-height: 1; }
 #home-screen .mission-reward-indicator { display: inline-flex; width: 14px; height: 14px; align-items: center; justify-content: center; border: 1px solid #F0C05A; border-radius: 50%; color: #F0C05A; font-size: 10px; font-weight: 800; line-height: 1; }
 #home-screen .grandline-summary-missions-empty { color: #F0C05A; font-style: italic; }
+#home-screen .grandline-summary-missions-complete { color: #4ADE80; font-weight: 600; }
 #home-screen .valoridle-summary { display: grid; gap: 3px; color: #B69DB3; font-size: 11px; line-height: 1.3; }
 #home-screen .valoridle-chest-row { display: flex; align-items: center; flex-wrap: nowrap; gap: 7px; min-width: 0; }
 #home-screen .valoridle-chest { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 3px; white-space: nowrap; }
@@ -231,9 +232,10 @@
 #home-screen .pokeidle-active-pokemon { display: inline-flex; align-items: center; gap: 3px; min-width: 0; color: #F6EEF5; font-weight: 600; }
 #home-screen .pokeidle-active-pokemon img { width: 18px; height: 18px; flex: 0 0 18px; object-fit: contain; image-rendering: pixelated; }
 #home-screen .pokeidle-active-pokemon span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#home-screen .hunt-active .pokeidle-summary-line:first-child { color: #4ADE80; }
-#home-screen .hunt-inactive .pokeidle-summary-line:first-child { color: #FCA5A5; }
-#home-screen .hunt-unknown .pokeidle-summary-line:first-child { color: #F0C05A; }
+#home-screen .pokeidle-account-level { flex: 0 0 auto; color: #B69DB3; font-size: 10px; }
+#home-screen .hunt-active .pokeidle-summary-statusline { color: #4ADE80; }
+#home-screen .hunt-inactive .pokeidle-summary-statusline { color: #FCA5A5; }
+#home-screen .hunt-unknown .pokeidle-summary-statusline { color: #F0C05A; }
 #home-screen .grandline-slot.hunt-active .grandline-summary-line { color: #4ADE80; }
 #home-screen .grandline-slot.hunt-inactive .grandline-summary-line { color: #FCA5A5; }
 #home-screen .grandline-slot.hunt-unknown .grandline-summary-line { color: #F0C05A; }
