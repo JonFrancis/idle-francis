@@ -147,7 +147,7 @@ O refinamento está publicado em `main` (commit `6cec00b`). Ubuntu recebeu a rel
 
 ### #42 — Responsividade do jogo em janelas pequenas
 
-Corrigido o desalinhamento entre o cabeçalho de contas (110 px em janelas de até 1536 px) e a área do jogo, que começava a 66 px. Como a view do jogo é uma `WebContentsView` nativa sobre o renderer, ela podia cobrir a faixa inferior do cabeçalho e receber os cliques destinados às contas. A altura responsiva agora é uma variável compartilhada na raiz do documento, e a área do jogo começa abaixo do cabeçalho. O teste de regressão confirma os offsets compartilhados de 66/110 px e que altura e margem do jogo usam essa mesma variável. O código e a validação técnica estão publicados em `main`; não houve instalação nem reinício do aplicativo. Evidências em [MVP_VALIDATION.md](MVP_VALIDATION.md).
+Corrigido o desalinhamento entre o cabeçalho de contas (110 px em janelas de até 1536 px) e a área do jogo, que começava a 66 px. Como a view do jogo é uma `WebContentsView` nativa sobre o renderer, ela podia cobrir a faixa inferior do cabeçalho e receber os cliques destinados às contas. A altura responsiva agora é uma variável compartilhada na raiz do documento, e a área do jogo começa abaixo do cabeçalho. O teste de regressão confirma os offsets compartilhados de 66/110 px e que altura e margem do jogo usam essa mesma variável. A release Ubuntu `game-small-window-layout-20261223-01` está ativa e saudável; 7/7 sessões voltaram, quatro Hunts estão marcadas como `hunting` e `check-panel.py` passou. O Windows não foi alterado; o app estava fechado durante a atualização. Evidências em [MVP_VALIDATION.md](MVP_VALIDATION.md).
 
 ### #32 — Resumo por conta do Grand Line
 

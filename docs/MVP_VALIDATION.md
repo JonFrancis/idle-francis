@@ -843,4 +843,8 @@ Os testes automatizados validam a associação dos identificadores locais, a cri
 
 **Validação técnica:** teste de regressão CSS incluído na suíte; `node_modules/.bin/tsx --test test/*.test.ts` passou (90/90), `node_modules/.bin/tsc -p tsconfig.json --noEmit`, `node --check` dos renderers e `git diff --check` passaram.
 
-**Próximo passo:** aplicar a versão no aplicativo e verificar os cliques em uma janela pequena com uma sessão de jogo real. Nenhuma interface foi instalada ou reiniciada nesta tarefa.
+**Implantação Ubuntu:** a release `/home/jonfrancis/idle-francis/releases/game-small-window-layout-20261223-01` foi implantada pelo fluxo documentado. `deploy-release.sh` passou 90/90 testes, typecheck, três cenários Electron de carga e três de encerramento. `idle-francis.service` está ativo e habilitado, `/health` retornou `ready`, e `check-panel.py` passou após a troca. O painel confirmou 7/7 sessões `running`, quatro Hunts `hunting`, economia global ligada e nenhum visualizador conectado. `restoreGameSessions=true` foi preservado. Esses estados confirmam restauração de páginas, não login nem progresso. A captura read-only não mostrou uma janela de jogo visível, então a interação real não foi verificada.
+
+**Windows:** o app estava fechado durante a atualização e não foi alterado neste reinício. A validação em janela pequena no Windows continua pendente.
+
+**Próximo passo:** conferir os cliques em uma janela pequena com uma sessão de jogo real após atualizar o Windows ou abrir uma sessão visível no Ubuntu. A issue #42 foi encerrada com a correção técnica publicada e implantada no Ubuntu.
