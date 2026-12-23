@@ -106,6 +106,16 @@ Por orientação do proprietário, o agendamento diário voltou a **16h30 de Bra
 
 **Sincronização em uso real:** ainda precisa ser observada quando os aplicativos estiverem abertos nos dois computadores e uma alteração for feita em Configurações. Os testes automatizados cobrem escrita, polling e reagendamento nos dois clientes.
 
+### Restauração do horário configurável — 23 de dezembro de 2026
+
+**Causa:** a release posterior ativa no Ubuntu foi criada a partir de `main` sem a mudança de Configurações; ela substituiu a release de resgate configurável. A tela sumiu e o código voltou a usar o horário fixo, embora o controle privado no Ubuntu ainda guardasse `{ enabled: true, time: "20:00" }`.
+
+**Correção:** o recurso foi restaurado e publicado em `main` no commit `49e2a7a`. Configurações mostra a opção de ativação e o horário de Brasília; o estado continua no controle privado do Ubuntu e sincroniza com o Windows por polling e gravação autenticada. O horário salvo de 20:00 foi preservado.
+
+**Validação e Ubuntu:** `npm test` passou (94/94), `npm run typecheck`, `node --check src/renderer/renderer.js` e `git diff --check` passaram. O deploy passou novamente os testes, typecheck e os três cenários de carga e de encerramento do Electron. A release `/home/jonfrancis/idle-francis/releases/pass-schedule-settings-restored-20261223-01` está ativa, `idle-francis.service` está ativo/habilitado e `/health` respondeu `ready`. A leitura do estado após o reinício confirmou que o horário continua ativo às 20:00.
+
+**Pacote Windows:** o pacote baseado no commit `49e2a7a` foi gerado em `release/pass-schedule-settings-recovered-20261223/Idle Francis-win32-x64` e contém a nova tela. SHA-256: `9ef4a2a14f2db26b03c2e545ea2079fbaf40860c46d1ffb20d9bf33b2cc61256` para `IdleFrancis.exe` e `5f66c9345922d50387ef328710b092aad17eaf26bd7bb2c2c08aa7e93059d93c` para `resources/app.asar`. O PCZIN está online na Tailnet, mas a autenticação SSH disponível nesta sessão foi rejeitada; a instalação canônica e os atalhos ainda precisam ser atualizados quando o acesso Windows estiver disponível. A mudança sincronizada em uso real também continua pendente.
+
 ## Automação nativa — troca automática da Hunt — issue #19 — 8 de dezembro de 2026
 
 **Implementação atual:** cada conta PokéIdle salva um critério no seletor compacto ao lado de `/hunt` da Barra Hunt, sem ocupar uma linha no cartão da conta. **Nenhum (manual)** desliga a troca; **XP** escolhe a Hunt liberada com maior XP; **Outland** escolhe a Hunt de maior XP entre as Hunts liberadas de Outland; **Ouro** usa a ordem de maior ouro. Contas novas começam em XP. Na migração, o checkbox antigo desligado vira manual; ligado ou ausente vira XP. A automação usa a análise atualizada da extensão e a interface normal do mapa/lista. Exige que a Barra Hunt esteja ativa no grupo. Se outro modal estiver aberto, aguarda. Não troca durante atividades especiais nem enquanto o controle oficial de saída do combate estiver bloqueado. Também respeita o bloqueio de troca de Hunt comunicado pelo jogo. Só encerra a tentativa quando a conta confirma a Hunt de destino; se o jogo rejeitar a seleção e o mapa continuar aberto, tenta novamente até seis vezes e então fecha o mapa e reavalia depois.
