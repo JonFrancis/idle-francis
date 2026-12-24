@@ -1,25 +1,30 @@
 import type { PokeIdleAutoHuntMode } from "./game-library.js";
 
-/** Returns whether the live PokeIdle event grants at least 50% XP and has not expired. */
-export function hasActivePokeIdleXpEvent(player: unknown, now = Date.now()): boolean {
-  if (!player || typeof player !== "object" || Array.isArray(player)) return false;
+function activePokeIdleXpEventKey(player: unknown, now = Date.now()): string {
+  if (!player || typeof player !== "object" || Array.isArray(player)) return "";
   const event = (player as Record<string, unknown>).evento;
-  if (!event || typeof event !== "object" || Array.isArray(event)) return false;
+  if (!event || typeof event !== "object" || Array.isArray(event)) return "";
   const details = event as Record<string, unknown>;
   const endsAt = Number(details.terminaEm);
-  if (!Number.isFinite(endsAt) || endsAt <= now) return false;
-  return [details.xpTreinadorPct, details.xpPokemonPct].some((value) => {
+  if (!Number.isFinite(endsAt) || endsAt <= now) return "";
+  const grantsXpBonus = [details.xpTreinadorPct, details.xpPokemonPct].some((value) => {
     if (typeof value !== "number" && typeof value !== "string") return false;
     const percentage = Number(value);
     return Number.isFinite(percentage) && percentage >= 50;
   });
+  return grantsXpBonus ? String(endsAt) : "";
+}
+
+/** Returns whether the live PokeIdle event grants at least 50% XP and has not expired. */
+export function hasActivePokeIdleXpEvent(player: unknown, now = Date.now()): boolean {
+  return activePokeIdleXpEventKey(player, now) !== "";
 }
 
 /** Installs the per-session Hunt selector and applies its chosen criterion. */
 export function pokeIdleHuntAutomationScript(mode: PokeIdleAutoHuntMode): string {
   const defaultModeJson = JSON.stringify(mode);
   return `(() => {
-    const hasActiveXpEvent = ${hasActivePokeIdleXpEvent.toString()};
+    const getActiveXpEventKey = ${activePokeIdleXpEventKey.toString()};
     const key = "__idleFrancisPokeIdleHunt";
     const preferenceKey = "idle-francis:auto-hunt-mode";
     const legacyPreferenceKey = "idle-francis:auto-xp-hunt-enabled";
@@ -39,6 +44,7 @@ export function pokeIdleHuntAutomationScript(mode: PokeIdleAutoHuntMode): string
       eventSubscriptions: [],
       eventWatcherBound: false,
       eventXpOverride: false,
+      dismissedXpEventKey: "",
       evaluating: false,
       bound: false,
       rerun: false,
@@ -258,7 +264,9 @@ export function pokeIdleHuntAutomationScript(mode: PokeIdleAutoHuntMode): string
     };
     const updateModeSelector = () => {
       if (!state.modeSelect) return;
-      state.modeSelect.value = state.mode;
+      state.modeSelect.value = state.eventXpOverride ? "xp" : state.mode;
+      const xpOption = Array.from(state.modeSelect.children).find((option) => option.value === "xp");
+      if (xpOption) xpOption.textContent = state.eventXpOverride ? "XP (evento)" : "XP";
       state.modeSelect.title = state.eventXpOverride
         ? "Evento ativo com bônus de XP de 50% ou mais: as Hunts estão usando XP até o evento acabar."
         : state.mode === "manual"
@@ -282,7 +290,11 @@ export function pokeIdleHuntAutomationScript(mode: PokeIdleAutoHuntMode): string
       const api = extension();
       let eu = null;
       try { eu = api?.calculo?.eu?.() ?? null; } catch { /* O estado do jogo pode estar carregando. */ }
-      const active = hasActiveXpEvent(eu, Date.now());
+      const eventKey = getActiveXpEventKey(eu, Date.now());
+      if (!eventKey || (state.dismissedXpEventKey && state.dismissedXpEventKey !== eventKey)) {
+        state.dismissedXpEventKey = "";
+      }
+      const active = Boolean(eventKey && eventKey !== state.dismissedXpEventKey);
       if (active === state.eventXpOverride) return;
       state.eventXpOverride = active;
       state.lastFingerprint = "";
@@ -298,9 +310,15 @@ export function pokeIdleHuntAutomationScript(mode: PokeIdleAutoHuntMode): string
         scheduleEvaluation(0);
       }
     };
-    const persistMode = (mode) => {
+    const persistMode = (mode, options = {}) => {
       if (!isMode(mode)) return;
       const previousMode = state.mode;
+      const previousEventXpOverride = state.eventXpOverride;
+      const previousDismissedXpEventKey = state.dismissedXpEventKey;
+      if (options.dismissXpEventKey) {
+        state.dismissedXpEventKey = options.dismissXpEventKey;
+        state.eventXpOverride = false;
+      }
       state.mode = mode;
       try {
         window.localStorage.setItem(preferenceKey, mode);
@@ -320,10 +338,13 @@ export function pokeIdleHuntAutomationScript(mode: PokeIdleAutoHuntMode): string
           state.lastError = String(error?.message ?? error);
           if (state.disposed || state.mode !== mode) return;
           state.mode = previousMode;
+          state.eventXpOverride = previousEventXpOverride;
+          state.dismissedXpEventKey = previousDismissedXpEventKey;
           updateModeSelector();
           stopAutomation();
           state.lastFingerprint = "";
           if (isAutomatic()) { state.setupAttempts = 0; bind(); }
+          syncEventXpOverride();
         });
       }
     };
@@ -359,7 +380,27 @@ export function pokeIdleHuntAutomationScript(mode: PokeIdleAutoHuntMode): string
           selector.append(option);
         }
         selector.addEventListener("click", (event) => event.stopPropagation());
-        selector.addEventListener("change", () => persistMode(selector.value));
+        selector.addEventListener("change", () => {
+          const mode = selector.value;
+          let eu = null;
+          try { eu = extension()?.calculo?.eu?.() ?? null; } catch { /* O estado do jogo pode estar carregando. */ }
+          const eventKey = getActiveXpEventKey(eu, Date.now());
+          if (eventKey && mode !== "xp" && eventKey !== state.dismissedXpEventKey) {
+            const confirmed = window.confirm(
+              "Estamos no evento de XP. A troca automática está priorizando Hunts com XP enquanto este evento durar. "
+              + "Trocar pode fazer você ganhar menos XP durante o evento. "
+              + "Se continuar, sua escolha será salva e essa prioridade de XP ficará pausada até o fim do evento atual. "
+              + "Tem certeza que quer trocar?",
+            );
+            if (!confirmed) {
+              updateModeSelector();
+              return;
+            }
+            persistMode(mode, { dismissXpEventKey: eventKey });
+            return;
+          }
+          persistMode(mode);
+        });
         state.modeSelect = selector;
       }
       const parent = button.parentElement;

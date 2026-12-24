@@ -86,6 +86,8 @@ function makeScenario(initialMode: "manual" | "xp" | "outland" | "gold" = "xp", 
   if (legacyPreference != null) storedPreferences.set("idle-francis:auto-xp-hunt-enabled", legacyPreference);
   const analysisCalls: Array<{ context: any; options: any }> = [];
   const bridgeModes: string[] = [];
+  const confirmMessages: string[] = [];
+  const confirmResponses: boolean[] = [];
   let rowClicks = 0;
   let mapOpens = 0;
   let mapMode: "mapa" | "lista" = "mapa";
@@ -192,6 +194,10 @@ function makeScenario(initialMode: "manual" | "xp" | "outland" | "gold" = "xp", 
     clearInterval: clearTimeoutFake,
     addEventListener: () => {},
     removeEventListener: () => {},
+    confirm: (message: string) => {
+      confirmMessages.push(message);
+      return confirmResponses.shift() ?? false;
+    },
   };
   const pokemon = { id: 25, stats: {} };
   const handlers = new Map<string, Array<(event?: any) => void>>();
@@ -252,7 +258,10 @@ function makeScenario(initialMode: "manual" | "xp" | "outland" | "gold" = "xp", 
   return {
     advance,
     mode: () => window.__idleFrancisPokeIdleHunt.mode as string,
+    selectedMode: () => (window.__idleFrancisPokeIdleHunt.modeSelect as FakeElement).value,
     modeOptions: () => window.__idleFrancisPokeIdleHunt.modeSelect.children.map((option: FakeElement) => ({ value: option.value, label: option.textContent })),
+    confirmMessages,
+    confirm(result: boolean) { confirmResponses.push(result); },
     selectMode(mode: string) {
       const selector = window.__idleFrancisPokeIdleHunt.modeSelect as FakeElement;
       selector.value = mode;
@@ -374,6 +383,60 @@ test("a qualifying live XP event temporarily overrides manual Hunt mode", async 
   await scenario.advance(0);
   assert.equal(scenario.eventXpOverride(), false);
   assert.equal(scenario.analysisCalls.length, 1);
+});
+
+test("canceling an event XP warning keeps the XP priority active", async () => {
+  const scenario = makeScenario("outland", false);
+  scenario.setEvent({ terminaEm: 1_100_000, xpTreinadorPct: 100, xpPokemonPct: 0 });
+  scenario.emit("estado");
+  await scenario.advance(0);
+  assert.equal(scenario.eventXpOverride(), true);
+  assert.equal(scenario.selectedMode(), "xp");
+  assert.deepEqual(scenario.modeOptions()[1], { value: "xp", label: "XP (evento)" });
+
+  scenario.confirm(false);
+  scenario.selectMode("gold");
+
+  assert.match(scenario.confirmMessages.join(" "), /evento de XP/);
+  assert.match(scenario.confirmMessages.join(" "), /pode fazer você ganhar menos XP/);
+  assert.match(scenario.confirmMessages.join(" "), /pausada até o fim do evento atual/);
+  assert.equal(scenario.mode(), "outland");
+  assert.equal(scenario.selectedMode(), "xp");
+  assert.equal(scenario.eventXpOverride(), true);
+  assert.equal(scenario.storedPreferences.has("idle-francis:auto-hunt-mode"), false);
+  assert.deepEqual(scenario.bridgeModes, []);
+});
+
+test("confirming a mode change pauses event XP until it ends and resets for a later event", async () => {
+  const scenario = makeScenario("outland", false);
+  scenario.setEvent({ terminaEm: 1_100_000, xpTreinadorPct: 0, xpPokemonPct: 50 });
+  scenario.emit("estado");
+  await scenario.advance(0);
+  assert.equal(scenario.eventXpOverride(), true);
+
+  scenario.confirm(true);
+  scenario.selectMode("gold");
+  await scenario.advance(0);
+  assert.equal(scenario.mode(), "gold");
+  assert.equal(scenario.selectedMode(), "gold");
+  assert.equal(scenario.eventXpOverride(), false);
+  assert.equal(scenario.storedPreferences.get("idle-francis:auto-hunt-mode"), "gold");
+  assert.deepEqual(scenario.bridgeModes, ["gold"]);
+
+  await scenario.advance(5_000);
+  assert.equal(scenario.eventXpOverride(), false);
+  assert.equal(scenario.analysisCalls.at(-1)?.options.ordem, "ouro");
+
+  await scenario.advance(95_000);
+  assert.equal(scenario.eventXpOverride(), false);
+  assert.equal(scenario.mode(), "gold");
+
+  scenario.setEvent({ terminaEm: 1_200_000, xpTreinadorPct: 75, xpPokemonPct: 0 });
+  scenario.emit("estado");
+  await scenario.advance(0);
+  assert.equal(scenario.eventXpOverride(), true);
+  assert.equal(scenario.mode(), "gold");
+  assert.equal(scenario.analysisCalls.at(-1)?.options.ordem, "xp");
 });
 
 test("returns to the saved Hunt criterion after the XP event ends", async () => {

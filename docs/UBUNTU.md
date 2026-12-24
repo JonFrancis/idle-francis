@@ -28,6 +28,12 @@ O painel móvel mostra o resumo das contas e as configurações do Ubuntu, sem i
 
 O modo de servidor não garante menor consumo por si só. Meça com os jogos reais; Xvfb não corrige o driver da GPU. Sem uma visualização conectada, as views ficam escondidas e recebem a economia de segundo plano. Os modos próprios do PokéIdle continuam configuráveis por conta.
 
+## Acesso SSH persistente ao Windows
+
+O servidor usa o alias `idle-francis-windows` para o PCZIN na tailnet, com o usuário Windows `targi` e a chave privada local `~/.ssh/idle-francis-windows-maintenance` (modo `600`). O proprietário autorizou a chave pública no OpenSSH do PCZIN em 24 de dezembro de 2026. Use `ssh idle-francis-windows` ou `scp <arquivo> idle-francis-windows:C:/Users/targi/Downloads/`; nunca copie nem imprima a chave privada. Um lançamento feito diretamente pela sessão SSH pode encerrar junto com a sessão remota; use uma tarefa interativa do Windows para deixar o app aberto na sessão do console.
+
+Quando uma atualização também precisar deixar os jogos abertos no Windows, verifique as contas depois do lançamento interativo. **Restaurar todas as contas** pode estar desligado; nesse caso, use o controle de energia por jogo para reiniciar os grupos atribuídos ao Windows e confirme que as operações terminaram. Preserve a preferência de restauração e não trate o app aberto como confirmação de contas abertas.
+
 ## Preparação administrativa
 
 Os assistentes `scripts/ubuntu/prepare-host.sh` e `connect-tailscale.sh` são executados pelo usuário, inclusive sudo e login. Instalados: Xvfb, xauth, x11vnc, noVNC, websockify e Tailscale. Linger habilitado para o serviço iniciar sem login interativo. Não fornecer senhas no chat.
