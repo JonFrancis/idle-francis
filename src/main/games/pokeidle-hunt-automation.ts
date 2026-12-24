@@ -1,9 +1,25 @@
 import type { PokeIdleAutoHuntMode } from "./game-library.js";
 
+/** Returns whether the live PokeIdle event grants at least 50% XP and has not expired. */
+export function hasActivePokeIdleXpEvent(player: unknown, now = Date.now()): boolean {
+  if (!player || typeof player !== "object" || Array.isArray(player)) return false;
+  const event = (player as Record<string, unknown>).evento;
+  if (!event || typeof event !== "object" || Array.isArray(event)) return false;
+  const details = event as Record<string, unknown>;
+  const endsAt = Number(details.terminaEm);
+  if (!Number.isFinite(endsAt) || endsAt <= now) return false;
+  return [details.xpTreinadorPct, details.xpPokemonPct].some((value) => {
+    if (typeof value !== "number" && typeof value !== "string") return false;
+    const percentage = Number(value);
+    return Number.isFinite(percentage) && percentage >= 50;
+  });
+}
+
 /** Installs the per-session Hunt selector and applies its chosen criterion. */
 export function pokeIdleHuntAutomationScript(mode: PokeIdleAutoHuntMode): string {
   const defaultModeJson = JSON.stringify(mode);
   return `(() => {
+    const hasActiveXpEvent = ${hasActivePokeIdleXpEvent.toString()};
     const key = "__idleFrancisPokeIdleHunt";
     const preferenceKey = "idle-francis:auto-hunt-mode";
     const legacyPreferenceKey = "idle-francis:auto-xp-hunt-enabled";
@@ -19,6 +35,10 @@ export function pokeIdleHuntAutomationScript(mode: PokeIdleAutoHuntMode): string
       evaluationTimer: 0,
       retryTimer: 0,
       periodicTimer: 0,
+      eventWatchTimer: 0,
+      eventSubscriptions: [],
+      eventWatcherBound: false,
+      eventXpOverride: false,
       evaluating: false,
       bound: false,
       rerun: false,
@@ -47,7 +67,7 @@ export function pokeIdleHuntAutomationScript(mode: PokeIdleAutoHuntMode): string
     window[key] = state;
 
     const extension = () => window.__pokeidleHunt;
-    const isAutomatic = () => state.mode !== "manual";
+    const isAutomatic = () => state.eventXpOverride || state.mode !== "manual";
     const clearTimer = (name) => {
       if (state[name]) window.clearTimeout(state[name]);
       state[name] = 0;
@@ -103,6 +123,12 @@ export function pokeIdleHuntAutomationScript(mode: PokeIdleAutoHuntMode): string
       stopAutomation();
       state.domObserver?.disconnect();
       state.resizeObserver?.disconnect();
+      if (state.eventWatchTimer) window.clearInterval(state.eventWatchTimer);
+      state.eventWatchTimer = 0;
+      for (const unsubscribe of state.eventSubscriptions) {
+        try { unsubscribe?.(); } catch { /* a extensão pode já ter sido descarregada */ }
+      }
+      state.eventSubscriptions.length = 0;
       if (state.resizeHandler) window.removeEventListener("resize", state.resizeHandler);
       if (state.selectorObserverFrame) window.cancelAnimationFrame(state.selectorObserverFrame);
       document.querySelector(".pih-btn.pih-barra")?.classList.remove("idle-francis-hunt-mode-before");
@@ -120,6 +146,9 @@ export function pokeIdleHuntAutomationScript(mode: PokeIdleAutoHuntMode): string
       eu?.level ?? null,
       eu?.diaSazonal?.tipo ?? null,
       eu?.bonusXp ?? null,
+      eu?.evento?.xpTreinadorPct ?? null,
+      eu?.evento?.xpPokemonPct ?? null,
+      eu?.evento?.terminaEm ?? null,
       eu?.bicicleta?.equipadaRar ?? null,
       eu?.loja?.boosts ?? null,
       eu?.prey ?? null,
@@ -230,11 +259,44 @@ export function pokeIdleHuntAutomationScript(mode: PokeIdleAutoHuntMode): string
     const updateModeSelector = () => {
       if (!state.modeSelect) return;
       state.modeSelect.value = state.mode;
-      state.modeSelect.title = state.mode === "manual"
-        ? "Escolher a Hunt manualmente"
-        : state.mode === "xp" ? "Trocar para a Hunt liberada de maior XP"
-          : state.mode === "outland" ? "Trocar para a Hunt de maior XP em Outland"
-            : "Trocar para a Hunt liberada de maior ouro por hora";
+      state.modeSelect.title = state.eventXpOverride
+        ? "Evento ativo com bônus de XP de 50% ou mais: as Hunts estão usando XP até o evento acabar."
+        : state.mode === "manual"
+          ? "Escolher a Hunt manualmente"
+          : state.mode === "xp" ? "Trocar para a Hunt liberada de maior XP"
+            : state.mode === "outland" ? "Trocar para a Hunt de maior XP em Outland"
+              : "Trocar para a Hunt liberada de maior ouro por hora";
+    };
+    const bindEventWatcher = () => {
+      if (state.eventWatcherBound || state.disposed) return;
+      const api = extension();
+      if (!api?.on || !api?.calculo) return;
+      state.eventWatcherBound = true;
+      const onGameEventChanged = () => syncEventXpOverride();
+      state.eventSubscriptions.push(api.on("welcome", onGameEventChanged));
+      state.eventSubscriptions.push(api.on("estado", onGameEventChanged));
+    };
+    const syncEventXpOverride = () => {
+      if (state.disposed) return;
+      bindEventWatcher();
+      const api = extension();
+      let eu = null;
+      try { eu = api?.calculo?.eu?.() ?? null; } catch { /* O estado do jogo pode estar carregando. */ }
+      const active = hasActiveXpEvent(eu, Date.now());
+      if (active === state.eventXpOverride) return;
+      state.eventXpOverride = active;
+      state.lastFingerprint = "";
+      state.failedFingerprint = "";
+      updateModeSelector();
+      if (active) {
+        state.setupAttempts = 0;
+        bind();
+        scheduleEvaluation(0);
+      } else if (!isAutomatic()) {
+        stopAutomation();
+      } else {
+        scheduleEvaluation(0);
+      }
     };
     const persistMode = (mode) => {
       if (!isMode(mode)) return;
@@ -462,8 +524,9 @@ export function pokeIdleHuntAutomationScript(mode: PokeIdleAutoHuntMode): string
         if (!latestEu || latestEu.huntSlug !== eu.huntSlug || latestPokemon?.id !== pokemon.id) return;
         const options = calc.opcoes?.() ?? {};
         const context = calc.contexto(game, latestPokemon);
-        const order = state.mode === "gold" ? "ouro" : "xp";
-        const analysisContext = state.mode === "outland"
+        const effectiveMode = state.eventXpOverride ? "xp" : state.mode;
+        const order = effectiveMode === "gold" ? "ouro" : "xp";
+        const analysisContext = effectiveMode === "outland"
           ? {
             ...context,
             hunts: (context?.hunts ?? []).filter((hunt) => {
@@ -518,8 +581,12 @@ export function pokeIdleHuntAutomationScript(mode: PokeIdleAutoHuntMode): string
         return;
       }
       state.bound = true;
-      state.subscriptions.push(api.on("welcome", () => scheduleEvaluation()));
-      state.subscriptions.push(api.on("estado", () => scheduleEvaluation()));
+      const onGameStateChanged = () => {
+        syncEventXpOverride();
+        scheduleEvaluation();
+      };
+      state.subscriptions.push(api.on("welcome", onGameStateChanged));
+      state.subscriptions.push(api.on("estado", onGameStateChanged));
       state.subscriptions.push(api.on("hunt", (event) => {
         const blockedUntil = Number(event?.trocaLivreEm);
         if (Number.isFinite(blockedUntil)) state.huntChangeBlockedUntil = Math.max(state.huntChangeBlockedUntil, blockedUntil);
@@ -531,6 +598,8 @@ export function pokeIdleHuntAutomationScript(mode: PokeIdleAutoHuntMode): string
       scheduleEvaluation(0);
     };
     observeModeSelector();
+    state.eventWatchTimer = window.setInterval(syncEventXpOverride, 5000);
+    syncEventXpOverride();
     if (isAutomatic()) bind();
     return true;
   })()`.replace("__IDLE_FRANCIS_DEFAULT_HUNT_MODE__", defaultModeJson);

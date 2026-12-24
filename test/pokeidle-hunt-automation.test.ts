@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
-import { pokeIdleHuntAutomationScript } from "../src/main/games/pokeidle-hunt-automation.js";
+import { hasActivePokeIdleXpEvent, pokeIdleHuntAutomationScript } from "../src/main/games/pokeidle-hunt-automation.js";
 
 class FakeClassList {
   private readonly values = new Set<string>();
@@ -81,7 +81,7 @@ class FakeElement {
 function makeScenario(initialMode: "manual" | "xp" | "outland" | "gold" = "xp", includeBest = true, legacyPreference: string | null = null) {
   let now = 1_000_000;
   let nextTimer = 0;
-  const timers = new Map<number, { at: number; callback: () => void }>();
+  const timers = new Map<number, { at: number; callback: () => void; interval?: number }>();
   const storedPreferences = new Map<string, string>();
   if (legacyPreference != null) storedPreferences.set("idle-francis:auto-xp-hunt-enabled", legacyPreference);
   const analysisCalls: Array<{ context: any; options: any }> = [];
@@ -113,7 +113,7 @@ function makeScenario(initialMode: "manual" | "xp" | "outland" | "gold" = "xp", 
   const regionButton = new FakeElement("region");
   regionButton.dataset.regiao = "region-1";
   regionButton.setAttribute("aria-pressed", "true");
-  const eu = { huntSlug: "wrong-hunt", noCentro: false };
+  const eu: Record<string, any> = { huntSlug: "wrong-hunt", noCentro: false };
   const marker = new FakeElement("best-hunt-marker");
   marker.dataset.slug = "best-hunt";
   marker.dataset.travado = "0";
@@ -170,6 +170,11 @@ function makeScenario(initialMode: "manual" | "xp" | "outland" | "gold" = "xp", 
     timers.set(id, { at: now + delay, callback });
     return id;
   };
+  const setIntervalFake = (callback: () => void, delay = 0) => {
+    const id = ++nextTimer;
+    timers.set(id, { at: now + delay, callback, interval: delay });
+    return id;
+  };
   const clearTimeoutFake = (id: number) => { timers.delete(id); };
   const storage = {
     getItem: (key: string) => storedPreferences.get(key) ?? null,
@@ -183,7 +188,7 @@ function makeScenario(initialMode: "manual" | "xp" | "outland" | "gold" = "xp", 
     },
     setTimeout: setTimeoutFake,
     clearTimeout: clearTimeoutFake,
-    setInterval: setTimeoutFake,
+    setInterval: setIntervalFake,
     clearInterval: clearTimeoutFake,
     addEventListener: () => {},
     removeEventListener: () => {},
@@ -229,7 +234,8 @@ function makeScenario(initialMode: "manual" | "xp" | "outland" | "gold" = "xp", 
         .sort((left, right) => left[1].at - right[1].at)[0];
       if (!next) break;
       const [id, timer] = next;
-      timers.delete(id);
+      if (timer.interval) timers.set(id, { ...timer, at: timer.at + timer.interval });
+      else timers.delete(id);
       now = timer.at;
       timer.callback();
       for (let i = 0; i < 8; i += 1) await Promise.resolve();
@@ -255,6 +261,8 @@ function makeScenario(initialMode: "manual" | "xp" | "outland" | "gold" = "xp", 
     analysisCalls,
     bridgeModes,
     storedPreferences,
+    eventXpOverride: () => window.__idleFrancisPokeIdleHunt.eventXpOverride as boolean,
+    setEvent(event: unknown) { eu.evento = event; },
     get rowClicks() { return rowClicks; },
     get mapOpens() { return mapOpens; },
     get mapVisible() { return !modal.classList.contains("hidden"); },
@@ -263,6 +271,16 @@ function makeScenario(initialMode: "manual" | "xp" | "outland" | "gold" = "xp", 
     },
   };
 }
+
+test("recognizes only live PokeIdle events with at least 50% XP", () => {
+  const now = 1_000;
+  assert.equal(hasActivePokeIdleXpEvent({ evento: { terminaEm: 1_001, xpTreinadorPct: 50 } }, now), true);
+  assert.equal(hasActivePokeIdleXpEvent({ evento: { terminaEm: 1_001, xpPokemonPct: 125 } }, now), true);
+  assert.equal(hasActivePokeIdleXpEvent({ evento: { terminaEm: 1_001, xpTreinadorPct: 49, xpPokemonPct: 49 } }, now), false);
+  assert.equal(hasActivePokeIdleXpEvent({ evento: { terminaEm: 1_000, xpTreinadorPct: 100 } }, now), false);
+  assert.equal(hasActivePokeIdleXpEvent({ evento: { xpTreinadorPct: 100 } }, now), false);
+  assert.equal(hasActivePokeIdleXpEvent(null, now), false);
+});
 
 test("the selector persists each criterion and applies XP, Outland, and gold ordering", async () => {
   const scenario = makeScenario("xp", false);
@@ -330,4 +348,48 @@ test("waits for the game's known Hunt-change cooldown before opening the map", a
 
   await scenario.advance(1_100);
   assert.equal(scenario.mapOpens, 1);
+});
+
+test("a qualifying live XP event temporarily overrides manual Hunt mode", async () => {
+  const scenario = makeScenario("manual", false);
+  await scenario.advance(0);
+  assert.equal(scenario.analysisCalls.length, 0);
+
+  scenario.setEvent({ terminaEm: 1_100_000, xpTreinadorPct: 49, xpPokemonPct: 0 });
+  await scenario.advance(5_000);
+  assert.equal(scenario.eventXpOverride(), false);
+  assert.equal(scenario.analysisCalls.length, 0);
+
+  scenario.setEvent({ terminaEm: 1_100_000, xpTreinadorPct: 0, xpPokemonPct: 50 });
+  scenario.emit("estado");
+  await scenario.advance(0);
+  assert.equal(scenario.eventXpOverride(), true);
+  assert.equal(scenario.analysisCalls.at(-1)?.options.ordem, "xp");
+  assert.equal(scenario.mode(), "manual");
+  assert.equal(scenario.storedPreferences.has("idle-francis:auto-hunt-mode"), false);
+  assert.deepEqual(scenario.bridgeModes, []);
+
+  scenario.setEvent(null);
+  scenario.emit("estado");
+  await scenario.advance(0);
+  assert.equal(scenario.eventXpOverride(), false);
+  assert.equal(scenario.analysisCalls.length, 1);
+});
+
+test("returns to the saved Hunt criterion after the XP event ends", async () => {
+  const scenario = makeScenario("gold", false);
+  await scenario.advance(0);
+  assert.equal(scenario.analysisCalls.at(-1)?.options.ordem, "ouro");
+
+  scenario.setEvent({ terminaEm: 1_100_000, xpTreinadorPct: 50, xpPokemonPct: 0 });
+  scenario.emit("estado");
+  await scenario.advance(15_000);
+  assert.equal(scenario.eventXpOverride(), true);
+  assert.equal(scenario.analysisCalls.at(-1)?.options.ordem, "xp");
+
+  scenario.setEvent(null);
+  scenario.emit("estado");
+  await scenario.advance(15_000);
+  assert.equal(scenario.eventXpOverride(), false);
+  assert.equal(scenario.analysisCalls.at(-1)?.options.ordem, "ouro");
 });

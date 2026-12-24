@@ -1,4 +1,5 @@
 import { packager } from "@electron/packager";
+import { spawnSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -18,13 +19,17 @@ try {
   await cp(join(projectRoot, "src", "renderer"), join(stagingPath, "src", "renderer"), { recursive: true });
   await cp(join(projectRoot, "src", "assets"), join(stagingPath, "src", "assets"), { recursive: true });
   await cp(join(projectRoot, "src", "panel"), join(stagingPath, "src", "panel"), { recursive: true });
-  if (manifest.dependencies?.["@electron-internal/extract-zip"]) {
-    await cp(
-      join(projectRoot, "node_modules", "@electron-internal", "extract-zip"),
-      join(stagingPath, "node_modules", "@electron-internal", "extract-zip"),
-      { recursive: true },
-    );
-  }
+  await cp(join(projectRoot, "package.json"), join(stagingPath, "package.json"));
+  await cp(join(projectRoot, "package-lock.json"), join(stagingPath, "package-lock.json"));
+  const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+  const install = spawnSync(npm, ["ci", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"], {
+    cwd: stagingPath,
+    stdio: "inherit",
+    shell: process.platform === "win32",
+  });
+  if (install.error) throw install.error;
+  if (install.status !== 0) throw new Error(`Production dependency install failed with status ${install.status}`);
+  await rm(join(stagingPath, "package-lock.json"), { force: true });
   await writeFile(join(stagingPath, "package.json"), JSON.stringify({
     name: manifest.name,
     productName: manifest.productName,

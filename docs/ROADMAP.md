@@ -178,3 +178,15 @@ Em 2026-12-20, a main foi sincronizada com o código ativo no Ubuntu. A validaç
 ## Sincronização da biblioteca
 
 Implementada a sincronização periódica de jogos, contas e preferências entre Windows e Ubuntu. A validação técnica cobre associação de identificadores, criação nos dois sentidos, conflitos, remoções e acesso privado. A versão 1.1.0 foi ativada nos dois sistemas e a importação inicial foi confirmada. A criação nos dois sentidos passou em teste automatizado com serviços simulados. Cookies e credenciais continuam locais.
+
+## Automações PokéIdle em andamento
+
+### #45 — Priorizar Hunts de XP durante eventos ativos
+
+Em evento ativo que dê ao menos 50% de XP ao treinador ou ao Pokémon, a Hunt usa temporariamente o critério de maior XP. O critério salvo da conta continua intacto e volta a valer quando o evento expira. A regra da release fornecida foi integrada à versão atual.
+
+**Validação técnica:** 104/104 testes, typecheck e build passaram. A release Ubuntu `pokeidle-event-xp-20261224-02` está ativa e saudável; o serviço está ativo e habilitado, `/health` retornou `ready` e `check-panel.py` passou. Antes do deploy, o painel não tinha visualizador conectado e as sete sessões estavam paradas.
+
+**Windows:** pacote preparado em `release/pokeidle-event-xp-20261224/Idle Francis-win32-x64`, com SHA-256 `b12326bebf1856b610c3042352417cb427de6fc4c1a6f8041e0ab92a02b9bb9d` para `resources/app.asar`. O empacotador Electron abortou neste servidor com `SIGILL`; o app.asar foi gerado com a ferramenta ASAR e combinado com a distribuição Electron 45.6.0 já existente. Ainda falta instalar e abrir no PCZIN: a máquina está online pela tailnet, mas nenhuma chave SSH disponível nesta sessão foi autorizada.
+
+**Próximo passo:** habilitar uma credencial SSH autorizada para esta sessão, aplicar o pacote Windows e validar uma conta real durante um evento XP. A regra passou na validação automatizada; uso real ainda não foi confirmado.
