@@ -118,6 +118,50 @@ test("an occluded selected account receives its background economy mode", () => 
   sessions.dispose();
 });
 
+test("Grand Line accounts receive Light each time they leave the foreground", () => {
+  const modes: string[] = [];
+  const sessions = new GameSessionManager({
+    create() {
+      return {
+        show() {}, hide() {}, focus() {}, close() {},
+        setBackgroundThrottling() {}, setBounds() {}, setGameMode(mode) { modes.push(mode); },
+      };
+    },
+  });
+  sessions.start("grand-line", { id: "grand-line-account", name: "Principal" }, "https://grandline.idleverse.online/play/");
+  assert.deepEqual(modes, []);
+
+  sessions.setWindowFocused(false);
+  sessions.setWindowFocused(true);
+  sessions.setWindowFocused(false);
+  assert.deepEqual(modes, ["light", "light"]);
+  sessions.dispose();
+});
+
+test("audio mute is independent per account and is restored when its session starts", () => {
+  const muted = new Map<string, boolean>();
+  const sessions = new GameSessionManager({
+    create(input) {
+      return {
+        show() {}, hide() {}, focus() {}, close() {},
+        setBackgroundThrottling() {}, setBounds() {}, setGameMode() {},
+        setAudioMuted(value) { muted.set(input.accountId, value); },
+      };
+    },
+  });
+  sessions.setAccountAudioMuted("muted-account", true);
+  sessions.start("group", { id: "muted-account", name: "Mutada" }, "https://example.com");
+  sessions.start("group", { id: "audible-account", name: "Com som" }, "https://example.com");
+  assert.equal(sessions.isAccountAudioMuted("muted-account"), true);
+  assert.equal(muted.get("muted-account"), true);
+  assert.equal(muted.get("audible-account"), false);
+
+  sessions.setAccountAudioMuted("muted-account", false);
+  assert.equal(sessions.isAccountAudioMuted("muted-account"), false);
+  assert.equal(muted.get("muted-account"), false);
+  sessions.dispose();
+});
+
 test("the chosen PokéIdle Hunt criterion reaches a running account session", () => {
   const modes: string[] = [];
   const sessions = new GameSessionManager({

@@ -13,6 +13,7 @@ import { pokeIdlePassClaimScript } from "./pokeidle-pass-automation.js";
 import { pokeIdleHuntAutomationScript } from "./pokeidle-hunt-automation.js";
 import { pokeIdleSummaryScript } from "./pokeidle-summary.js";
 import { grandLineSummaryScript } from "./grand-line-summary.js";
+import { grandLineLightModeScript } from "./grand-line-light-mode.js";
 import { valorIdleSummaryScript } from "./valor-idle-summary.js";
 
 function isPokeIdleUrl(url: string): boolean {
@@ -29,62 +30,6 @@ const POKEIDLE_MODE_FLAGS = {
   economy: { "cfg-otimizado": "0", "cfg-economia": "1", "cfg-ultra": "0" },
   ultra: { "cfg-otimizado": "0", "cfg-economia": "0", "cfg-ultra": "1" },
 } as const;
-
-function grandLineLightModeScript(enabled: boolean): string {
-  return `(() => {
-    const key = "__idleFrancisGrandLineLightMode";
-    const previous = window[key];
-    if (previous?.timer) window.clearTimeout(previous.timer);
-    const state = { enabled: ${JSON.stringify(enabled)}, attempts: 0, timer: 0 };
-    window[key] = state;
-    if (!state.enabled) return false;
-
-    const normalize = (value) => String(value ?? "").replace(/\\s+/g, " ").trim().toLowerCase();
-    const visible = (element) => {
-      const style = window.getComputedStyle(element);
-      const rect = element.getBoundingClientRect();
-      return style.display !== "none" && style.visibility !== "hidden" && Number(style.opacity) !== 0 && rect.width > 0 && rect.height > 0;
-    };
-    const selected = (element) => {
-      for (let current = element; current; current = current.parentElement) {
-        if (current.matches('[aria-checked="true"], [aria-pressed="true"], [aria-selected="true"], [data-state="checked"], input:checked')) return true;
-        const classes = typeof current.className === "string" ? current.className : current.className?.baseVal ?? "";
-        if (/(^|[-_\\s])(active|selected|checked)([-_\\s]|$)/i.test(classes)) return true;
-      }
-      return false;
-    };
-    const activate = () => {
-      if (!state.enabled || window[key] !== state) return false;
-
-      for (const select of document.querySelectorAll("select")) {
-        const option = Array.from(select.options).find((item) => normalize(item.textContent) === "modo light");
-        if (!option) continue;
-        if (select.value !== option.value) {
-          select.value = option.value;
-          select.dispatchEvent(new Event("input", { bubbles: true }));
-          select.dispatchEvent(new Event("change", { bubbles: true }));
-        }
-        return true;
-      }
-
-      const candidates = Array.from(document.querySelectorAll("button, [role], [tabindex], label, div, span"))
-        .filter((element) => normalize(element.textContent) === "modo light" && visible(element));
-      for (const candidate of candidates) {
-        const target = candidate.closest('button, [role="button"], [role="radio"], [role="option"], [role="menuitemradio"], [tabindex]') ?? candidate;
-        if (!visible(target)) continue;
-        if (selected(target)) return true;
-        target.click();
-        return true;
-      }
-
-      state.attempts += 1;
-      if (state.attempts < 20) state.timer = window.setTimeout(activate, 500);
-      return false;
-    };
-
-    return activate();
-  })()`;
-}
 
 function guardGameNavigation(contents: WebContents, gameUrl: string): void {
   const guard = (event: Electron.Event, targetUrl: string) => {
@@ -296,6 +241,7 @@ export function createGameViewFactory(
         },
         setPokeIdleAutoHuntMode: (mode) => applyPokeIdleAutoHuntMode(mode),
         setGrandLineAutoEnter: (enabled) => applyGrandLineAutoEnter(enabled),
+        setAudioMuted: (muted) => { if (isAlive()) contents.setAudioMuted(muted); },
         close: () => {
           if (closePromise) return closePromise;
           for (const popup of popups) if (!popup.isDestroyed()) popup.destroy();

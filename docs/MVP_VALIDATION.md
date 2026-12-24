@@ -868,3 +868,19 @@ Os testes automatizados validam a associação dos identificadores locais, a cri
 **Windows:** o app estava fechado antes da atualização. O código da `main` (`08f266b`) foi empacotado no PCZIN com Electron 45.6.0. O executável canônico agora está em `C:\Users\targi\AppData\Local\Programs\Idle Francis\IdleFrancis.exe`, e o atalho `C:\Users\targi\OneDrive\Desktop\Idle Francis - Windows.lnk` aponta para ele. SHA-256: `05CFF6EE4D855916F3ABD4A26043A5EAE3C3D49B25B782C1D78E8A0624A235D5` para o executável e `59CDCECA128AA6ADC136D9F935C79899EE283AC3DA5D18AE4081C4B12F054D9D` para `resources/app.asar`. A instalação anterior foi preservada em `C:\Users\targi\AppData\Local\Programs\Idle Francis Backup before 08f266b`. O app permaneceu fechado após a troca, sem encerrar sessões em execução.
 
 **Próximo passo:** abrir o Idle Francis pelo atalho da Área de Trabalho e conferir os cliques em uma janela pequena. A issue #42 foi encerrada com a correção técnica publicada e instalada nos dois computadores; reabra se o desalinhamento continuar.
+
+## Áudio individual por conta — issue #43
+
+**Implementação:** cada cartão de conta ganhou um botão de 21 px ao lado do nome. O botão aplica o mute nativo ao `WebContents` completo, independente do jogo, e mantém o estado durante recargas da página. `mutedAccountIds` é salvo em `settings.json` local; contas novas começam com áudio ligado e os controles do Windows e do Ubuntu podem variar sem sincronização entre computadores.
+
+**Validação técnica:** testes cobrem alternância independente por conta, aplicação ao abrir sessão e persistência após reiniciar a store. A suíte completa passou com 98/98 testes, o typecheck, `node --check src/renderer/renderer.js` e `git diff --check` também passaram.
+
+**Pendência:** ainda não foi conferido visualmente em uma sessão real. Próximo passo: abrir o app atualizado e confirmar que o som continua mutado após recarregar uma página. A issue #43 permanece aberta até essa confirmação.
+
+## Modo Light do Grand Line em segundo plano — issue #44
+
+**Implementação:** o seletor do Modo Light agora usa um `MutationObserver` e novas tentativas enquanto a automação está ligada. Assim, controles montados depois da transição para segundo plano e mudanças posteriores no seletor também recebem a seleção. Desligar a automação cancela o observer e qualquer tentativa pendente.
+
+**Validação técnica:** testes cobrem controles que aparecem depois do primeiro intento, reativação após mudança do seletor, cancelamento ao voltar ao primeiro plano e envio do modo pela gerência de sessões. A suíte completa passou com 98/98 testes, o typecheck, `node --check src/renderer/renderer.js` e `git diff --check` também passaram.
+
+**Pendência:** falta observar uma conta Grand Line real em segundo plano para confirmar a seleção na interface do jogo. A issue #44 permanece aberta até essa validação.

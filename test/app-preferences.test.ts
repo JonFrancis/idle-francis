@@ -13,6 +13,7 @@ test("new packaged Windows preferences enable login startup by default", async (
       launchAtSystemStartup: true,
       restoreGameSessions: false,
       globalEconomy: true,
+      mutedAccountIds: [],
     });
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
@@ -31,12 +32,18 @@ test("existing packaged Windows preferences migrate once and retain later opt-ou
       launchAtSystemStartup: true,
       restoreGameSessions: true,
       globalEconomy: false,
+      mutedAccountIds: [],
     });
-    assert.equal(JSON.parse(await readFile(filePath, "utf8")).settingsVersion, 1);
+    assert.equal(JSON.parse(await readFile(filePath, "utf8")).settingsVersion, 2);
 
-    await upgraded.update({ launchAtSystemStartup: false });
+    await upgraded.update({ launchAtSystemStartup: false, mutedAccountIds: ["muted-account"] });
     const restarted = new AppPreferencesStore(filePath, "win32", true);
-    assert.equal((await restarted.load()).launchAtSystemStartup, false);
+    assert.deepEqual(await restarted.load(), {
+      launchAtSystemStartup: false,
+      restoreGameSessions: true,
+      globalEconomy: false,
+      mutedAccountIds: ["muted-account"],
+    });
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
@@ -51,6 +58,6 @@ test("Ubuntu preserves the startup preference from an older settings file", asyn
     }));
     const store = new AppPreferencesStore(filePath, "linux");
     assert.equal((await store.load()).launchAtSystemStartup, false);
-    assert.equal(JSON.parse(await readFile(filePath, "utf8")).settingsVersion, 1);
+    assert.equal(JSON.parse(await readFile(filePath, "utf8")).settingsVersion, 2);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });

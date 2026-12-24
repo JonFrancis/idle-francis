@@ -548,9 +548,23 @@ function renderAccounts(group) {
     status.title = `${session?.error || "Página aberta não confirma login ou conexão com o servidor do jogo."} RAM residente do processo de renderização desta conta.`;
     copy.append(nameLine, status);
     identity.append(icon, copy);
+    const audioMuted = account.audioMuted === true;
+    const audioButton = document.createElement("button");
+    audioButton.type = "button";
+    audioButton.className = "account-mute-button";
+    audioButton.setAttribute("aria-label", `${audioMuted ? "Ativar som" : "Silenciar"} da conta ${account.name}`);
+    audioButton.setAttribute("aria-pressed", String(audioMuted));
+    audioButton.title = `${audioMuted ? "Ativar som" : "Silenciar"} da conta ${account.name}`;
+    audioButton.innerHTML = audioMuted
+      ? `<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/></svg>`
+      : `<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/></svg>`;
+    audioButton.addEventListener("click", () => runAction(async () => {
+      await window.idleFrancis.setAccountAudioMuted(group.id, account.id, !audioMuted);
+      await refresh();
+    }));
     const contents = document.createElement("div");
     contents.className = "account-card-content";
-    contents.append(identity);
+    contents.append(identity, audioButton);
     const actions = document.createElement("div");
     actions.className = "account-actions";
     const selectAccount = () => runAction(async () => {

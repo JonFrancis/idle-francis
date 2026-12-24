@@ -35,6 +35,8 @@ contextBridge.exposeInMainWorld("idleFrancis", {
     ipcRenderer.invoke("account:rename", groupId, accountId, name),
   setAccountBackgroundMode: (groupId: string, accountId: string, mode: string) =>
     ipcRenderer.invoke("account:set-background-mode", groupId, accountId, mode),
+  setAccountAudioMuted: (groupId: string, accountId: string, muted: boolean) =>
+    ipcRenderer.invoke("account:set-audio-muted", groupId, accountId, muted),
   deleteAccount: (groupId: string, accountId: string) => ipcRenderer.invoke("account:delete", groupId, accountId),
   startAccount: (groupId: string, accountId: string) => ipcRenderer.invoke("account:start", groupId, accountId),
 });

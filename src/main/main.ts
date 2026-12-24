@@ -515,6 +515,10 @@ ipcMain.handle("library:snapshot", () => {
       controlKey: gameControlKey(group),
       executionHost: currentHostControlStatus().gameHosts?.[gameControlKey(group)] ?? currentHostControlStatus().activeHost,
       integration: getGameIntegration(group.url) ?? null,
+      accounts: group.accounts.map((account) => ({
+        ...account,
+        audioMuted: gameSessions.isAccountAudioMuted(account.id),
+      })),
       memoryMiB: allMetricsAvailable ? sumWorkingSetMiB(metrics, processIds as number[]) : null,
     };
   });
@@ -698,6 +702,19 @@ ipcMain.handle("account:set-background-mode", async (_event, groupId: string, ac
   gameSessions.setBackgroundMode(accountId, mode);
   return updated;
 });
+ipcMain.handle("account:set-audio-muted", async (_event, groupId: unknown, accountId: unknown, muted: unknown) => {
+  if (typeof groupId !== "string" || typeof accountId !== "string" || typeof muted !== "boolean") {
+    throw new Error("Selecione uma conta e um estado de áudio válido.");
+  }
+  const { group } = findGameAccount(accountId);
+  if (group.id !== groupId) throw new Error("A conta não pertence a este jogo.");
+  const mutedAccountIds = new Set(preferences.snapshot().mutedAccountIds);
+  if (muted) mutedAccountIds.add(accountId);
+  else mutedAccountIds.delete(accountId);
+  await preferences.update({ mutedAccountIds: [...mutedAccountIds] });
+  gameSessions.setAccountAudioMuted(accountId, muted);
+  return muted;
+});
 ipcMain.handle("account:set-pokeidle-hunt-mode", async (_event, groupId: unknown, accountId: unknown, mode: unknown) => {
   if (typeof groupId !== "string" || typeof accountId !== "string" || !isPokeIdleAutoHuntMode(mode)) {
     throw new Error("Selecione uma conta PokéIdle e um critério de troca de Hunt válido.");
@@ -727,6 +744,8 @@ ipcMain.handle("account:delete", async (_event, groupId: string, accountId: stri
   await runtime.stopSession(accountId);
   runtime.unregisterSession(accountId);
   await library.deleteAccount(groupId, accountId);
+  gameSessions.setAccountAudioMuted(accountId, false);
+  await preferences.update({ mutedAccountIds: preferences.snapshot().mutedAccountIds.filter((id) => id !== accountId) });
   if (group.id === groupId && getGameIntegration(group.url)?.id === "grand-line-idleverse") {
     await grandLineSessionVault?.forgetToken(accountId);
   }
@@ -812,6 +831,7 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
       (groupId) => library.snapshot().find((group) => group.id === groupId)),
     (accountId) => runtime?.markStoppedExternally(accountId),
   );
+  for (const accountId of appPreferences.mutedAccountIds) gameSessions.setAccountAudioMuted(accountId, true);
   bindGameViewLifetime(mainWindow, gameSessions);
   gameSessions.setGlobalEconomy(backgroundLaunch || appPreferences.globalEconomy);
   gameSessions.setBackgrounded(backgroundLaunch || (host === "windows" && (!mainWindow.isVisible() || mainWindow.isMinimized())));

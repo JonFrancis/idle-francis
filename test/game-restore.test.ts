@@ -13,10 +13,10 @@ test("global restoration opens all accounts across groups, or none when disabled
   const directory = await mkdtemp(join(tmpdir(), "idle-francis-restore-"));
   try {
     const preferences = new AppPreferencesStore(join(directory, "settings.json"));
-    assert.deepEqual(await preferences.load(), { launchAtSystemStartup: false, restoreGameSessions: false, globalEconomy: true });
+    assert.deepEqual(await preferences.load(), { launchAtSystemStartup: false, restoreGameSessions: false, globalEconomy: true, mutedAccountIds: [] });
     await preferences.update({ restoreGameSessions: true });
     const reloaded = new AppPreferencesStore(join(directory, "settings.json"));
-    assert.deepEqual(await reloaded.load(), { launchAtSystemStartup: false, restoreGameSessions: true, globalEconomy: true });
+    assert.deepEqual(await reloaded.load(), { launchAtSystemStartup: false, restoreGameSessions: true, globalEconomy: true, mutedAccountIds: [] });
 
     const library = new GameLibrary(join(directory, "games.json"));
     const group = await library.createGroup("Jogo", "https://example.com");
@@ -80,7 +80,7 @@ test("concurrent local preferences keep both changes after restarting the store"
     await store.load();
     await Promise.all([store.update({ restoreGameSessions: true }), store.update({ globalEconomy: false })]);
     const reloaded = new AppPreferencesStore(join(directory, "settings.json"));
-    assert.deepEqual(await reloaded.load(), { launchAtSystemStartup: false, restoreGameSessions: true, globalEconomy: false });
+    assert.deepEqual(await reloaded.load(), { launchAtSystemStartup: false, restoreGameSessions: true, globalEconomy: false, mutedAccountIds: [] });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

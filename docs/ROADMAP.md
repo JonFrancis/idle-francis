@@ -1,5 +1,13 @@
 # Roadmap do Idle Francis
 
+## Áudio individual por conta — #43
+
+Implementado na branch `feat/account-audio-mute-gridline-light`: cada conta mostra um botão de áudio de 21 px junto ao nome. O mute usa `WebContents.setAudioMuted` e a preferência fica local por instalação, inclusive após recarregar a página ou reiniciar o Idle Francis. Os testes e o typecheck passaram. Falta instalar e confirmar o controle visual em uso real.
+
+## Modo Light do Grand Line em segundo plano — #44
+
+Implementado na mesma branch. A automação continua observando as mudanças na interface do jogo enquanto a conta está em segundo plano, cobrindo controles montados tarde e seleções que sejam recriadas. Testes de carregamento tardio, foco e cancelamento passaram. Falta confirmar o comportamento com uma conta real; as issues permanecem abertas até essa validação.
+
 ## Ultra Economia do PokéIdle — #40
 
 A correção da recarga após troca rápida de foco foi implantada no Windows e no Ubuntu. Os testes passaram e o proprietário confirmou o resultado em uso. A tarefa está concluída.

@@ -16,6 +16,7 @@ export interface GameWindowHandle {
   setBackgroundThrottling(enabled: boolean): void;
   setBounds(bounds: GameViewBounds): void;
   setGameMode(mode: string): void;
+  setAudioMuted?(muted: boolean): void;
   setPokeIdleAutoHuntMode?(mode: PokeIdleAutoHuntMode): void;
   setGrandLineAutoEnter?(enabled: boolean): void;
   claimPokeIdlePass?(keepPassOpen: boolean): Promise<PokeIdlePassClaimResult>;
@@ -49,6 +50,7 @@ export class GameSessionManager {
   #selectedGroupId: string | null = null;
   readonly #huntCheckAccounts = new Set<string>();
   readonly #pokeIdleHuntModes = new Map<string, PokeIdleAutoHuntMode>();
+  readonly #mutedAccountIds = new Set<string>();
   #globalEconomy = true;
   #backgrounded = false;
   #windowFocused = true;
@@ -66,6 +68,7 @@ export class GameSessionManager {
     if (existing) {
       if (existing.isPokeIdle) existing.handle.setPokeIdleAutoHuntMode?.(this.#pokeIdleHuntModes.get(account.id) ?? account.autoHuntMode ?? "xp");
       existing.handle.setGrandLineAutoEnter?.(account.autoGrandLineEnter === true);
+      existing.handle.setAudioMuted?.(this.#mutedAccountIds.has(account.id));
       this.#focusedByGroup.set(groupId, account.id);
       this.#selectedGroupId = groupId;
       this.#applyVisibility();
@@ -107,6 +110,7 @@ export class GameSessionManager {
     });
     if (integrationId === "pokeidle") window.setPokeIdleAutoHuntMode?.(this.#pokeIdleHuntModes.get(account.id) ?? account.autoHuntMode ?? "xp");
     if (integrationId === "grand-line-idleverse") window.setGrandLineAutoEnter?.(account.autoGrandLineEnter === true);
+    window.setAudioMuted?.(this.#mutedAccountIds.has(account.id));
     const defaultBackgroundMode = integrationId === "grand-line-idleverse"
       ? "light"
       : account.backgroundMode ?? "ultra";
@@ -259,6 +263,16 @@ export class GameSessionManager {
   setBackgroundMode(accountId: string, mode: string): void {
     this.#backgroundModes.set(accountId, mode);
     this.#applyVisibility();
+  }
+
+  setAccountAudioMuted(accountId: string, muted: boolean): void {
+    if (muted) this.#mutedAccountIds.add(accountId);
+    else this.#mutedAccountIds.delete(accountId);
+    this.#windows.get(accountId)?.handle.setAudioMuted?.(muted);
+  }
+
+  isAccountAudioMuted(accountId: string): boolean {
+    return this.#mutedAccountIds.has(accountId);
   }
 
   setPokeIdleAutoHuntModes(modes: ReadonlyMap<string, PokeIdleAutoHuntMode>): void {
