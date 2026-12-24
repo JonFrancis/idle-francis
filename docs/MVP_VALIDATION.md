@@ -803,6 +803,16 @@ O estado persistido foi restaurado ao snapshot da primeira rodada, anterior à s
 
 **Uso real ainda pendente:** o fluxo de permissão e a entrega de um evento ao celular não foram confirmados. O proprietário precisa abrir o painel no celular, entrar em **Configurações**, tocar em **Ativar neste celular** e conceder a permissão do navegador. Depois, confirmar o recebimento de uma notificação real. A página `running` não comprova Hunt, captura ou entrega de push.
 
+## Restauração e teste de notificações móveis — issue #36 — 24 de dezembro de 2026
+
+**Revisão da regressão:** o commit `143320e`, que sincronizou a versão do Ubuntu, removeu `mobile-push.ts`, `mobile-game-notifications.ts`, o service worker e as rotas/controles de inscrição. A `main` atual e a release Ubuntu `account-audio-gridline-light-20261224-01` não contêm esses componentes. Por isso, a documentação da implantação de 11 de dezembro descreve um estado histórico que deixou de estar instalado.
+
+**Implementação preparada:** a branch local `fix/mobile-notification-test` restaura o envio Web Push, a inscrição no painel e o monitoramento aprovado para PokéIdle e Grand Line. Configurações inclui **Enviar teste**, que envia a mensagem somente ao endpoint inscrito deste celular; não altera nem simula estado do jogo. O endpoint de teste exige a identidade do proprietário no Tailscale e limita novos pedidos a um por celular a cada 30 segundos. O resumo do Grand Line agora também emite atualizações periódicas no Ubuntu para o monitor conseguir verificar a continuidade dos cinco minutos sem Hunt.
+
+**Validação local:** `npm test` passou com 101/101 testes; `npm run typecheck`, `npm run build`, `node --check` para o painel e service worker e `git diff --check` passaram. Os testes cobrem o envio somente ao endpoint informado, autorização, limite de repetição, atraso de cinco minutos e atualização periódica do resumo Grand Line.
+
+**Deploy e uso real:** ainda não realizados. A release ativa não tem o botão nem as rotas, e o recebimento no aparelho segue sem confirmação. Depois de instalar a branch no Ubuntu, abra o painel no celular conectado à tailnet, entre em **Configurações**, toque em **Ativar neste celular** e permita notificações. Em seguida, toque em **Enviar teste**; o aviso **Teste do Idle Francis** confirma a exibição quando aparecer no aparelho. O servidor pode aceitar o envio sem que o aparelho mostre a notificação, então a confirmação visual é necessária. A instalação exige reiniciar `idle-francis.service` e pode interromper sessões de jogo; a issue #36 fica aberta até esse teste real.
+
 ## Resumo de baús e heróis do Valor Idle no Windows — 11 de dezembro de 2026
 
 **Pedido do proprietário:** usar a mesma fonte dos outros resumos; mostrar todos os tipos de baú em uma faixa com imagem e quantidade; depois listar cada herói ativo em uma linha com imagem e nível.
@@ -891,4 +901,4 @@ Os testes automatizados validam a associação dos identificadores locais, a cri
 
 A comparação da especificação atual com a validação integrada não encontrou requisito do MVP original pendente. A issue #11 lista os critérios de Windows, Ubuntu, isolamento, economia, restauração e painel privado como concluídos e registra o aceite do proprietário. A issue #9 confirma o reboot completo do Ubuntu e a restauração das sessões. Twitch/Kick não fazem parte do escopo atual, pois a integração foi removida conforme a #37.
 
-O proprietário pediu para manter abertas somente as issues #30 (RAM) e #36 (notificações móveis). A issue #1 foi encerrada como concluída; #22, #32, #38, #40 e #41 também foram encerradas como concluídas. #13, #19, #34 e #39 foram encerradas como não planejadas. Para estas últimas, o fechamento encerra o acompanhamento; não é evidência adicional de validação manual.
+O proprietário pediu para manter aberta somente a issue #36 (notificações móveis) e depois autorizou o fechamento da #30 (RAM). A issue #1 foi encerrada como concluída; #22, #32, #38, #40 e #41 também foram encerradas como concluídas. #13, #19, #34 e #39 foram encerradas como não planejadas. Para estas últimas, o fechamento encerra o acompanhamento; não é evidência adicional de validação manual.

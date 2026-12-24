@@ -30,6 +30,7 @@ export interface PokeIdleSummaryPayload {
   shiniesCaught: number;
   rareDrops: PokeIdleRareDrop[];
   bestPokemon: PokeIdleBestPokemon | null;
+  voteAvailable?: boolean | null;
 }
 
 const HUNT_STATES = new Set<PokeIdleHuntState>(["hunting", "idle", "outside", "disconnected", "unknown"]);
@@ -109,12 +110,14 @@ export function sanitizePokeIdleSummary(value: unknown): PokeIdleSummaryPayload 
     shiniesCaught: integer(input.shiniesCaught) ?? 0,
     rareDrops,
     bestPokemon,
+    ...(typeof input.voteAvailable === "boolean" ? { voteAvailable: input.voteAvailable } : {}),
   };
 }
 
 /** Reads the live session counters already kept by PokéIdle for its session scoreboard. */
-export function pokeIdleSummaryScript(): string {
+export function pokeIdleSummaryScript(includeVoteStatus = false): string {
   return `(() => {
+    const includeVoteStatus = ${JSON.stringify(includeVoteStatus)};
     const key = "__idleFrancisPokeIdleSummary";
     const ULTRA_BALL_ID = 4;
     const GOLDEN_POTION_ID = 70070;
@@ -125,6 +128,7 @@ export function pokeIdleSummaryScript(): string {
       busy: false, noteCatalog: null, noteByCapture: new Map(), lastPayload: "",
       welcome: null, unsubscribeWelcome: null, gameCatalog: null, gameCatalogPromise: null, gameCatalogAttempted: false,
       sprites: new Map(), spriteRequests: new Set(), dropIcons: new Map(),
+      voteActive: null, voteAvailableAt: null, voteRetryAt: 0, votePromise: null,
     };
     window[key] = state;
 
@@ -168,6 +172,36 @@ export function pokeIdleSummaryScript(): string {
         const response = await fetch(new URL(path, location.origin), { cache: "force-cache", credentials: "same-origin" });
         return response.ok ? await response.json() : null;
       } catch { return null; }
+    };
+    const refreshVoteAvailability = () => {
+      const now = Date.now();
+      if (state.votePromise || now < state.voteRetryAt) return;
+      state.voteRetryAt = now + 5 * 60_000;
+      let session;
+      try { session = JSON.parse(window.localStorage.getItem("sessao") ?? "null"); } catch { session = null; }
+      if (!session?.nick || !session?.token) {
+        state.voteActive = null;
+        state.voteAvailableAt = null;
+        return;
+      }
+      state.votePromise = fetch(new URL("/idlehub/me", location.origin), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token: session.token }),
+        cache: "no-store", credentials: "same-origin",
+      }).then((response) => {
+        if (!response.ok) throw new Error("Vote status unavailable");
+        return response.json();
+      }).then((vote) => {
+        if (!vote || typeof vote.ativo !== "boolean") throw new Error("Vote status invalid");
+        state.voteActive = vote.ativo;
+        const waitMs = Number(vote.esperaMs);
+        state.voteAvailableAt = vote.ativo && Number.isFinite(waitMs) && waitMs >= 0 && waitMs <= 7 * 24 * 60 * 60_000
+          ? Date.now() + waitMs
+          : null;
+      }).catch(() => {
+        state.voteRetryAt = Date.now() + 30_000;
+      }).finally(() => { state.votePromise = null; });
     };
     const loadNoteCatalog = () => {
       if (state.noteCatalog) return state.noteCatalog;
@@ -370,6 +404,7 @@ export function pokeIdleSummaryScript(): string {
       if (state.busy || window[key] !== state) return;
       state.busy = true;
       try {
+        if (includeVoteStatus) refreshVoteAvailability();
         const api = window.__pokeidleHunt;
         let eu = null;
         try { eu = api?.calculo?.eu?.() ?? null; } catch { /* API da extensão pode ainda estar carregando. */ }
@@ -448,10 +483,13 @@ export function pokeIdleSummaryScript(): string {
           shiniesCaught: readSessionCount("shinies"),
           rareDrops,
           bestPokemon,
+          ...(includeVoteStatus ? {
+            voteAvailable: state.voteActive === true && state.voteAvailableAt !== null && Date.now() >= state.voteAvailableAt,
+          } : {}),
         };
         const bridge = window.idleFrancisPokeIdleAutomation;
         const serialized = JSON.stringify(payload);
-        if (bridge?.reportSummary && serialized !== state.lastPayload) {
+        if (bridge?.reportSummary && (includeVoteStatus || serialized !== state.lastPayload)) {
           state.lastPayload = serialized;
           bridge.reportSummary(payload);
         }

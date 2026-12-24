@@ -5,6 +5,7 @@ import { isHuntAccountKey, type HuntAccountPreference } from "../games/pokeidle-
 import { isPokeIdlePassSchedule } from "../games/pokeidle-pass-schedule.js";
 import { createServer, request as proxyRequest, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
+import type { MobilePushService } from "./mobile-push.js";
 import { isGameControlKey, isHostKind, normalizeGameKeys, validHuntAccounts, type HostControlStatus, type UbuntuHostControlCoordinator } from "../runtime/host-control.js";
 
 export interface UbuntuPanelOptions {
@@ -15,6 +16,8 @@ export interface UbuntuPanelOptions {
   assets: ReadonlyMap<string, { contentType: string; body: string | Uint8Array }>;
   hostControl: Pick<UbuntuHostControlCoordinator, "snapshot" | "requestSwitch" | "pollWindows" | "acknowledgeStopped" | "acknowledgeStarted">
     & Partial<Pick<UbuntuHostControlCoordinator, "requestGameSwitch" | "setPokeIdleAutoHuntMode" | "setPokeIdlePassSchedule" | "setGamePower" | "acknowledgeGamePower">>;
+  pushNotifications?: Pick<MobilePushService, "publicKey" | "subscriptionCount" | "addSubscription" | "removeSubscription" | "sendTest">;
+  onPushSubscriptionAdded?(): void;
   librarySync?: {
     snapshot(): GameGroup[];
     apply(revision: string, groups: GameGroup[]): Promise<GameGroup[]>;
@@ -80,6 +83,21 @@ export async function startUbuntuPanel(options: UbuntuPanelOptions) {
     }
     if (path.startsWith("/api/host-control/") && request.method === "POST") {
       void handleHostControlPost(request, response, path, options.hostControl);
+      return;
+    }
+    if (path === "/api/notifications/config" && request.method === "GET") {
+      sendJson(response, 200, {
+        available: Boolean(options.pushNotifications),
+        publicKey: options.pushNotifications?.publicKey ?? null,
+      });
+      return;
+    }
+    if (path === "/api/notifications/subscription" && (request.method === "POST" || request.method === "DELETE")) {
+      void handlePushSubscription(request, response, options.pushNotifications, options.onPushSubscriptionAdded);
+      return;
+    }
+    if (path === "/api/notifications/test" && request.method === "POST") {
+      void handlePushNotificationTest(request, response, options.pushNotifications);
       return;
     }
     if (request.method !== "GET" && request.method !== "HEAD") { sendJson(response, 405, { error: "Método não permitido." }); return; }
@@ -192,6 +210,62 @@ export async function startUbuntuPanel(options: UbuntuPanelOptions) {
       await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     },
   };
+}
+
+async function handlePushSubscription(
+  request: IncomingMessage,
+  response: ServerResponse,
+  pushNotifications: UbuntuPanelOptions["pushNotifications"],
+  onPushSubscriptionAdded: UbuntuPanelOptions["onPushSubscriptionAdded"],
+): Promise<void> {
+  if (!pushNotifications) { sendJson(response, 503, { error: "Notificações móveis indisponíveis neste servidor." }); return; }
+  if (!request.headers["content-type"]?.toLowerCase().startsWith("application/json")) {
+    sendJson(response, 415, { error: "Envie uma solicitação JSON." }); return;
+  }
+  try {
+    const body = await readJsonBody(request, 4_096);
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Solicitação inválida.");
+    const values = body as Record<string, unknown>;
+    if (request.method === "POST") {
+      await pushNotifications.addSubscription(values.subscription);
+      onPushSubscriptionAdded?.();
+      sendJson(response, 200, { subscribed: true });
+      return;
+    }
+    await pushNotifications.removeSubscription(values.endpoint);
+    sendJson(response, 200, { subscribed: false });
+  } catch (error) {
+    sendJson(response, 400, { error: error instanceof Error ? error.message : "Não foi possível atualizar as notificações." });
+  }
+}
+
+async function handlePushNotificationTest(
+  request: IncomingMessage,
+  response: ServerResponse,
+  pushNotifications: UbuntuPanelOptions["pushNotifications"],
+): Promise<void> {
+  if (!pushNotifications) { sendJson(response, 503, { error: "Notificações móveis indisponíveis neste servidor." }); return; }
+  if (!request.headers["content-type"]?.toLowerCase().startsWith("application/json")) {
+    sendJson(response, 415, { error: "Envie uma solicitação JSON." }); return;
+  }
+  try {
+    const body = await readJsonBody(request, 4_096);
+    if (!body || typeof body !== "object" || Array.isArray(body) || typeof (body as Record<string, unknown>).endpoint !== "string") {
+      sendJson(response, 400, { error: "Celular inscrito inválido." }); return;
+    }
+    const result = await pushNotifications.sendTest((body as Record<string, unknown>).endpoint);
+    if (result === "sent") {
+      sendJson(response, 202, { accepted: true });
+    } else if (result === "not-subscribed") {
+      sendJson(response, 404, { error: "Este celular não está inscrito para receber avisos." });
+    } else if (result === "rate-limited") {
+      sendJson(response, 429, { error: "Aguarde 30 segundos antes de pedir outro teste." });
+    } else {
+      sendJson(response, 502, { error: "O serviço de notificações não aceitou o teste." });
+    }
+  } catch (error) {
+    sendJson(response, 400, { error: error instanceof Error ? error.message : "Não foi possível enviar o teste." });
+  }
 }
 
 async function handleHostControlPost(

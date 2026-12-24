@@ -75,8 +75,9 @@ export function sanitizeGrandLineSummary(value: unknown): GrandLineSummaryPayloa
 }
 
 /** Passively reads the Grand Line HUD and mounted daily mission cards without opening or activating game UI. */
-export function grandLineSummaryScript(): string {
+export function grandLineSummaryScript(reportEveryTime = false): string {
   return `(() => {
+    const reportEveryTime = ${JSON.stringify(reportEveryTime)};
     const key = "__idleFrancisGrandLineSummary";
     const previous = window[key];
     if (previous?.timer) window.clearInterval(previous.timer);
@@ -160,7 +161,7 @@ export function grandLineSummaryScript(): string {
         const payload = { accountLevel, huntState, missions: readDailyMissions() };
         const serialized = JSON.stringify(payload);
         const bridge = window.idleFrancisGrandLineSummary;
-        if (bridge?.reportSummary && serialized !== state.lastPayload) {
+        if (bridge?.reportSummary && (reportEveryTime || serialized !== state.lastPayload)) {
           state.lastPayload = serialized;
           bridge.reportSummary(payload);
         }

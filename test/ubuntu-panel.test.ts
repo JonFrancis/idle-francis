@@ -37,8 +37,14 @@ test("the mobile panel opens the account menu without a remote game viewer", asy
   assert.match(html, /id="open-settings"/);
   assert.match(html, /data-host-target="ubuntu"/);
   assert.match(html, /data-host-target="windows"/);
+  assert.match(html, /id="notification-toggle"/);
+  assert.match(html, /id="notification-test"/);
   assert.doesNotMatch(html, /<iframe|\/desktop\//i);
   assert.doesNotMatch(html, /Abrir aplicativo|Para conferir|Visão das sessões/i);
+  const script = await readFile("src/panel/panel.js", "utf8");
+  assert.match(script, /\/api\/notifications\/test/);
+  const serviceWorker = await readFile("src/panel/service-worker.js", "utf8");
+  assert.match(serviceWorker, /showNotification/);
 });
 
 test("mobile account titles omit status text and show game-specific status", async () => {
@@ -167,6 +173,43 @@ test("the Ubuntu panel only exposes local account status to the configured Tails
     assert.equal(status.status, 200);
     assert.equal(JSON.parse(status.body).runtime.host, "ubuntu");
     assert.deepEqual(JSON.parse((await get(address.port, "/health")).body), { status: "ready" });
+  } finally { await panel.close(); }
+});
+
+test("notification test sends only to the registered phone through the owner-authorized panel", async () => {
+  const sentEndpoints: string[] = [];
+  let testResult: "sent" | "not-subscribed" | "rate-limited" | "failed" = "sent";
+  const pushNotifications: NonNullable<UbuntuPanelOptions["pushNotifications"]> = {
+    publicKey: "A".repeat(88),
+    subscriptionCount: 1,
+    async addSubscription() {},
+    async removeSubscription() {},
+    async sendTest(endpoint) { sentEndpoints.push(String(endpoint)); return testResult; },
+  };
+  const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: 6089,
+    assets: new Map(), hostControl: hostControlStub(), pushNotifications, snapshot: () => ({}), onViewingChanged() {},
+  });
+  try {
+    const address = panel.address;
+    assert.ok(address && typeof address !== "string");
+    const config = await get(address.port, "/api/notifications/config", ownerHeaders);
+    assert.equal(config.status, 200);
+    assert.equal(JSON.parse(config.body).available, true);
+    assert.equal((await postJson(address.port, "/api/notifications/test", { endpoint: "https://fcm.googleapis.com/device-a" })).status, 403);
+    assert.equal((await postJson(address.port, "/api/notifications/test", { endpoint: "https://fcm.googleapis.com/device-a" }, {
+      ...ownerHeaders, "sec-fetch-site": "cross-site",
+    })).status, 403);
+    assert.equal((await postJson(address.port, "/api/notifications/test", { endpoint: 12 }, ownerHeaders)).status, 400);
+
+    const accepted = await postJson(address.port, "/api/notifications/test", {
+      endpoint: "https://fcm.googleapis.com/device-a",
+    }, ownerHeaders);
+    assert.equal(accepted.status, 202);
+    assert.deepEqual(sentEndpoints, ["https://fcm.googleapis.com/device-a"]);
+    testResult = "rate-limited";
+    assert.equal((await postJson(address.port, "/api/notifications/test", {
+      endpoint: "https://fcm.googleapis.com/device-a",
+    }, ownerHeaders)).status, 429);
   } finally { await panel.close(); }
 });
 
