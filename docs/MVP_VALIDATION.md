@@ -875,7 +875,7 @@ Os testes automatizados validam a associação dos identificadores locais, a cri
 
 **Validação técnica:** testes cobrem alternância independente por conta, aplicação ao abrir sessão e persistência após reiniciar a store. A suíte completa passou com 98/98 testes, o typecheck, `node --check src/renderer/renderer.js` e `git diff --check` também passaram.
 
-**Pendência:** o app atualizado foi aberto no Windows, mas ainda falta conferir em uma sessão real se o som continua mutado após recarregar a página. A issue #43 permanece aberta até essa confirmação.
+**Confirmação do proprietário:** o app atualizado abriu no Windows e o proprietário disse que estava tudo certo e gostou do resultado; pediu o fechamento da issue #43. Não há registro separado de um teste de mute seguido de recarga da página.
 
 ## Modo Light do Grand Line em segundo plano — issue #44
 
@@ -883,6 +883,12 @@ Os testes automatizados validam a associação dos identificadores locais, a cri
 
 **Validação técnica:** testes cobrem controles que aparecem depois do primeiro intento, reativação após mudança do seletor, cancelamento ao voltar ao primeiro plano e envio do modo pela gerência de sessões. A suíte completa passou com 98/98 testes, o typecheck, `node --check src/renderer/renderer.js` e `git diff --check` também passaram.
 
-**Pendência:** falta observar uma conta Grand Line real em segundo plano para confirmar a seleção na interface do jogo. A issue #44 permanece aberta até essa validação.
+**Confirmação do proprietário:** após a instalação nos dois ambientes, o proprietário disse que estava tudo certo e gostou do resultado; pediu o fechamento da issue #44. Não há registro separado de observação da conta Grand Line em segundo plano.
 
-**Publicação e instalação:** commit `b020a7c` publicado em `main`. A release Ubuntu `/home/jonfrancis/idle-francis/releases/account-audio-gridline-light-20261224-01` está ativa; `idle-francis.service` está ativo, `/health` retornou `ready`, e `check-panel.py` passou. Os testes da implantação passaram (98/98), assim como o typecheck e os cenários de carga e encerramento do Electron. No Windows, o pacote foi instalado no caminho canônico `C:\Users\targi\AppData\Local\Programs\Idle Francis\IdleFrancis.exe`; o atalho da Área de Trabalho aponta para ele e o app abriu após a atualização. SHA-256: `ca3b8729557b766e1819e16ed66904fbf674860c4765b829cb8370284908841b` para `IdleFrancis.exe` e `541d353cec54544a2ef9c0a6ca1b728ce67ed425b7c0977c91e4dbcce48ce250` para `resources/app.asar`. A instalação anterior foi preservada em `C:\Users\targi\AppData\Local\Programs\Idle Francis Backup before b020a7c`. A abertura confirma a instalação; os comportamentos em jogo ainda aguardam validação real, então as issues #43 e #44 continuam abertas.
+**Publicação e instalação:** commit `b020a7c` publicado em `main`. A release Ubuntu `/home/jonfrancis/idle-francis/releases/account-audio-gridline-light-20261224-01` está ativa; `idle-francis.service` está ativo, `/health` retornou `ready`, e `check-panel.py` passou. Os testes da implantação passaram (98/98), assim como o typecheck e os cenários de carga e encerramento do Electron. No Windows, o pacote foi instalado no caminho canônico `C:\Users\targi\AppData\Local\Programs\Idle Francis\IdleFrancis.exe`; o atalho da Área de Trabalho aponta para ele e o app abriu após a atualização. SHA-256: `ca3b8729557b766e1819e16ed66904fbf674860c4765b829cb8370284908841b` para `IdleFrancis.exe` e `541d353cec54544a2ef9c0a6ca1b728ce67ed425b7c0977c91e4dbcce48ce250` para `resources/app.asar`. A instalação anterior foi preservada em `C:\Users\targi\AppData\Local\Programs\Idle Francis Backup before b020a7c`. O proprietário aprovou o resultado e pediu o fechamento das issues #43 e #44; não há registro separado de validação de cada comportamento em sessão real.
+
+## Auditoria do MVP e estado das issues
+
+A comparação da especificação atual com a validação integrada não encontrou requisito do MVP original pendente. A issue #11 lista os critérios de Windows, Ubuntu, isolamento, economia, restauração e painel privado como concluídos e registra o aceite do proprietário. A issue #9 confirma o reboot completo do Ubuntu e a restauração das sessões. Twitch/Kick não fazem parte do escopo atual, pois a integração foi removida conforme a #37.
+
+O proprietário pediu para manter abertas somente as issues #30 (RAM) e #36 (notificações móveis). A issue #1 foi encerrada como concluída; #22, #32, #38, #40 e #41 também foram encerradas como concluídas. #13, #19, #34 e #39 foram encerradas como não planejadas. Para estas últimas, o fechamento encerra o acompanhamento; não é evidência adicional de validação manual.

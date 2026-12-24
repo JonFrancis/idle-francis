@@ -1,12 +1,18 @@
 # Roadmap do Idle Francis
 
+## Estado atual do MVP e das issues
+
+A auditoria da especificação não encontrou requisito do MVP original pendente. A validação integrada da issue #11 foi aceita pelo proprietário, e o reboot completo do Ubuntu da #9 foi concluído. A especificação atual também registra que Twitch/Kick foram removidos do escopo do produto conforme a #37.
+
+As únicas issues mantidas abertas são #30 (investigação de RAM) e #36 (validação de notificações móveis), conforme pedido do proprietário. As demais issues abertas foram encerradas: #1, #22, #32, #38, #40 e #41 como concluídas; #13, #19, #34 e #39 como não planejadas. Fechar uma issue de validação manual não equivale a afirmar que aquela interação foi testada em uso real.
+
 ## Áudio individual por conta — #43
 
-Implementado na branch `feat/account-audio-mute-gridline-light`: cada conta mostra um botão de áudio de 21 px junto ao nome. O mute usa `WebContents.setAudioMuted` e a preferência fica local por instalação, inclusive após recarregar a página ou reiniciar o Idle Francis. Os testes e o typecheck passaram. Falta instalar e confirmar o controle visual em uso real.
+Implementado, instalado no Windows e Ubuntu e aprovado pelo proprietário. Cada conta mostra um botão de áudio de 21 px junto ao nome. O mute usa `WebContents.setAudioMuted` e a preferência fica local por instalação, inclusive após recarregar a página ou reiniciar o Idle Francis. Os testes e o typecheck passaram. Issue fechada a pedido do proprietário.
 
 ## Modo Light do Grand Line em segundo plano — #44
 
-Implementado na mesma branch. A automação continua observando as mudanças na interface do jogo enquanto a conta está em segundo plano, cobrindo controles montados tarde e seleções que sejam recriadas. Testes de carregamento tardio, foco e cancelamento passaram. Falta confirmar o comportamento com uma conta real; as issues permanecem abertas até essa validação.
+Implementado, instalado no Windows e Ubuntu e aprovado pelo proprietário. A automação continua observando as mudanças na interface do jogo enquanto a conta está em segundo plano, cobrindo controles montados tarde e seleções que sejam recriadas. Testes de carregamento tardio, foco e cancelamento passaram. Issue fechada a pedido do proprietário.
 
 ## Ultra Economia do PokéIdle — #40
 
