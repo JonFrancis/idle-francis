@@ -289,12 +289,13 @@ test("the Hunt endpoint requires an account key and changes only that account", 
 });
 
 test("the shared PokéIdle pass endpoint validates and stores the enabled state and time", async () => {
-  let schedule = { enabled: true, time: "16:00" };
+  let schedule = { enabled: true, time: "01:00" };
   const stub = hostControlStub();
   const snapshot = () => ({ ...stub.snapshot(), pokeIdlePassSchedule: schedule });
   const hostControl: UbuntuPanelOptions["hostControl"] = {
     ...stub, snapshot,
-    async setPokeIdlePassSchedule(next) { schedule = next; return snapshot(); },
+    async setPokeIdlePassSchedule(next, accounts) { assert.deepEqual(accounts, [{ id: "acct1", name: "Conta 1" }]); schedule = next; return snapshot(); },
+    async reportPokeIdlePassResult() { return snapshot(); },
   };
   const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: 6089,
     assets: new Map(), hostControl, snapshot: () => ({}), onViewingChanged() {},
@@ -304,12 +305,17 @@ test("the shared PokéIdle pass endpoint validates and stores the enabled state 
     assert.ok(address && typeof address !== "string");
     const response = await postJson(address.port, "/api/host-control/pokeidle-pass", {
       schedule: { enabled: false, time: "18:45" },
+      accounts: [{ id: "acct1", name: "Conta 1" }],
     }, ownerHeaders);
     assert.equal(response.status, 200);
     assert.deepEqual(JSON.parse(response.body).pokeIdlePassSchedule, { enabled: false, time: "18:45" });
     assert.equal((await postJson(address.port, "/api/host-control/pokeidle-pass", {
       schedule: { enabled: true, time: "24:00" },
+      accounts: [{ id: "acct1", name: "Conta 1" }],
     }, ownerHeaders)).status, 400);
+    assert.equal((await postJson(address.port, "/api/host-control/pokeidle-pass-result", {
+      report: { scheduledFor: Date.now(), accountId: "acct1", accountName: "Conta 1", result: "claimed" },
+    }, ownerHeaders)).status, 200);
   } finally { await panel.close(); }
 });
 

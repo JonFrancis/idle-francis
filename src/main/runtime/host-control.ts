@@ -5,6 +5,18 @@ import type { HostKind } from "./runtime-coordinator.js";
 import { isPokeIdleAutoHuntMode, type PokeIdleAutoHuntMode } from "../games/game-library.js";
 import { isHuntAccountKey, type HuntAccountPreference } from "../games/pokeidle-hunt-sync.js";
 import { DEFAULT_POKEIDLE_PASS_SCHEDULE, isPokeIdlePassSchedule, type PokeIdlePassSchedule } from "../games/pokeidle-pass-schedule.js";
+import {
+  createPokeIdlePassValidation,
+  isPokeIdlePassValidation,
+  reportPokeIdlePassResult,
+  summarizePokeIdlePassValidation,
+  validPokeIdlePassAccounts,
+  validPokeIdlePassResultReport,
+  type PokeIdlePassAccount,
+  type PokeIdlePassResultReport,
+  type PokeIdlePassValidation,
+  type PokeIdlePassValidationStatus,
+} from "../games/pokeidle-pass-validation.js";
 
 export type HuntModes = Record<string, PokeIdleAutoHuntMode>;
 
@@ -48,6 +60,7 @@ export interface HostControlRecord {
   version: 2;
   pokeIdleHuntModes?: HuntModes;
   pokeIdlePassSchedule?: PokeIdlePassSchedule;
+  pokeIdlePassValidation?: PokeIdlePassValidation;
   revision: number;
   phase: HostControlPhase;
   /** Default host for games without an individual assignment. */
@@ -65,6 +78,7 @@ export interface HostControlRecord {
 export interface HostControlStatus {
   pokeIdleHuntModes?: HuntModes;
   pokeIdlePassSchedule?: PokeIdlePassSchedule;
+  pokeIdlePassValidation?: PokeIdlePassValidationStatus;
   connected: boolean;
   activeHost: HostKind | null;
   phase: HostControlPhase | "unknown";
@@ -182,12 +196,30 @@ export class HostControlFileStore {
     });
   }
 
-  setPokeIdlePassSchedule(schedule: PokeIdlePassSchedule): Promise<HostControlRecord> {
-    if (!isPokeIdlePassSchedule(schedule)) return Promise.reject(new Error("Configuração do Passe inválida."));
+  setPokeIdlePassSchedule(schedule: PokeIdlePassSchedule, accounts: PokeIdlePassAccount[]): Promise<HostControlRecord> {
+    if (!isPokeIdlePassSchedule(schedule) || !validPokeIdlePassAccounts(accounts)) return Promise.reject(new Error("Configuração do Passe inválida."));
     return this.#update((current) => {
       const previous = current.pokeIdlePassSchedule ?? DEFAULT_POKEIDLE_PASS_SCHEDULE;
-      if (previous.enabled === schedule.enabled && previous.time === schedule.time) return current;
-      return { ...current, pokeIdlePassSchedule: { ...schedule }, revision: current.revision + 1 };
+      const expectedIds = [...accounts.map((account) => account.id)].sort();
+      const existingIds = current.pokeIdlePassValidation?.expectedAccountIds ?? [];
+      const changed = previous.enabled !== schedule.enabled || previous.time !== schedule.time
+        || JSON.stringify(existingIds) !== JSON.stringify(expectedIds)
+        || (schedule.enabled && !current.pokeIdlePassValidation);
+      if (!changed) return current;
+      const next = { ...current, pokeIdlePassSchedule: { ...schedule }, revision: current.revision + 1 };
+      const validation = createPokeIdlePassValidation(schedule, accounts);
+      if (validation) next.pokeIdlePassValidation = validation;
+      else delete next.pokeIdlePassValidation;
+      return next;
+    });
+  }
+
+  reportPokeIdlePassResult(report: PokeIdlePassResultReport): Promise<HostControlRecord> {
+    if (!validPokeIdlePassResultReport(report)) return Promise.reject(new Error("Resultado do Passe inválido."));
+    return this.#update((current) => {
+      const validation = reportPokeIdlePassResult(current.pokeIdlePassValidation, report);
+      if (!validation || validation === current.pokeIdlePassValidation) return current;
+      return { ...current, pokeIdlePassValidation: validation, revision: current.revision + 1 };
     });
   }
 
@@ -397,6 +429,8 @@ export class UbuntuHostControlCoordinator {
     return {
       pokeIdleHuntModes: structuredClone(record?.pokeIdleHuntModes ?? {}),
       pokeIdlePassSchedule: structuredClone(record?.pokeIdlePassSchedule ?? DEFAULT_POKEIDLE_PASS_SCHEDULE),
+      pokeIdlePassValidation: summarizePokeIdlePassValidation(record?.pokeIdlePassValidation,
+        record?.pokeIdlePassSchedule ?? DEFAULT_POKEIDLE_PASS_SCHEDULE, this.now()),
       connected: record !== null,
       activeHost: record?.activeHost ?? null,
       phase: record?.phase ?? "unknown",
@@ -433,11 +467,16 @@ export class UbuntuHostControlCoordinator {
     return status;
   }
 
-  async setPokeIdlePassSchedule(schedule: PokeIdlePassSchedule): Promise<HostControlStatus> {
-    await this.store.setPokeIdlePassSchedule(schedule);
+  async setPokeIdlePassSchedule(schedule: PokeIdlePassSchedule, accounts: PokeIdlePassAccount[]): Promise<HostControlStatus> {
+    await this.store.setPokeIdlePassSchedule(schedule, accounts);
     const status = this.snapshot();
     this.onPokeIdlePassScheduleChanged(status.pokeIdlePassSchedule ?? DEFAULT_POKEIDLE_PASS_SCHEDULE);
     return status;
+  }
+
+  async reportPokeIdlePassResult(report: PokeIdlePassResultReport): Promise<HostControlStatus> {
+    await this.store.reportPokeIdlePassResult(report);
+    return this.snapshot();
   }
 
   async requestSwitch(target: HostKind): Promise<HostControlStatus> {
@@ -555,7 +594,8 @@ async function applyGamePower(actions: HostControlActions, key: string, enabled:
 
 export interface HostControlTransport {
   setPokeIdleAutoHuntMode?(key: string, mode: PokeIdleAutoHuntMode): Promise<HostControlStatus>;
-  setPokeIdlePassSchedule?(schedule: PokeIdlePassSchedule): Promise<HostControlStatus>;
+  setPokeIdlePassSchedule?(schedule: PokeIdlePassSchedule, accounts: PokeIdlePassAccount[]): Promise<HostControlStatus>;
+  reportPokeIdlePassResult?(report: PokeIdlePassResultReport): Promise<HostControlStatus>;
   poll(gameKeys?: readonly string[], huntAccounts?: HuntAccountPreference[]): Promise<HostControlStatus>;
   setGamePower?(gameKey: string, enabled: boolean): Promise<HostControlStatus>;
   acknowledgeGamePower?(gameKey: string, id: string): Promise<HostControlStatus>;
@@ -639,9 +679,15 @@ export class WindowsHostControlAgent {
     return this.snapshot();
   }
 
-  async setPokeIdlePassSchedule(schedule: PokeIdlePassSchedule): Promise<HostControlStatus> {
+  async setPokeIdlePassSchedule(schedule: PokeIdlePassSchedule, accounts: PokeIdlePassAccount[]): Promise<HostControlStatus> {
     if (!this.transport.setPokeIdlePassSchedule) throw new Error("A configuração compartilhada do Passe está indisponível.");
-    this.#acceptStatus(await this.transport.setPokeIdlePassSchedule(schedule));
+    this.#acceptStatus(await this.transport.setPokeIdlePassSchedule(schedule, accounts));
+    return this.snapshot();
+  }
+
+  async reportPokeIdlePassResult(report: PokeIdlePassResultReport): Promise<HostControlStatus> {
+    if (!this.transport.reportPokeIdlePassResult) throw new Error("O monitoramento do Passe está indisponível.");
+    this.#acceptStatus(await this.transport.reportPokeIdlePassResult(report));
     return this.snapshot();
   }
 
@@ -851,6 +897,7 @@ function isHostControlRecord(value: unknown): value is HostControlRecord {
   }
   if (candidate.pokeIdleHuntModes !== undefined && !validHuntModes(candidate.pokeIdleHuntModes)) return false;
   if (candidate.pokeIdlePassSchedule !== undefined && !isPokeIdlePassSchedule(candidate.pokeIdlePassSchedule)) return false;
+  if (candidate.pokeIdlePassValidation !== undefined && !isPokeIdlePassValidation(candidate.pokeIdlePassValidation)) return false;
   if (candidate.version !== 2 || !Number.isInteger(candidate.revision) || !isHostKind(candidate.activeHost)
     || !["active", "stopping", "starting"].includes(String(candidate.phase))
     || (candidate.lastTransitionId !== null && typeof candidate.lastTransitionId !== "string")

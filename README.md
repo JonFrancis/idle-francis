@@ -30,6 +30,14 @@ No **Ubuntu Server**, o mesmo núcleo roda em um display virtual. O painel permi
 
 **A biblioteca é sincronizada:** jogos, contas e preferências são compartilhados pelo serviço privado do Ubuntu. A primeira conexão incorpora a biblioteca existente nas duas instalações. Logins, cookies e senhas permanecem locais; uma conta nova pode exigir login em cada computador. O painel controla somente o Ubuntu.
 
+## Inspecionar visualmente o Ubuntu
+
+Confirme o host com `hostname -f` e consulte o estado do painel antes de mexer na interface. O Idle Francis usa Xvfb `:99`, x11vnc local na porta `5909`, websockify/noVNC na porta `6089` e o painel privado em HTTPS na porta `8443` pelo Tailscale Serve. Abra o [visualizador VNC do Idle Francis](https://jonfrancisserver.tail74b2f3.ts.net:8443/desktop/vnc.html?path=%2Fdesktop%2Fwebsockify&autoconnect=true&resize=remote) em um dispositivo ligado à tailnet autorizada.
+
+O painel esconde a janela do app sem um visualizador conectado; uma captura direta do Xvfb pode ficar preta quando `viewing` for `false`. Confira a tela antes de cada ação e depois confirme o estado resultante. `running` confirma apenas uma sessão em execução, não login nem atividade no jogo. Mover um jogo para outro computador afeta todas as contas daquele jogo. Uma janela modal pode bloquear cliques; use Escape para fechar uma janela identificada e não use Enter sem reconhecer o diálogo.
+
+Se MagicDNS não resolver no servidor, leia somente `IDLE_FRANCIS_PANEL_ORIGIN` de `config/panel.env`, pegue o IPv4 local com `tailscale ip -4` e use `curl --resolve "$host:8443:$ip" "$origin/api/status"`, preservando o hostname HTTPS. Não imprima `panel.env` inteiro: contém configurações restritas. `scripts/ubuntu/check-panel.py` requer que não exista visualizador e não controla a interface; não o execute durante uma inspeção interativa. O roteiro operacional completo fica em [docs/UBUNTU.md](docs/UBUNTU.md).
+
 ## Tecnologias
 
 | Tecnologia | Papel no projeto |

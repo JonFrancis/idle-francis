@@ -48,7 +48,7 @@ test("upgrading removes the obsolete global Hunt setting and preserves individua
     const coordinator = new UbuntuHostControlCoordinator(new HostControlFileStore(path), actions([]));
     try {
       assert.deepEqual((await coordinator.initialize(false)).pokeIdleHuntModes, { [first]: "outland", [second]: "xp" });
-      assert.deepEqual(coordinator.snapshot().pokeIdlePassSchedule, { enabled: true, time: "16:00" });
+      assert.deepEqual(coordinator.snapshot().pokeIdlePassSchedule, { enabled: true, time: "01:00" });
       assert.deepEqual((await coordinator.setPokeIdleAutoHuntMode(first, "gold")).pokeIdleHuntModes, { [first]: "gold", [second]: "xp" });
       const stored = await new HostControlFileStore(path).load();
       assert.deepEqual(stored.pokeIdleHuntModes, { [first]: "gold", [second]: "xp" });
@@ -64,7 +64,7 @@ test("preserves the configured shared pass time when the Ubuntu control service 
   const coordinator = new UbuntuHostControlCoordinator(original, actions([]));
   try {
     await original.load();
-    await original.setPokeIdlePassSchedule({ enabled: true, time: "20:00" });
+    await original.setPokeIdlePassSchedule({ enabled: true, time: "20:00" }, []);
     await coordinator.initialize(false);
     assert.deepEqual(coordinator.snapshot().pokeIdlePassSchedule, { enabled: true, time: "20:00" });
     assert.deepEqual((await new HostControlFileStore(path).load()).pokeIdlePassSchedule, { enabled: true, time: "20:00" });
@@ -85,11 +85,12 @@ test("each Hunt criterion is persisted on Ubuntu and propagated to Windows on po
     new HostControlFileStore(path), actions([]), Date.now, () => [], (modes) => { applied = modes; }, accounts,
   );
   let windowsModes = {};
-  let windowsPassSchedule = { enabled: true, time: "16:00" };
+  let windowsPassSchedule = { enabled: true, time: "01:00" };
   const transport: HostControlTransport = {
     async poll() { return coordinator.pollWindows([], accounts()); },
     async setPokeIdleAutoHuntMode(key, mode) { return coordinator.setPokeIdleAutoHuntMode(key, mode); },
-    async setPokeIdlePassSchedule(schedule) { return coordinator.setPokeIdlePassSchedule(schedule); },
+    async setPokeIdlePassSchedule(schedule, accounts) { return coordinator.setPokeIdlePassSchedule(schedule, accounts); },
+    async reportPokeIdlePassResult(report) { return coordinator.reportPokeIdlePassResult(report); },
     async requestSwitch(target) { return coordinator.requestSwitch(target); },
     async acknowledgeStopped(id) { return coordinator.acknowledgeStopped("windows", id); },
     async acknowledgeStarted(id) { return coordinator.acknowledgeStarted("windows", id); },
@@ -101,10 +102,10 @@ test("each Hunt criterion is persisted on Ubuntu and propagated to Windows on po
     await coordinator.initialize(false);
     await windows.synchronize();
     assert.deepEqual(windowsModes, { [first]: "outland", [second]: "xp" });
-    assert.deepEqual(windowsPassSchedule, { enabled: true, time: "16:00" });
-    await windows.setPokeIdlePassSchedule({ enabled: false, time: "17:45" });
+    assert.deepEqual(windowsPassSchedule, { enabled: true, time: "01:00" });
+    await windows.setPokeIdlePassSchedule({ enabled: false, time: "17:45" }, []);
     assert.deepEqual(windowsPassSchedule, { enabled: false, time: "17:45" });
-    await coordinator.setPokeIdlePassSchedule({ enabled: true, time: "18:10" });
+    await coordinator.setPokeIdlePassSchedule({ enabled: true, time: "18:10" }, []);
     await windows.synchronize();
     assert.deepEqual(windowsPassSchedule, { enabled: true, time: "18:10" });
     await windows.setPokeIdleAutoHuntMode(first, "gold");
@@ -128,7 +129,7 @@ test("host control persists a two-step handoff and rejects stale acknowledgement
     const store = new HostControlFileStore(filePath);
     assert.deepEqual(await store.load(), {
       version: 2, revision: 1, phase: "active", activeHost: "ubuntu", transition: null, lastTransitionId: null, lastTransitionHost: null,
-      pokeIdlePassSchedule: { enabled: true, time: "16:00" },
+      pokeIdlePassSchedule: { enabled: true, time: "01:00" },
       gameHosts: {}, gameKeys: { ubuntu: [], windows: [] }, knownHosts: { ubuntu: true, windows: false }, batch: null,
     });
 

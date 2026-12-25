@@ -724,14 +724,16 @@ function renderSettings() {
   const passEnabled = byId("pokeidle-pass-enabled");
   const passTime = byId("pokeidle-pass-time");
   const passNote = byId("pokeidle-pass-note");
+  const validation = hostControlStatus?.pokeIdlePassValidation;
   const passScheduleAvailable = Boolean(hostControlStatus?.connected && passSchedule);
   passEnabled.checked = passSchedule?.enabled ?? true;
   passEnabled.disabled = !passScheduleAvailable;
-  if (document.activeElement !== passTime) passTime.value = passSchedule?.time ?? "16:00";
+  if (document.activeElement !== passTime) passTime.value = passSchedule?.time ?? "01:00";
   passTime.disabled = !passScheduleAvailable || !passEnabled.checked;
-  passNote.textContent = passScheduleAvailable
-    ? "Horário de Brasília. A mesma opção vale no Windows e no Ubuntu."
-    : hostControlStatus?.error || "Aguardando conexão com o controle do Ubuntu para carregar esta configuração compartilhada.";
+  passNote.classList.toggle("settings-note-warning", validation?.state === "warning");
+  passNote.textContent = !passScheduleAvailable
+    ? hostControlStatus?.error || "Aguardando conexão com o controle do Ubuntu para carregar esta configuração compartilhada."
+    : validation?.message || "Acompanhamento semanal do resgate ainda não foi iniciado.";
 
   const picker = byId("extensions-group-select");
   if (!groups.some((group) => group.id === extensionGroupId)) extensionGroupId = selectedGroupId ?? groups[0]?.id ?? null;
