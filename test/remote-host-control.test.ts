@@ -39,8 +39,7 @@ test("sends the shared pass schedule to the Ubuntu authority", async () => {
     return new Response(JSON.stringify(status), { status: 200, headers: { "content-type": "application/json" } });
   });
 
-  const accounts = [{ id: "acct1", name: "Conta 1" }];
-  assert.deepEqual(await client.setPokeIdlePassSchedule({ enabled: false, time: "18:45" }, accounts), status);
+  assert.deepEqual(await client.setPokeIdlePassSchedule({ enabled: false, time: "18:45" }), status);
   assert.equal(requestUrl, "https://idle-francis.test.ts.net/api/host-control/pokeidle-pass");
-  assert.deepEqual(JSON.parse(requestBody), { schedule: { enabled: false, time: "18:45" }, accounts });
+  assert.deepEqual(JSON.parse(requestBody), { schedule: { enabled: false, time: "18:45" } });
 });

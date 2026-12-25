@@ -30,7 +30,6 @@ import { MobilePushService } from "./remote/mobile-push.js";
 import { MobileGameNotificationMonitor, type MobileNotificationAccount } from "./remote/mobile-game-notifications.js";
 import { sumWorkingSetMiB } from "./process-memory.js";
 import { DEFAULT_POKEIDLE_PASS_SCHEDULE, isPokeIdlePassSchedule, nextPokeIdlePassRun, type PokeIdlePassSchedule } from "./games/pokeidle-pass-schedule.js";
-import type { PokeIdlePassAccount, PokeIdlePassResultReport } from "./games/pokeidle-pass-validation.js";
 import { DailyGameCheck } from "./runtime/daily-game-check.js";
 
 const host = identifyHost();
@@ -207,10 +206,9 @@ function schedulePokeIdlePassAutomation(): void {
   if (!pokeIdlePassSchedule.enabled) return;
   const now = new Date();
   const next = nextPokeIdlePassRun(now, pokeIdlePassSchedule.time);
-  const scheduledFor = next.getTime();
   pokeIdlePassTimer = setTimeout(() => {
     pokeIdlePassTimer = undefined;
-    void runPokeIdlePassAutomation(scheduledFor).catch((error) => {
+    void runPokeIdlePassAutomation().catch((error) => {
       console.error("Falha na automação diária do Passe grátis do PokéIdle:", error);
     }).finally(schedulePokeIdlePassAutomation);
   }, next.getTime() - Date.now());
@@ -224,19 +222,7 @@ function applyPokeIdlePassSchedule(schedule: PokeIdlePassSchedule): void {
   schedulePokeIdlePassAutomation();
 }
 
-function pokeIdlePassAccounts(): PokeIdlePassAccount[] {
-  return library.snapshot()
-    .filter((group) => getGameIntegration(group.url)?.id === "pokeidle")
-    .flatMap((group) => group.accounts.map((account) => ({ id: account.id, name: account.name })));
-}
-
-async function reportPokeIdlePassResult(report: PokeIdlePassResultReport): Promise<void> {
-  const control = host === "ubuntu" ? ubuntuHostControl : windowsHostControl;
-  if (!control) throw new Error("O monitoramento compartilhado do Passe ainda não está pronto.");
-  await control.reportPokeIdlePassResult(report);
-}
-
-async function runPokeIdlePassAutomation(scheduledFor: number): Promise<void> {
+async function runPokeIdlePassAutomation(): Promise<void> {
   if (!pokeIdlePassSchedule.enabled) return;
   const accounts = library.snapshot()
     .filter((group) => getGameIntegration(group.url)?.id === "pokeidle")
@@ -249,15 +235,9 @@ async function runPokeIdlePassAutomation(scheduledFor: number): Promise<void> {
     try {
       result = await gameSessions.claimPokeIdlePass(account.id);
     } catch (error) {
-      console.error(`Falha ao tentar o Passe · ${account.group} · ${account.name}:`, error);
-      result = "failed";
+      result = `failed: ${error instanceof Error ? error.message : String(error)}`;
     }
     console.info(`Passe diário PokéIdle · ${account.group} · ${account.name}: ${result}`);
-    try {
-      await reportPokeIdlePassResult({ scheduledFor, accountId: account.id, accountName: account.name, result });
-    } catch (error) {
-      console.error(`Falha ao registrar o resultado do Passe · ${account.group} · ${account.name}:`, error);
-    }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
 }
@@ -472,7 +452,7 @@ ipcMain.handle("host-control:pokeidle-pass", async (_event, schedule: unknown) =
   if (!isPokeIdlePassSchedule(schedule)) throw new Error("Defina se a automação está ativa e escolha um horário válido.");
   const control = host === "ubuntu" ? ubuntuHostControl : windowsHostControl;
   if (!control) throw new Error("A configuração compartilhada do Passe ainda não está disponível.");
-  return control.setPokeIdlePassSchedule(schedule, pokeIdlePassAccounts());
+  return control.setPokeIdlePassSchedule(schedule);
 });
 ipcMain.handle("host-control:switch", async (_event, target: unknown) => {
   if (!isHostKind(target)) throw new Error("Selecione Windows ou Ubuntu.");

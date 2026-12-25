@@ -7,7 +7,7 @@ export interface PokeIdlePassSchedule {
 
 export const DEFAULT_POKEIDLE_PASS_SCHEDULE: PokeIdlePassSchedule = {
   enabled: true,
-  time: "01:00",
+  time: "16:00",
 };
 
 export function isPokeIdlePassSchedule(value: unknown): value is PokeIdlePassSchedule {

@@ -1,6 +1,5 @@
 import { isPokeIdleAutoHuntMode, type PokeIdleAutoHuntMode } from "../games/game-library.js";
 import type { PokeIdlePassSchedule } from "../games/pokeidle-pass-schedule.js";
-import { isPokeIdlePassValidationStatus, type PokeIdlePassAccount, type PokeIdlePassResultReport } from "../games/pokeidle-pass-validation.js";
 import type { HuntAccountPreference } from "../games/pokeidle-hunt-sync.js";
 import type { HostKind } from "./runtime-coordinator.js";
 import { isGameControlKey, isHostKind, validHuntModes, type HostControlStatus, type HostControlTransport } from "./host-control.js";
@@ -30,12 +29,8 @@ export class HttpHostControlClient implements HostControlTransport {
     return this.#request("/api/host-control/hunt", "POST", { key, mode });
   }
 
-  setPokeIdlePassSchedule(schedule: PokeIdlePassSchedule, accounts: PokeIdlePassAccount[]): Promise<HostControlStatus> {
-    return this.#request("/api/host-control/pokeidle-pass", "POST", { schedule, accounts });
-  }
-
-  reportPokeIdlePassResult(report: PokeIdlePassResultReport): Promise<HostControlStatus> {
-    return this.#request("/api/host-control/pokeidle-pass-result", "POST", { report });
+  setPokeIdlePassSchedule(schedule: PokeIdlePassSchedule): Promise<HostControlStatus> {
+    return this.#request("/api/host-control/pokeidle-pass", "POST", { schedule });
   }
 
   setGamePower(gameKey: string, enabled: boolean): Promise<HostControlStatus> {
@@ -90,7 +85,6 @@ function isHostControlStatus(value: unknown): value is HostControlStatus {
   if (typeof value !== "object" || value === null) return false;
   const candidate = value as Record<string, unknown>;
   if (candidate.pokeIdleHuntModes !== undefined && !validHuntModes(candidate.pokeIdleHuntModes)) return false;
-  if (candidate.pokeIdlePassValidation !== undefined && !isPokeIdlePassValidationStatus(candidate.pokeIdlePassValidation)) return false;
   if (candidate.gamePower !== undefined) {
     if (typeof candidate.gamePower !== "object" || candidate.gamePower === null || Array.isArray(candidate.gamePower)) return false;
     for (const [key, value] of Object.entries(candidate.gamePower)) {

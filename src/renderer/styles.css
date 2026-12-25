@@ -125,7 +125,6 @@ h1 { margin: 6px 0 0; font-size: 25px; letter-spacing: -.04em; }
 .settings-card > .eyebrow { margin-bottom: 15px; color: #c2a4f1; }
 .settings-card h2 { margin: 0 0 14px; font-size: 16px; }
 .settings-note { margin: 10px 0 0; color: #9698a6; font-size: 11px; line-height: 1.5; }
-.settings-note-warning { color: #ffb4a9; font-weight: 650; }
 .settings-toggle { display: flex; align-items: flex-start; gap: 11px; margin: 0; padding: 13px 0; border-top: 1px solid #292c35; color: #e5e2ec; cursor: pointer; }
 .settings-toggle input { flex: 0 0 auto; margin-top: 2px; accent-color: #c59cff; }
 .settings-toggle strong, .settings-toggle small { display: block; }
