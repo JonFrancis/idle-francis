@@ -128,3 +128,7 @@ A integração Twitch/Kick foi removida do produto conforme a issue #37. Veja o 
 O projeto se inspira na experiência do [Idleterino](https://github.com/ViinniSantoos/idleterino) e na organização de grupos do [IdleDeck](https://idledeck.com.br/). A implementação foi escrita separadamente; as referências e suas condições de uso estão registradas na [pesquisa inicial](docs/research/pokeidle-e-apps-de-referencia.md).
 
 Idle Francis é um projeto independente, sem vínculo oficial com os jogos ou produtos citados.
+
+## Roadmap visual
+
+Acompanhe o [roadmap visual do Idle Francis](site-roadmap/) ou consulte o [documento completo](docs/ROADMAP.md). A página carrega as GitHub Issues ao abrir, agrupa o trabalho por etapa e permite expandir cada item para ver o escopo e o status.

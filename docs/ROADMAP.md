@@ -139,6 +139,8 @@ As ideias do Grand Line foram registradas em 8 de dezembro de 2026. Bancos, Pass
 
 Nenhuma automação nova definida. A entrada após restaurar uma sessão autenticada já foi tratada separadamente na #18. O resumo da home foi validado no Windows com uma sessão real; a implementação e a evidência visual estão em [MVP_VALIDATION.md](MVP_VALIDATION.md).
 
+- **Automação das recompensas da guilda — próxima tarefa:** mapear o fluxo e as recompensas disponíveis dentro do Valor Idle, identificar condições, custos e escolhas, e automatizar apenas ações seguras que não gastem recursos nem escolham prêmios sem confirmação. Verificar disponibilidade quando o jogo estiver online e acompanhar cada resultado por conta.
+
 #### Outros jogos
 
 Adicionar uma seção para cada jogo identificado no catálogo do proprietário quando houver uma ideia para estudar.
