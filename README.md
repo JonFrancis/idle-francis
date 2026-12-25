@@ -131,4 +131,4 @@ Idle Francis é um projeto independente, sem vínculo oficial com os jogos ou pr
 
 ## Roadmap visual
 
-Acompanhe o [roadmap visual do Idle Francis](site-roadmap/) ou consulte o [documento completo](docs/ROADMAP.md). A página carrega as GitHub Issues ao abrir, agrupa o trabalho por etapa e permite expandir cada item para ver o escopo e o status.
+Acompanhe o [roadmap visual do Idle Francis](https://jonfrancis.github.io/idle-francis/) ou consulte o [documento completo](docs/ROADMAP.md). A página carrega as GitHub Issues ao abrir, agrupa o trabalho por etapa e permite expandir cada item para ver o escopo e o status.
