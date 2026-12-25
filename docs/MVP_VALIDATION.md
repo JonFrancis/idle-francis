@@ -919,4 +919,4 @@ Quando o evento em andamento informa ao menos 50% de XP de treinador ou de Poké
 
 **Conexão persistente:** o PCZIN autorizou uma chave OpenSSH permanente, mantida apenas no servidor em `~/.ssh/idle-francis-windows-maintenance`. O alias `idle-francis-windows` está configurado no SSH do servidor.
 
-**Validação real:** ainda falta observar uma conta PokéIdle escolher a Hunt de maior XP durante um evento real e testar visualmente a confirmação e a Hunt escolhida. A issue #45 continua aberta até essa confirmação.
+**Validação real:** em 24 de dezembro de 2026, o proprietário confirmou que validou no jogo a prioridade de XP e o aviso ao escolher outro critério. A issue #45 foi concluída após essa confirmação.

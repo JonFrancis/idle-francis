@@ -181,7 +181,7 @@ Implementada a sincronização periódica de jogos, contas e preferências entre
 
 ## Automações PokéIdle em andamento
 
-### #45 — Priorizar Hunts de XP durante eventos ativos
+### #45 — Priorizar Hunts de XP durante eventos ativos — concluída
 
 Em evento ativo que dê ao menos 50% de XP ao treinador ou ao Pokémon, a Hunt usa temporariamente o critério de maior XP. O seletor mostra **XP (evento)**. Se a pessoa escolher outra opção, uma confirmação avisa que a troca pode render menos XP e que a prioridade ficará pausada até o fim do evento; cancelar conserva o XP, confirmar salva a opção e deixa a escolha funcionar. Um evento XP posterior volta a ativar a prioridade.
 
@@ -189,4 +189,4 @@ Em evento ativo que dê ao menos 50% de XP ao treinador ou ao Pokémon, a Hunt u
 
 **Windows:** instalado em `C:\Users\targi\AppData\Local\Programs\Idle Francis\IdleFrancis.exe`. O SHA-256 de `resources/app.asar` é `da823b212458781da2a79e99a1cef9779fcb8c05f5af7f29357e51064c6966db`; o executável Electron permaneceu em `ca3b8729557b766e1819e16ed66904fbf674860c4765b829cb8370284908841b`, e o módulo nativo confere com `221df9d435e7ebba8cd04c4c64fc31f6a5697d6b60274c3187dd69df219852e1`. O app abriu na sessão interativa. A preferência local de restauração foi mantida; o controle por jogo confirmou os três grupos e a abertura de sete contas. A verificação pós-instalação encontrou 17 processos, 13 renderizadores e nenhum comando pendente. O backup anterior está em `resources/app.asar.backup-pokeidle-event-xp-warning-final-20261224-150217`. A chave de manutenção persistente está autorizada e o alias do servidor é `idle-francis-windows`.
 
-**Próximo passo:** observar em uma conta real a Hunt e o aviso durante um evento XP. A regra passou na validação automatizada e está instalada nos dois computadores; a confirmação visual em jogo ainda está pendente.
+**Validação real:** o proprietário confirmou em 24 de dezembro de 2026 que validou no jogo a prioridade de XP e o aviso ao escolher outro critério. A issue #45 foi encerrada após a confirmação.
