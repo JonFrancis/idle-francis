@@ -313,6 +313,31 @@ test("the shared PokéIdle pass endpoint validates and stores the enabled state 
   } finally { await panel.close(); }
 });
 
+test("the shared Grand Line daily reward endpoint validates its schedule", async () => {
+  let schedule = { enabled: true, time: "01:00" };
+  const stub = hostControlStub();
+  const hostControl: UbuntuPanelOptions["hostControl"] = {
+    ...stub,
+    snapshot: () => ({ ...stub.snapshot(), grandLineDailyRewardSchedule: schedule }),
+    async setGrandLineDailyRewardSchedule(next) { schedule = next; return { ...stub.snapshot(), grandLineDailyRewardSchedule: schedule }; },
+  };
+  const panel = await startUbuntuPanel({ port: 0, origin, ownerLogin: "owner@example.com", desktopPort: 6089,
+    assets: new Map(), hostControl, snapshot: () => ({}), onViewingChanged() {},
+  });
+  try {
+    const address = panel.address;
+    assert.ok(address && typeof address !== "string");
+    const response = await postJson(address.port, "/api/host-control/grandline-daily-reward", {
+      schedule: { enabled: true, time: "01:00" },
+    }, ownerHeaders);
+    assert.equal(response.status, 200);
+    assert.deepEqual(JSON.parse(response.body).grandLineDailyRewardSchedule, { enabled: true, time: "01:00" });
+    assert.equal((await postJson(address.port, "/api/host-control/grandline-daily-reward", {
+      schedule: { enabled: true, time: "25:00" },
+    }, ownerHeaders)).status, 400);
+  } finally { await panel.close(); }
+});
+
 test("desktop assets stay behind panel authorization and do not receive identity or cookies", async () => {
   let forwarded = 0;
   const desktop = createServer((req, res) => {

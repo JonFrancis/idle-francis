@@ -43,3 +43,21 @@ test("sends the shared pass schedule to the Ubuntu authority", async () => {
   assert.equal(requestUrl, "https://idle-francis.test.ts.net/api/host-control/pokeidle-pass");
   assert.deepEqual(JSON.parse(requestBody), { schedule: { enabled: false, time: "18:45" } });
 });
+
+test("sends the Grand Line daily reward schedule to the Ubuntu authority", async () => {
+  let requestUrl = "";
+  let requestBody = "";
+  const status = {
+    connected: true, activeHost: "ubuntu", phase: "active", transition: null,
+    hosts: { ubuntu: true, windows: true }, error: null,
+    grandLineDailyRewardSchedule: { enabled: true, time: "01:00" },
+  };
+  const client = new HttpHostControlClient("https://idle-francis.test.ts.net", async (input, init) => {
+    requestUrl = String(input);
+    requestBody = String(init?.body ?? "");
+    return new Response(JSON.stringify(status), { status: 200, headers: { "content-type": "application/json" } });
+  });
+  assert.deepEqual(await client.setGrandLineDailyRewardSchedule({ enabled: true, time: "01:00" }), status);
+  assert.equal(requestUrl, "https://idle-francis.test.ts.net/api/host-control/grandline-daily-reward");
+  assert.deepEqual(JSON.parse(requestBody), { schedule: { enabled: true, time: "01:00" } });
+});

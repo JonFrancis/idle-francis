@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld("idleFrancis", {
   getHostControlSnapshot: () => ipcRenderer.invoke("host-control:snapshot"),
   setPokeIdlePassSchedule: (schedule: { enabled: boolean; time: string }) =>
     ipcRenderer.invoke("host-control:pokeidle-pass", schedule),
+  setGrandLineDailyRewardSchedule: (schedule: { enabled: boolean; time: string }) =>
+    ipcRenderer.invoke("host-control:grandline-daily-reward", schedule),
   setHuntSyncName: (groupId: string, accountId: string, name: string) =>
     ipcRenderer.invoke("account:set-hunt-sync-name", groupId, accountId, name),
   requestHostSwitch: (target: "windows" | "ubuntu") => ipcRenderer.invoke("host-control:switch", target),

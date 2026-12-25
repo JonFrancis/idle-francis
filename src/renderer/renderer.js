@@ -733,6 +733,28 @@ function renderSettings() {
     ? "Horário de Brasília. A mesma opção vale no Windows e no Ubuntu."
     : hostControlStatus?.error || "Aguardando conexão com o controle do Ubuntu para carregar esta configuração compartilhada.";
 
+  const grandLineSchedule = hostControlStatus?.grandLineDailyRewardSchedule;
+  const grandLineEnabled = byId("grandline-daily-enabled");
+  const grandLineTime = byId("grandline-daily-time");
+  const grandLineNote = byId("grandline-daily-note");
+  const grandLineAvailable = Boolean(hostControlStatus?.connected && grandLineSchedule);
+  grandLineEnabled.checked = grandLineSchedule?.enabled ?? true;
+  grandLineEnabled.disabled = !grandLineAvailable;
+  if (document.activeElement !== grandLineTime) grandLineTime.value = grandLineSchedule?.time ?? "01:00";
+  grandLineTime.disabled = !grandLineAvailable || !grandLineEnabled.checked;
+  const validation = hostControlStatus?.grandLineDailyRewardValidation;
+  if (!grandLineAvailable) grandLineNote.textContent = hostControlStatus?.error || "Aguardando conexão com o controle do Ubuntu.";
+  else if (validation) {
+    const elapsed = Date.now() - validation.startedAt;
+    const expectedDays = Math.min(7, Math.max(0, Math.floor(elapsed / 86400000) + 1));
+    const successful = validation.accountIds.every((accountId) => Array.from({ length: expectedDays }, (_, day) =>
+      validation.reports?.some((report) => report.accountId === accountId && report.scheduledFor === validation.startedAt + day * 86400000
+        && ["claimed", "already-claimed"].includes(report.result))));
+    grandLineNote.textContent = elapsed >= 7 * 86400000
+      ? (successful ? "Validação concluída: sete dias de resgates confirmados." : "Aviso: houve um resgate não confirmado durante a semana de validação.")
+      : (successful ? `Acompanhamento do Grand Line: ${expectedDays}/7 dias confirmados. Avisaremos se algum resgate falhar.` : "Aviso: há um resgate diário sem confirmação. Confira as sessões e o estado do jogo.");
+  } else grandLineNote.textContent = "Acompanhamento de sete dias iniciado no primeiro agendamento. Esta configuração é compartilhada entre Windows e Ubuntu.";
+
   const picker = byId("extensions-group-select");
   if (!groups.some((group) => group.id === extensionGroupId)) extensionGroupId = selectedGroupId ?? groups[0]?.id ?? null;
   picker.replaceChildren();
@@ -1030,6 +1052,16 @@ function savePokeIdlePassSchedule() {
 }
 byId("pokeidle-pass-enabled").addEventListener("change", savePokeIdlePassSchedule);
 byId("pokeidle-pass-time").addEventListener("change", savePokeIdlePassSchedule);
+function saveGrandLineDailyRewardSchedule() {
+  runAction(async () => {
+    try { await window.idleFrancis.setGrandLineDailyRewardSchedule({
+      enabled: byId("grandline-daily-enabled").checked,
+      time: byId("grandline-daily-time").value,
+    }); } finally { await refresh(); }
+  });
+}
+byId("grandline-daily-enabled").addEventListener("change", saveGrandLineDailyRewardSchedule);
+byId("grandline-daily-time").addEventListener("change", saveGrandLineDailyRewardSchedule);
 byId("extensions-group-select").addEventListener("change", () => {
   extensionGroupId = byId("extensions-group-select").value || null;
   render();

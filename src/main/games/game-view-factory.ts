@@ -10,6 +10,7 @@ import { loadGamePage } from "./load-game-page.js";
 import { valorIdleAutoEnterScript } from "./valor-idle-auto-enter.js";
 import { grandLineAutoEnterScript } from "./grand-line-auto-enter.js";
 import { pokeIdlePassClaimScript } from "./pokeidle-pass-automation.js";
+import { grandLineDailyRewardClaimScript } from "./grand-line-daily-reward-automation.js";
 import { pokeIdleHuntAutomationScript } from "./pokeidle-hunt-automation.js";
 import { pokeIdleSummaryScript } from "./pokeidle-summary.js";
 import { grandLineSummaryScript } from "./grand-line-summary.js";
@@ -239,6 +240,12 @@ export function createGameViewFactory(
           } finally {
             if (isAlive()) contents.setBackgroundThrottling(backgroundThrottlingEnabled);
           }
+        },
+        claimGrandLineDailyReward: async () => {
+          if (!isAlive() || !isGrandLine) return "failed:not-running";
+          contents.setBackgroundThrottling(false);
+          try { return await contents.executeJavaScript(grandLineDailyRewardClaimScript()); }
+          finally { if (isAlive()) contents.setBackgroundThrottling(backgroundThrottlingEnabled); }
         },
         setPokeIdleAutoHuntMode: (mode) => applyPokeIdleAutoHuntMode(mode),
         setGrandLineAutoEnter: (enabled) => applyGrandLineAutoEnter(enabled),

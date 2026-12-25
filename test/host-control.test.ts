@@ -129,6 +129,7 @@ test("host control persists a two-step handoff and rejects stale acknowledgement
     assert.deepEqual(await store.load(), {
       version: 2, revision: 1, phase: "active", activeHost: "ubuntu", transition: null, lastTransitionId: null, lastTransitionHost: null,
       pokeIdlePassSchedule: { enabled: true, time: "16:00" },
+      grandLineDailyRewardSchedule: { enabled: true, time: "01:00" },
       gameHosts: {}, gameKeys: { ubuntu: [], windows: [] }, knownHosts: { ubuntu: true, windows: false }, batch: null,
     });
 

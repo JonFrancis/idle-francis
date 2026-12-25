@@ -1,5 +1,6 @@
 import type { GameAccount, PokeIdleAutoHuntMode } from "./game-library.js";
 import type { PokeIdlePassClaimResult } from "./pokeidle-pass-automation.js";
+import type { GrandLineDailyRewardResult } from "./grand-line-daily-reward-validation.js";
 import { sanitizePokeIdleSummary, type PokeIdleSummaryPayload } from "./pokeidle-summary.js";
 import { sanitizeGrandLineSummary, type GrandLineSummaryPayload } from "./grand-line-summary.js";
 import { sanitizeValorIdleSummary, type ValorIdleSummaryPayload } from "./valor-idle-summary.js";
@@ -20,6 +21,7 @@ export interface GameWindowHandle {
   setPokeIdleAutoHuntMode?(mode: PokeIdleAutoHuntMode): void;
   setGrandLineAutoEnter?(enabled: boolean): void;
   claimPokeIdlePass?(keepPassOpen: boolean): Promise<PokeIdlePassClaimResult>;
+  claimGrandLineDailyReward?(): Promise<GrandLineDailyRewardResult>;
 }
 
 export interface GameViewBounds {
@@ -243,6 +245,14 @@ export class GameSessionManager {
     if (!entry || !entry.isPokeIdle) return "not-running";
     if (!entry.handle.claimPokeIdlePass) return "failed";
     return entry.handle.claimPokeIdlePass(accountId === this.selectedAccountId());
+  }
+
+  async claimGrandLineDailyReward(accountId: string): Promise<GrandLineDailyRewardResult> {
+    const entry = this.#windows.get(accountId);
+    if (!entry || !entry.isGrandLine) return "failed:not-running";
+    if (!entry.handle.claimGrandLineDailyReward) return "failed:not-ready";
+    try { return await entry.handle.claimGrandLineDailyReward(); }
+    catch { return "failed:automation-error"; }
   }
 
   selectGroup(groupId: string): void {

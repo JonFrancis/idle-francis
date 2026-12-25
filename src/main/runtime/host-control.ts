@@ -5,6 +5,8 @@ import type { HostKind } from "./runtime-coordinator.js";
 import { isPokeIdleAutoHuntMode, type PokeIdleAutoHuntMode } from "../games/game-library.js";
 import { isHuntAccountKey, type HuntAccountPreference } from "../games/pokeidle-hunt-sync.js";
 import { DEFAULT_POKEIDLE_PASS_SCHEDULE, isPokeIdlePassSchedule, type PokeIdlePassSchedule } from "../games/pokeidle-pass-schedule.js";
+import { DEFAULT_GRAND_LINE_DAILY_REWARD_SCHEDULE, isGrandLineDailyRewardSchedule, type GrandLineDailyRewardSchedule } from "../games/grand-line-daily-reward-schedule.js";
+import type { GrandLineDailyRewardReport, GrandLineDailyRewardValidation } from "../games/grand-line-daily-reward-validation.js";
 
 export type HuntModes = Record<string, PokeIdleAutoHuntMode>;
 
@@ -48,6 +50,8 @@ export interface HostControlRecord {
   version: 2;
   pokeIdleHuntModes?: HuntModes;
   pokeIdlePassSchedule?: PokeIdlePassSchedule;
+  grandLineDailyRewardSchedule?: GrandLineDailyRewardSchedule;
+  grandLineDailyRewardValidation?: GrandLineDailyRewardValidation;
   revision: number;
   phase: HostControlPhase;
   /** Default host for games without an individual assignment. */
@@ -65,6 +69,8 @@ export interface HostControlRecord {
 export interface HostControlStatus {
   pokeIdleHuntModes?: HuntModes;
   pokeIdlePassSchedule?: PokeIdlePassSchedule;
+  grandLineDailyRewardSchedule?: GrandLineDailyRewardSchedule;
+  grandLineDailyRewardValidation?: GrandLineDailyRewardValidation;
   connected: boolean;
   activeHost: HostKind | null;
   phase: HostControlPhase | "unknown";
@@ -125,6 +131,7 @@ export class HostControlFileStore {
         lastTransitionId: null,
         lastTransitionHost: null,
         pokeIdlePassSchedule: { ...DEFAULT_POKEIDLE_PASS_SCHEDULE },
+        grandLineDailyRewardSchedule: { ...DEFAULT_GRAND_LINE_DAILY_REWARD_SCHEDULE },
         gameHosts: {},
         gameKeys: { ubuntu: [], windows: [] },
         knownHosts: { ubuntu: true, windows: false },
@@ -188,6 +195,32 @@ export class HostControlFileStore {
       const previous = current.pokeIdlePassSchedule ?? DEFAULT_POKEIDLE_PASS_SCHEDULE;
       if (previous.enabled === schedule.enabled && previous.time === schedule.time) return current;
       return { ...current, pokeIdlePassSchedule: { ...schedule }, revision: current.revision + 1 };
+    });
+  }
+
+  setGrandLineDailyRewardSchedule(schedule: GrandLineDailyRewardSchedule): Promise<HostControlRecord> {
+    if (!isGrandLineDailyRewardSchedule(schedule)) return Promise.reject(new Error("Configuração da Recompensa Diária inválida."));
+    return this.#update((current) => {
+      const previous = current.grandLineDailyRewardSchedule ?? DEFAULT_GRAND_LINE_DAILY_REWARD_SCHEDULE;
+      if (previous.enabled === schedule.enabled && previous.time === schedule.time) return current;
+      const { grandLineDailyRewardValidation: _validation, ...withoutValidation } = current;
+      return { ...withoutValidation, grandLineDailyRewardSchedule: { ...schedule }, revision: current.revision + 1 };
+    });
+  }
+
+  recordGrandLineDailyRewardReport(report: GrandLineDailyRewardReport): Promise<HostControlRecord> {
+    if (!isGrandLineDailyRewardReport(report)) return Promise.reject(new Error("Resultado da Recompensa Diária inválido."));
+    return this.#update((current) => {
+      const validation = current.grandLineDailyRewardValidation ?? {
+        startedAt: report.scheduledFor, accountIds: [report.accountId], reports: [],
+      };
+      const accountIds = [...new Set([...validation.accountIds, report.accountId])];
+      const reports = validation.reports.filter((item) => item.scheduledFor >= validation.startedAt
+        && item.scheduledFor < validation.startedAt + 7 * 24 * 60 * 60_000
+        && !(item.accountId === report.accountId && item.scheduledFor === report.scheduledFor));
+      return { ...current, grandLineDailyRewardValidation: {
+        ...validation, accountIds, reports: [...reports, report].sort((a, b) => a.scheduledFor - b.scheduledFor || a.accountId.localeCompare(b.accountId)),
+      }, revision: current.revision + 1 };
     });
   }
 
@@ -367,6 +400,7 @@ export class UbuntuHostControlCoordinator {
     private readonly onHuntModesChanged: (modes: HuntModes) => void = () => {},
     private readonly localHuntAccounts: () => HuntAccountPreference[] = () => [],
     private readonly onPokeIdlePassScheduleChanged: (schedule: PokeIdlePassSchedule) => void = () => {},
+    private readonly onGrandLineDailyRewardScheduleChanged: (schedule: GrandLineDailyRewardSchedule) => void = () => {},
   ) {}
 
   async initialize(restoreOnStartup: boolean): Promise<HostControlStatus> {
@@ -374,6 +408,7 @@ export class UbuntuHostControlCoordinator {
     await this.store.registerHuntAccounts(this.localHuntAccounts());
     this.onHuntModesChanged(this.store.snapshot().pokeIdleHuntModes ?? {});
     this.onPokeIdlePassScheduleChanged(this.store.snapshot().pokeIdlePassSchedule ?? DEFAULT_POKEIDLE_PASS_SCHEDULE);
+    this.onGrandLineDailyRewardScheduleChanged(this.store.snapshot().grandLineDailyRewardSchedule ?? DEFAULT_GRAND_LINE_DAILY_REWARD_SCHEDULE);
     await this.store.reportGameKeys("ubuntu", this.localGameKeys());
     try { await this.#reconcileLocal(restoreOnStartup); } catch { /* Keep the control panel available while failing closed. */ }
     if (!this.#timer) {
@@ -397,6 +432,8 @@ export class UbuntuHostControlCoordinator {
     return {
       pokeIdleHuntModes: structuredClone(record?.pokeIdleHuntModes ?? {}),
       pokeIdlePassSchedule: structuredClone(record?.pokeIdlePassSchedule ?? DEFAULT_POKEIDLE_PASS_SCHEDULE),
+      grandLineDailyRewardSchedule: structuredClone(record?.grandLineDailyRewardSchedule ?? DEFAULT_GRAND_LINE_DAILY_REWARD_SCHEDULE),
+      ...(record?.grandLineDailyRewardValidation ? { grandLineDailyRewardValidation: structuredClone(record.grandLineDailyRewardValidation) } : {}),
       connected: record !== null,
       activeHost: record?.activeHost ?? null,
       phase: record?.phase ?? "unknown",
@@ -438,6 +475,18 @@ export class UbuntuHostControlCoordinator {
     const status = this.snapshot();
     this.onPokeIdlePassScheduleChanged(status.pokeIdlePassSchedule ?? DEFAULT_POKEIDLE_PASS_SCHEDULE);
     return status;
+  }
+
+  async setGrandLineDailyRewardSchedule(schedule: GrandLineDailyRewardSchedule): Promise<HostControlStatus> {
+    await this.store.setGrandLineDailyRewardSchedule(schedule);
+    const status = this.snapshot();
+    this.onGrandLineDailyRewardScheduleChanged(status.grandLineDailyRewardSchedule ?? DEFAULT_GRAND_LINE_DAILY_REWARD_SCHEDULE);
+    return status;
+  }
+
+  async reportGrandLineDailyReward(report: GrandLineDailyRewardReport): Promise<HostControlStatus> {
+    await this.store.recordGrandLineDailyRewardReport(report);
+    return this.snapshot();
   }
 
   async requestSwitch(target: HostKind): Promise<HostControlStatus> {
@@ -556,6 +605,7 @@ async function applyGamePower(actions: HostControlActions, key: string, enabled:
 export interface HostControlTransport {
   setPokeIdleAutoHuntMode?(key: string, mode: PokeIdleAutoHuntMode): Promise<HostControlStatus>;
   setPokeIdlePassSchedule?(schedule: PokeIdlePassSchedule): Promise<HostControlStatus>;
+  setGrandLineDailyRewardSchedule?(schedule: GrandLineDailyRewardSchedule): Promise<HostControlStatus>;
   poll(gameKeys?: readonly string[], huntAccounts?: HuntAccountPreference[]): Promise<HostControlStatus>;
   setGamePower?(gameKey: string, enabled: boolean): Promise<HostControlStatus>;
   acknowledgeGamePower?(gameKey: string, id: string): Promise<HostControlStatus>;
@@ -593,6 +643,7 @@ export class WindowsHostControlAgent {
     private readonly onHuntModesChanged: (modes: HuntModes) => void = () => {},
     private readonly localHuntAccounts: () => HuntAccountPreference[] = () => [],
     private readonly onPokeIdlePassScheduleChanged: (schedule: PokeIdlePassSchedule) => void = () => {},
+    private readonly onGrandLineDailyRewardScheduleChanged: (schedule: GrandLineDailyRewardSchedule) => void = () => {},
   ) {}
 
   snapshot(): HostControlStatus {
@@ -642,6 +693,12 @@ export class WindowsHostControlAgent {
   async setPokeIdlePassSchedule(schedule: PokeIdlePassSchedule): Promise<HostControlStatus> {
     if (!this.transport.setPokeIdlePassSchedule) throw new Error("A configuração compartilhada do Passe está indisponível.");
     this.#acceptStatus(await this.transport.setPokeIdlePassSchedule(schedule));
+    return this.snapshot();
+  }
+
+  async setGrandLineDailyRewardSchedule(schedule: GrandLineDailyRewardSchedule): Promise<HostControlStatus> {
+    if (!this.transport.setGrandLineDailyRewardSchedule) throw new Error("A configuração compartilhada do Grand Line está indisponível.");
+    this.#acceptStatus(await this.transport.setGrandLineDailyRewardSchedule(schedule));
     return this.snapshot();
   }
 
@@ -727,6 +784,9 @@ export class WindowsHostControlAgent {
     if (status.connected && validHuntModes(status.pokeIdleHuntModes)) this.onHuntModesChanged(status.pokeIdleHuntModes);
     if (status.connected && isPokeIdlePassSchedule(status.pokeIdlePassSchedule)) {
       this.onPokeIdlePassScheduleChanged(status.pokeIdlePassSchedule);
+    }
+    if (status.connected && isGrandLineDailyRewardSchedule(status.grandLineDailyRewardSchedule)) {
+      this.onGrandLineDailyRewardScheduleChanged(status.grandLineDailyRewardSchedule);
     }
     this.#lastSuccessfulPollAt = this.now();
     this.#status = structuredClone(status);
@@ -851,6 +911,8 @@ function isHostControlRecord(value: unknown): value is HostControlRecord {
   }
   if (candidate.pokeIdleHuntModes !== undefined && !validHuntModes(candidate.pokeIdleHuntModes)) return false;
   if (candidate.pokeIdlePassSchedule !== undefined && !isPokeIdlePassSchedule(candidate.pokeIdlePassSchedule)) return false;
+  if (candidate.grandLineDailyRewardSchedule !== undefined && !isGrandLineDailyRewardSchedule(candidate.grandLineDailyRewardSchedule)) return false;
+  if (candidate.grandLineDailyRewardValidation !== undefined && !isGrandLineDailyRewardValidation(candidate.grandLineDailyRewardValidation)) return false;
   if (candidate.version !== 2 || !Number.isInteger(candidate.revision) || !isHostKind(candidate.activeHost)
     || !["active", "stopping", "starting"].includes(String(candidate.phase))
     || (candidate.lastTransitionId !== null && typeof candidate.lastTransitionId !== "string")
@@ -900,6 +962,24 @@ function cloneRecord(record: HostControlRecord): HostControlRecord {
     knownHosts: { ...record.knownHosts },
     batch: record.batch ? { ...record.batch, gameKeys: [...record.batch.gameKeys] } : null,
   };
+}
+
+function isGrandLineDailyRewardReport(value: unknown): value is GrandLineDailyRewardReport {
+  if (typeof value !== "object" || value === null) return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.accountId === "string" && item.accountId.length > 0 && item.accountId.length <= 200
+    && typeof item.accountName === "string" && item.accountName.length <= 200
+    && Number.isFinite(item.scheduledFor) && Number.isFinite(item.completedAt)
+    && typeof item.result === "string" && /^(claimed|already-claimed|failed(?::[a-z0-9-]+)?)$/.test(item.result);
+}
+
+function isGrandLineDailyRewardValidation(value: unknown): value is GrandLineDailyRewardValidation {
+  if (typeof value !== "object" || value === null) return false;
+  const item = value as Record<string, unknown>;
+  return Number.isFinite(item.startedAt) && Array.isArray(item.accountIds) && item.accountIds.length <= 200
+    && item.accountIds.every((id) => typeof id === "string" && id.length > 0 && id.length <= 200)
+    && new Set(item.accountIds).size === item.accountIds.length && Array.isArray(item.reports)
+    && item.reports.length <= 2000 && item.reports.every(isGrandLineDailyRewardReport);
 }
 
 function sameStrings(left: readonly string[], right: readonly string[]): boolean {

@@ -181,6 +181,10 @@ Implementada a sincronização periódica de jogos, contas e preferências entre
 
 ## Automações PokéIdle em andamento
 
+### #47 — Recompensa Diária do Grand Line — em validação
+
+Automação separada do Passe PokéIdle, programada inicialmente para 01:00 no horário de Brasília. O horário e o liga/desliga ficam em **Configurações → Automações** e são compartilhados entre computadores. O fluxo usa a aba **Recompensa Diária**; ao receber fragmentos, passa por **Escolher quem recebe → Escolher depois**, sem selecionar personagem. O resumo avisa quando algum resgate não for confirmado e só encerra a validação após sete dias completos com todas as contas confirmadas.
+
 ### #45 — Priorizar Hunts de XP durante eventos ativos — concluída
 
 Em evento ativo que dê ao menos 50% de XP ao treinador ou ao Pokémon, a Hunt usa temporariamente o critério de maior XP. O seletor mostra **XP (evento)**. Se a pessoa escolher outra opção, uma confirmação avisa que a troca pode render menos XP e que a prioridade ficará pausada até o fim do evento; cancelar conserva o XP, confirmar salva a opção e deixa a escolha funcionar. Um evento XP posterior volta a ativar a prioridade.

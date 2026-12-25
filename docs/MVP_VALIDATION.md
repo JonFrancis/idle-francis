@@ -920,3 +920,9 @@ Quando o evento em andamento informa ao menos 50% de XP de treinador ou de Poké
 **Conexão persistente:** o PCZIN autorizou uma chave OpenSSH permanente, mantida apenas no servidor em `~/.ssh/idle-francis-windows-maintenance`. O alias `idle-francis-windows` está configurado no SSH do servidor.
 
 **Validação real:** em 24 de dezembro de 2026, o proprietário confirmou que validou no jogo a prioridade de XP e o aviso ao escolher outro critério. A issue #45 foi concluída após essa confirmação.
+
+## Recompensa Diária Grand Line — issue #47 — acompanhamento iniciado após deploy
+
+O fluxo real foi conferido na aba **Recompensa Diária** do jogo. A sequência de fragmentos mostrou **Escolher quem recebe** e **Escolher depois**; o baú foi guardado na mochila e a conta passou a mostrar **Coletado**. A automação usa essa opção de adiamento e não escolhe um personagem. A configuração compartilhada inicia em 01:00 Brasília e pode ser ajustada no menu **Configurações → Automações**.
+
+A validação técnica cobre agendamento de fuso, resultado de sete dias, menu de horário e rota compartilhada. O acompanhamento real de sete dias começa na primeira execução após a instalação. Cada conta Grand Line precisa ter confirmação diária; sessão indisponível, falha ou confirmação ausente gera aviso. A semana só será marcada validada após sete datas de execução bem-sucedidas.

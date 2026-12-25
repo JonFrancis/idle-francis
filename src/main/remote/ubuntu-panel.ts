@@ -3,6 +3,7 @@ import type { GameGroup } from "../games/game-library.js";
 import { isPokeIdleAutoHuntMode } from "../games/game-library.js";
 import { isHuntAccountKey, type HuntAccountPreference } from "../games/pokeidle-hunt-sync.js";
 import { isPokeIdlePassSchedule } from "../games/pokeidle-pass-schedule.js";
+import { isGrandLineDailyRewardSchedule } from "../games/grand-line-daily-reward-schedule.js";
 import { createServer, request as proxyRequest, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import type { MobilePushService } from "./mobile-push.js";
@@ -15,7 +16,7 @@ export interface UbuntuPanelOptions {
   desktopPort: number;
   assets: ReadonlyMap<string, { contentType: string; body: string | Uint8Array }>;
   hostControl: Pick<UbuntuHostControlCoordinator, "snapshot" | "requestSwitch" | "pollWindows" | "acknowledgeStopped" | "acknowledgeStarted">
-    & Partial<Pick<UbuntuHostControlCoordinator, "requestGameSwitch" | "setPokeIdleAutoHuntMode" | "setPokeIdlePassSchedule" | "setGamePower" | "acknowledgeGamePower">>;
+    & Partial<Pick<UbuntuHostControlCoordinator, "requestGameSwitch" | "setPokeIdleAutoHuntMode" | "setPokeIdlePassSchedule" | "setGrandLineDailyRewardSchedule" | "setGamePower" | "acknowledgeGamePower">>;
   pushNotifications?: Pick<MobilePushService, "publicKey" | "subscriptionCount" | "addSubscription" | "removeSubscription" | "sendTest">;
   onPushSubscriptionAdded?(): void;
   librarySync?: {
@@ -301,6 +302,10 @@ async function handleHostControlPost(
       if (!isPokeIdlePassSchedule(values.schedule)) { sendJson(response, 400, { error: "Configuração do Passe inválida." }); return; }
       if (!hostControl.setPokeIdlePassSchedule) { sendJson(response, 503, { error: "Configuração do Passe indisponível." }); return; }
       status = await hostControl.setPokeIdlePassSchedule(values.schedule);
+    } else if (path === "/api/host-control/grandline-daily-reward") {
+      if (!isGrandLineDailyRewardSchedule(values.schedule)) { sendJson(response, 400, { error: "Configuração da Recompensa Diária inválida." }); return; }
+      if (!hostControl.setGrandLineDailyRewardSchedule) { sendJson(response, 503, { error: "Configuração do Grand Line indisponível." }); return; }
+      status = await hostControl.setGrandLineDailyRewardSchedule(values.schedule);
     } else if (path === "/api/host-control/power" || path === "/api/host-control/power-ack") {
       if (!isGameControlKey(values.gameKey)) { sendJson(response, 400, { error: "Jogo inválido." }); return; }
       if (path.endsWith("/power")) {

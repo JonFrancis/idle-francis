@@ -31,6 +31,8 @@ import { MobileGameNotificationMonitor, type MobileNotificationAccount } from ".
 import { sumWorkingSetMiB } from "./process-memory.js";
 import { DEFAULT_POKEIDLE_PASS_SCHEDULE, isPokeIdlePassSchedule, nextPokeIdlePassRun, type PokeIdlePassSchedule } from "./games/pokeidle-pass-schedule.js";
 import { DailyGameCheck } from "./runtime/daily-game-check.js";
+import { DEFAULT_GRAND_LINE_DAILY_REWARD_SCHEDULE, isGrandLineDailyRewardSchedule, nextGrandLineDailyRewardRun, type GrandLineDailyRewardSchedule } from "./games/grand-line-daily-reward-schedule.js";
+import type { GrandLineDailyRewardResult } from "./games/grand-line-daily-reward-validation.js";
 
 const host = identifyHost();
 let runtime: RuntimeCoordinator;
@@ -54,6 +56,8 @@ let isQuitting = false;
 let showWindowWhenReady = false;
 let pokeIdlePassTimer: ReturnType<typeof setTimeout> | undefined;
 let pokeIdlePassSchedule: PokeIdlePassSchedule = { ...DEFAULT_POKEIDLE_PASS_SCHEDULE };
+let grandLineDailyRewardSchedule: GrandLineDailyRewardSchedule = { ...DEFAULT_GRAND_LINE_DAILY_REWARD_SCHEDULE };
+let grandLineDailyRewardTimer: ReturnType<typeof setTimeout> | undefined;
 let dailyGameCheck: DailyGameCheck | undefined;
 const checkedAccounts = new Map<string, { opened: boolean; timer: ReturnType<typeof setTimeout> | undefined }>();
 const backgroundLaunch = process.env.IDLE_FRANCIS_BACKGROUND === "1" || process.argv.includes("--background");
@@ -220,6 +224,50 @@ function applyPokeIdlePassSchedule(schedule: PokeIdlePassSchedule): void {
   if (pokeIdlePassSchedule.enabled === schedule.enabled && pokeIdlePassSchedule.time === schedule.time) return;
   pokeIdlePassSchedule = { ...schedule };
   schedulePokeIdlePassAutomation();
+}
+
+function scheduleGrandLineDailyReward(): void {
+  if (isQuitting) return;
+  if (grandLineDailyRewardTimer) clearTimeout(grandLineDailyRewardTimer);
+  grandLineDailyRewardTimer = undefined;
+  if (!grandLineDailyRewardSchedule.enabled) return;
+  const next = nextGrandLineDailyRewardRun(new Date(), grandLineDailyRewardSchedule.time);
+  grandLineDailyRewardTimer = setTimeout(() => {
+    grandLineDailyRewardTimer = undefined;
+    void runGrandLineDailyReward(next.getTime()).catch((error) => console.error("Falha na Recompensa Diária do Grand Line:", error))
+      .finally(scheduleGrandLineDailyReward);
+  }, Math.max(0, next.getTime() - Date.now()));
+  grandLineDailyRewardTimer.unref?.();
+}
+
+function applyGrandLineDailyRewardSchedule(schedule: GrandLineDailyRewardSchedule): void {
+  if (!isGrandLineDailyRewardSchedule(schedule)) return;
+  if (grandLineDailyRewardSchedule.enabled === schedule.enabled && grandLineDailyRewardSchedule.time === schedule.time) return;
+  grandLineDailyRewardSchedule = { ...schedule };
+  scheduleGrandLineDailyReward();
+}
+
+async function runGrandLineDailyReward(scheduledFor: number): Promise<void> {
+  if (!grandLineDailyRewardSchedule.enabled) return;
+  const groups = library.snapshot().filter((group) => getGameIntegration(group.url)?.id === "grand-line-idleverse")
+    .filter((group) => canStartGameSessions(gameControlKey(group)));
+  const accounts = groups.flatMap((group) => group.accounts.map((account) => ({ group: group.name, ...account })));
+  for (const account of accounts) {
+    if (!grandLineDailyRewardSchedule.enabled) break;
+    let result: GrandLineDailyRewardResult;
+    try { result = await gameSessions.claimGrandLineDailyReward(account.id); }
+    catch (error) { result = `failed:${error instanceof Error ? error.message : "automation-error"}`; }
+    console.info(`Recompensa Diária Grand Line · ${account.group} · ${account.name}: ${result}`);
+    if (host === "ubuntu" && ubuntuHostControl) {
+      const failureCode = result.startsWith("failed:")
+        ? result.slice("failed:".length).toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 80) || "automation-error"
+        : "automation-error";
+      await ubuntuHostControl.reportGrandLineDailyReward({ accountId: account.id, accountName: account.name,
+        scheduledFor, completedAt: Date.now(), result: result === "claimed" || result === "already-claimed"
+          ? result : `failed:${failureCode}` });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
 }
 
 async function runPokeIdlePassAutomation(): Promise<void> {
@@ -453,6 +501,12 @@ ipcMain.handle("host-control:pokeidle-pass", async (_event, schedule: unknown) =
   const control = host === "ubuntu" ? ubuntuHostControl : windowsHostControl;
   if (!control) throw new Error("A configuração compartilhada do Passe ainda não está disponível.");
   return control.setPokeIdlePassSchedule(schedule);
+});
+ipcMain.handle("host-control:grandline-daily-reward", async (_event, schedule: unknown) => {
+  if (!isGrandLineDailyRewardSchedule(schedule)) throw new Error("Defina se a Recompensa Diária está ativa e escolha um horário válido.");
+  const control = host === "ubuntu" ? ubuntuHostControl : windowsHostControl;
+  if (!control) throw new Error("A configuração compartilhada do Grand Line ainda não está disponível.");
+  return control.setGrandLineDailyRewardSchedule(schedule);
 });
 ipcMain.handle("host-control:switch", async (_event, target: unknown) => {
   if (!isHostKind(target)) throw new Error("Selecione Windows ou Ubuntu.");
@@ -911,11 +965,12 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
       applySharedHuntModes,
       localHuntAccounts,
       applyPokeIdlePassSchedule,
+      applyGrandLineDailyRewardSchedule,
     );
   } else {
     windowsHostControl = new WindowsHostControlAgent(new HttpHostControlClient(), hostActions, appPreferences.restoreGameSessions,
       2_000, Date.now, () => library.snapshot().map(gameControlKey),
-      applySharedHuntModes, localHuntAccounts, applyPokeIdlePassSchedule);
+      applySharedHuntModes, localHuntAccounts, applyPokeIdlePassSchedule, applyGrandLineDailyRewardSchedule);
   }
   await mainWindow.loadFile(join(app.getAppPath(), "src", "renderer", "index.html"));
   if (showWindowWhenReady) {
@@ -975,6 +1030,8 @@ if (ownsSingleInstance) app.whenReady().then(async () => {
   }
   applyPokeIdlePassSchedule(currentHostControlStatus().pokeIdlePassSchedule ?? DEFAULT_POKEIDLE_PASS_SCHEDULE);
   schedulePokeIdlePassAutomation();
+  applyGrandLineDailyRewardSchedule(currentHostControlStatus().grandLineDailyRewardSchedule ?? DEFAULT_GRAND_LINE_DAILY_REWARD_SCHEDULE);
+  scheduleGrandLineDailyReward();
   dailyGameCheck = new DailyGameCheck(
     join(userData, "daily-game-check.txt"),
     () => {

@@ -1,5 +1,7 @@
 import { isPokeIdleAutoHuntMode, type PokeIdleAutoHuntMode } from "../games/game-library.js";
 import type { PokeIdlePassSchedule } from "../games/pokeidle-pass-schedule.js";
+import type { GrandLineDailyRewardSchedule } from "../games/grand-line-daily-reward-schedule.js";
+import { isGrandLineDailyRewardSchedule } from "../games/grand-line-daily-reward-schedule.js";
 import type { HuntAccountPreference } from "../games/pokeidle-hunt-sync.js";
 import type { HostKind } from "./runtime-coordinator.js";
 import { isGameControlKey, isHostKind, validHuntModes, type HostControlStatus, type HostControlTransport } from "./host-control.js";
@@ -31,6 +33,10 @@ export class HttpHostControlClient implements HostControlTransport {
 
   setPokeIdlePassSchedule(schedule: PokeIdlePassSchedule): Promise<HostControlStatus> {
     return this.#request("/api/host-control/pokeidle-pass", "POST", { schedule });
+  }
+
+  setGrandLineDailyRewardSchedule(schedule: GrandLineDailyRewardSchedule): Promise<HostControlStatus> {
+    return this.#request("/api/host-control/grandline-daily-reward", "POST", { schedule });
   }
 
   setGamePower(gameKey: string, enabled: boolean): Promise<HostControlStatus> {
@@ -85,6 +91,7 @@ function isHostControlStatus(value: unknown): value is HostControlStatus {
   if (typeof value !== "object" || value === null) return false;
   const candidate = value as Record<string, unknown>;
   if (candidate.pokeIdleHuntModes !== undefined && !validHuntModes(candidate.pokeIdleHuntModes)) return false;
+  if (candidate.grandLineDailyRewardSchedule !== undefined && !isGrandLineDailyRewardSchedule(candidate.grandLineDailyRewardSchedule)) return false;
   if (candidate.gamePower !== undefined) {
     if (typeof candidate.gamePower !== "object" || candidate.gamePower === null || Array.isArray(candidate.gamePower)) return false;
     for (const [key, value] of Object.entries(candidate.gamePower)) {
