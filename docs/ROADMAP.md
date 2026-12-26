@@ -103,7 +103,7 @@ Com o reboot confirmado e a #9 concluída, estas são as prioridades pós-MVP.
 
 ### #20 — Controle do computador ativo
 
-Concluída em 7 de dezembro. Implementação, testes, deploy e troca Ubuntu → Windows → Ubuntu estão registrados em [MVP_VALIDATION.md](MVP_VALIDATION.md). O teste técnico de ida e volta usou uma conta Windows fictícia em `example.com`; depois da implantação, o proprietário confirmou que validou o funcionamento e que estava tudo certo, incluindo o comportamento após restauração. A issue #20 foi encerrada com essa confirmação.
+Implementação, testes, deploy e troca Ubuntu → Windows → Ubuntu estão registrados em [MVP_VALIDATION.md](MVP_VALIDATION.md). O teste técnico de ida e volta usou uma conta Windows fictícia em `example.com`; depois da implantação, o proprietário confirmou que validou o funcionamento, incluindo a restauração. Uma regressão foi corrigida: se o Windows fica offline, o Ubuntu conclui a parada depois de 12 segundos sem heartbeat, sem dispensar confirmação enquanto o agente responde. Validação técnica passou; deploy e confirmação no celular pendentes.
 
 ### #21 — Modos econômicos por jogo — concluída
 

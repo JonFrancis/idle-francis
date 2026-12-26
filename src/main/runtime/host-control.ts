@@ -386,6 +386,7 @@ export class HostControlFileStore {
 }
 
 export class UbuntuHostControlCoordinator {
+  static readonly WINDOWS_OFFLINE_TIMEOUT_MS = 12_000;
   #lastWindowsPollAt = 0;
   #lastError: string | null = null;
   #localQueue: Promise<unknown> = Promise.resolve();
@@ -491,6 +492,7 @@ export class UbuntuHostControlCoordinator {
 
   async requestSwitch(target: HostKind): Promise<HostControlStatus> {
     await this.store.requestSwitch(target);
+    await this.#completeOfflineWindowsStop();
     await this.#reconcileLocal(false);
     return this.snapshot();
   }
@@ -508,6 +510,7 @@ export class UbuntuHostControlCoordinator {
 
   async requestGameSwitch(gameKey: string, target: HostKind): Promise<HostControlStatus> {
     await this.store.requestGameSwitch(gameKey, target);
+    await this.#completeOfflineWindowsStop();
     await this.#reconcileLocal(false);
     return this.snapshot();
   }
@@ -546,8 +549,18 @@ export class UbuntuHostControlCoordinator {
     await this.store.registerHuntAccounts(this.localHuntAccounts());
     this.onHuntModesChanged(this.store.snapshot().pokeIdleHuntModes ?? {});
     await this.store.reportGameKeys("ubuntu", this.localGameKeys());
+    await this.#completeOfflineWindowsStop();
     await this.#reconcileLocal(false);
     return this.snapshot();
+  }
+
+  async #completeOfflineWindowsStop(): Promise<void> {
+    const record = this.store.snapshot();
+    if (record.phase !== "stopping" || record.transition?.fromHost !== "windows") return;
+    const windowsOnline = this.#lastWindowsPollAt > 0
+      && this.now() - this.#lastWindowsPollAt < UbuntuHostControlCoordinator.WINDOWS_OFFLINE_TIMEOUT_MS;
+    if (windowsOnline) return;
+    await this.store.acknowledgeStopped("windows", record.transition.id);
   }
 
   async #reconcileLocal(restoreOnStartup: boolean): Promise<void> {

@@ -192,6 +192,50 @@ test("Ubuntu stops before yielding and restores all local accounts when it becom
   }
 });
 
+test("Ubuntu completes a Windows handoff when Windows is offline", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "idle-francis-host-offline-"));
+  const calls: string[] = [];
+  let now = 10_000;
+  const coordinator = new UbuntuHostControlCoordinator(
+    new HostControlFileStore(join(directory, "host-control.json")), actions(calls), () => now,
+  );
+  try {
+    await coordinator.initialize(false);
+    await coordinator.pollWindows([]);
+    now += UbuntuHostControlCoordinator.WINDOWS_OFFLINE_TIMEOUT_MS;
+    const state = await coordinator.requestSwitch("windows");
+    assert.equal(state.phase, "starting");
+    assert.equal(state.activeHost, "windows");
+    assert.deepEqual(calls, ["stop"]);
+  } finally {
+    coordinator.stop();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("Ubuntu does not auto-complete a handoff while Windows is still online", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "idle-francis-host-online-"));
+  let now = 10_000;
+  const coordinator = new UbuntuHostControlCoordinator(
+    new HostControlFileStore(join(directory, "host-control.json")), actions([]), () => now,
+  );
+  try {
+    await coordinator.initialize(false);
+    await coordinator.pollWindows([]);
+    let state = await coordinator.requestSwitch("windows");
+    state = await coordinator.acknowledgeStarted("windows", state.transition!.id);
+    assert.equal(state.phase, "active");
+    await coordinator.pollWindows([]);
+    state = await coordinator.requestSwitch("ubuntu");
+    assert.equal(state.phase, "stopping");
+    now += UbuntuHostControlCoordinator.WINDOWS_OFFLINE_TIMEOUT_MS - 1;
+    assert.equal((await coordinator.synchronize()).phase, "stopping");
+  } finally {
+    coordinator.stop();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("Windows fails closed offline and expires a stale active-host confirmation", async () => {
   let now = 10_000;
   let calls: string[] = [];
